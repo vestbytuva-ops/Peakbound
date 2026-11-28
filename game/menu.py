@@ -108,6 +108,8 @@ class MainMenu:
     def update(self, dt, state):
         self.enter(state)
         self.step = max(0.0, min(dt, 0.1))
+        if state == "paused":
+            return
         self.clock += self.step
         self.elapsed += self.step
         pan = _ease(min(1.0, self.elapsed / 0.85))
@@ -197,6 +199,24 @@ class MainMenu:
             self.previous = None
         self.layer.set_alpha(round(255 * amount))
         screen.blit(self.layer, (slide, 0))
+
+    def draw_pause(self, screen, game, ui):
+        screen.blit(self.veil, (0, 0))
+        x = self.width * 7 // 100
+        baseline = self.height - 134
+        _label(screen, "PAUSE", (x - 5, baseline - 30), 90, heading=True)
+        context = f"{WORLDS[game.run.world_id].name}  ·  {int(game.run.distance)} m"
+        _label(screen, context, (x, baseline + 39), 24, MUTED)
+
+        self.rows.clear()
+        left = self.width * 59 // 100
+        width = self.width - x - left
+        for i, (action, label, shortcut) in enumerate((("resume", "Fortsett", "Esc"),
+                                                     ("restart", "Start på nytt", "R"),
+                                                     ("finish", "Avslutt turen", ""))):
+            self._button(ui, action, (left, baseline - 96 + 56 * i, width, 54), label,
+                         detail=shortcut, size=31)
+        self._buttons(screen, ui, 0)
 
     def _home(self, game, ui):
         world = WORLDS[game.world_id].name

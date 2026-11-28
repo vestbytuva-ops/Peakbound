@@ -242,7 +242,7 @@ class Game:
                 self.action(action)
 
     def update(self, dt, keys):
-        if self.state in MENU_STATES:
+        if self.state in MENU_STATES or self.state == "paused":
             self.ui.menu.update(dt, self.state)
         if self.state != "playing":
             return

@@ -52,6 +52,10 @@ class UI:
         if event.type == pg.MOUSEMOTION:
             self.pointer = event.pos
             self.keyboard = False
+            for index, button in enumerate(available):
+                if button.rect.collidepoint(self.pointer):
+                    self.focus = index
+                    break
         if event.type == pg.MOUSEBUTTONUP and event.button == 1:
             self.pointer = event.pos
             for button in available:
@@ -60,7 +64,7 @@ class UI:
         if event.type == pg.KEYDOWN:
             if event.key in (pg.K_TAB, pg.K_DOWN, pg.K_RIGHT, pg.K_UP, pg.K_LEFT):
                 backwards = event.key in (pg.K_UP, pg.K_LEFT) or getattr(event, "mod", 0) & pg.KMOD_SHIFT
-                self.focus = (self.focus + (-1 if backwards else 1)) % len(available) if self.keyboard else 0
+                self.focus = (self.focus + (-1 if backwards else 1)) % len(available)
                 self.keyboard = True
             elif event.key in (pg.K_RETURN, pg.K_KP_ENTER, pg.K_SPACE):
                 return available[self.focus].action
@@ -113,23 +117,15 @@ class UI:
             return
         if game.state in MENU_STATES:
             self.menu.draw(screen, game, self)
-        else:
+        elif game.state == "paused":
+            self.menu.draw_pause(screen, game, self)
+        elif game.state == "result":
             screen.blit(self.shade, (0, 0))
-            if game.state == "paused":
-                self._pause(screen)
-            elif game.state == "result":
-                self._result(screen, game)
+            self._result(screen, game)
             self._draw_buttons(screen)
         if game.notice:
             self.box(screen, (245, 666, 790, 39), INK, GOLD, 9)
             self.text(screen, game.notice, (640, 686), 16, PAPER, anchor="center")
-
-    def _pause(self, screen):
-        self.box(screen, (406, 164, 468, 374), INK)
-        self.text(screen, "Pause", (640, 199), 48, PAPER, True, "midtop")
-        self.add("resume", (458, 291, 364, 49), "Fortsett")
-        self.add("restart", (458, 351, 364, 49), "Start på nytt")
-        self.add("finish", (458, 411, 364, 49), "Avslutt turen")
 
     def _result(self, screen, game):
         run = game.run
