@@ -295,6 +295,8 @@ class MainMenu:
                 details.append("Rekord")
             if getattr(record, "course_version", 1) == 1:
                 details.append("Tidligere løype")
+            elif record.course_version == 2:
+                details.append("Tidligere fysikk")
             score = f"{record.distance:.0f} m"
             if record.mode == "post":
                 score += f" · {record.deliveries} levert"

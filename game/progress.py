@@ -9,6 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
+from game import CURRENT_COURSE_VERSION
 from game.replay import validate_frames
 
 
@@ -65,7 +66,7 @@ def _read_record(raw):
     if not _valid_integer(raw.get("deliveries"), 1_000_000):
         return None
     course_version = raw.get("course_version", 1)
-    if type(course_version) is not int or course_version not in (1, 2):
+    if type(course_version) is not int or not 1 <= course_version <= CURRENT_COURSE_VERSION:
         return None
     frames = validate_frames(raw.get("frames"))
     if frames is None:
@@ -213,7 +214,8 @@ class ProgressStore:
         upgrades[kind] += 1
         return self._commit(self.name, self.balance - cost, upgrades, self._runs)
 
-    def save_run(self, world, mode, vehicle, distance, coins, deliveries, seconds, reason, frames, course_version=2):
+    def save_run(self, world, mode, vehicle, distance, coins, deliveries, seconds, reason, frames,
+                 course_version=CURRENT_COURSE_VERSION):
         record = _read_record({
             "id": uuid4().hex,
             "world": world, "mode": mode, "vehicle": vehicle,

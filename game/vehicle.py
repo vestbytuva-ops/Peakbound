@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pygame as pg
 
+from game import CURRENT_COURSE_VERSION
+
 
 @dataclass(frozen=True)
 class VehicleSpec:
@@ -63,7 +65,7 @@ class Vehicle:
     INVERSE_INERTIA = 1 / 1700
     MAX_STEP = 1 / 240
 
-    def __init__(self, x, y, vehicle_id="ridge", upgrades=None, course_version=2):
+    def __init__(self, x, y, vehicle_id="ridge", upgrades=None, course_version=CURRENT_COURSE_VERSION):
         # Bilens midtpunkt ligger i samme høyde som hjulakslingene.
         self.spec = VEHICLES[vehicle_id]
         levels = upgrades or {}
@@ -79,6 +81,8 @@ class Vehicle:
         self.grounded = False
         self.landing_impact = 0.0
         self.body_contact = False
+        self.pedal_physics = course_version >= 3
+        self.wheel_support = pg.Vector2()
         self.wheel_radius = 13 if course_version == 1 else self.spec.wheel_radius
         # Gamle opptak må ha samme hjulradius og kollisjonspunkter som da de ble kjørt.
         head_top = -(self.spec.axle[1] + 18) / 2
@@ -132,6 +136,7 @@ class Vehicle:
         return offset, normal, penetration
 
     def _resolve_contacts(self, terrain):
+        self.wheel_support.update(0, 0)
         wheelbase = self.half_wheelbase
         radius = self.wheel_radius
         # Støtfangere, frontrute og sjåfør kan treffe underlaget ved velt.
@@ -156,6 +161,8 @@ class Vehicle:
                     if index < 2:
                         self.landing_impact = max(self.landing_impact, -normal_speed)
                     impulse = -normal_speed / effective_mass
+                    if self.pedal_physics and index < 2:
+                        self.wheel_support += normal * impulse
                     self.velocity += impulse * normal
                     self.angular_velocity += impulse * lever * self.INVERSE_INERTIA
                 correction = max(0, penetration - 0.18) * 0.65 / effective_mass
@@ -166,21 +173,39 @@ class Vehicle:
                 break
         return grounded
 
+    def _drive(self, dt, throttle, terrain):
+        if self.pedal_physics:
+            # Normalimpulsen fra begge hjul i forrige delsteg bestemmer veigrep og retning.
+            load = self.wheel_support.length()
+            if load <= 0:
+                return
+            tangent = pg.Vector2(-self.wheel_support.y, self.wheel_support.x) / load
+        else:
+            tangent = pg.Vector2(1, terrain.slope_at(self.x)).normalize()
+        speed_in_direction = self.velocity.dot(tangent) * throttle
+        if speed_in_direction < -8:
+            acceleration = self.BRAKE_ACCELERATION
+        else:
+            limit = self.drive_speed if throttle > 0 else self.REVERSE_SPEED
+            strength = self.drive_acceleration if throttle > 0 else self.REVERSE_ACCELERATION
+            power = max(0.0, min(1.0, (limit - speed_in_direction) / 70))
+            acceleration = strength * power
+            if self.pedal_physics:
+                speed_ratio = min(1.0, max(0.0, speed_in_direction / limit))
+                acceleration *= 1 - 0.20 * speed_ratio ** 2
+        if self.pedal_physics:
+            push = throttle * min(acceleration * dt, load * 0.94 * self.grip)
+            self.velocity += tangent * push
+            # Drivkraft under akslingen løfter fronten; bremsing senker den.
+            self.angular_velocity -= self.wheel_radius * push * self.INVERSE_INERTIA
+        else:
+            self.velocity += tangent * (acceleration * self.grip * throttle * dt)
+
     def _step(self, dt, throttle, tilt, terrain):
         self.velocity.y += self.GRAVITY * dt
         if self.grounded:
-            tangent = pg.Vector2(1, terrain.slope_at(self.x)).normalize()
-            forward_speed = self.velocity.dot(tangent)
             if throttle:
-                speed_in_direction = forward_speed * throttle
-                if speed_in_direction < -8:
-                    acceleration = self.BRAKE_ACCELERATION
-                else:
-                    limit = self.drive_speed if throttle > 0 else self.REVERSE_SPEED
-                    strength = self.drive_acceleration if throttle > 0 else self.REVERSE_ACCELERATION
-                    power = max(0.0, min(1.0, (limit - speed_in_direction) / 70))
-                    acceleration = strength * power
-                self.velocity += tangent * (acceleration * self.grip * throttle * dt)
+                self._drive(dt, throttle, terrain)
             self.velocity *= math.exp(-self.ROLLING_DRAG * dt)
             self.angular_velocity *= math.exp(-3.6 * dt)
         else:
@@ -206,6 +231,8 @@ class Vehicle:
         reverse = keys[pg.K_a] or keys[pg.K_LEFT]
         throttle = int(gas) - int(reverse)
         tilt = int(keys[pg.K_e] or keys[pg.K_DOWN]) - int(keys[pg.K_q] or keys[pg.K_UP])
+        if self.pedal_physics and tilt == 0:
+            tilt = -throttle
         self.landing_impact = 0.0
         self.body_contact = False
 

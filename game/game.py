@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pygame as pg
 
+from game import CURRENT_COURSE_VERSION
 from game.camera import Camera
 from game.menu import MENU_STATES
 from game.progress import ProgressStore
@@ -75,7 +76,7 @@ class Game:
         if self.pending_save and not self.save_result():
             return
         record = self._selected_record()
-        course_version = record.course_version if record else 2
+        course_version = record.course_version if record else CURRENT_COURSE_VERSION
         if self.terrain.course_version != course_version:
             self.terrain = Terrain(self.world_id, course_version)
             self.scenery = Scenery(self.width, self.height, self.terrain)

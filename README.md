@@ -10,12 +10,14 @@ Hvis Pygame mangler, installer avhengighetene med `python -I -m pip install -r r
 
 | Tast | Handling |
 |---|---|
-| **D** eller **→** | Gass |
-| **A** eller **←** | Brems og rygg |
+| **D** eller **→** | Gass på bakken, løft fronten i svevet |
+| **A** eller **←** | Brems og rygg på bakken, senk fronten i svevet |
 | **Q / E** eller **↑ / ↓** | Vipp bilen i lufta |
 | **Esc** | Pause eller fortsett |
 | **R** | Start turen på nytt |
 | **Tab og Enter** eller **mus** | Bruk menyene |
+
+På nye turer kan du bruke de samme to pedalene hele veien. Slipp gassen rett før en bakketopp hvis du trenger et kortere hopp. I svevet kan du gi et kort trykk på bremsen for å senke fronten mot landingen. **Q/E** og **↑/↓** gir fortsatt direkte kontroll over vinkelen. [Slik fungerer kjørefysikken](docs/physics.md).
 
 ## Spillmåter og rekorder
 

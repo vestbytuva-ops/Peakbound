@@ -8,6 +8,7 @@ import random
 
 import pygame as pg
 
+from game import CURRENT_COURSE_VERSION
 
 Color = tuple[int, int, int]
 STAGES = Path(__file__).resolve().parents[1] / "assets" / "stages"
@@ -258,7 +259,7 @@ def _edge_variants(edge, rock, anchor):
 
 
 class Terrain:
-    def __init__(self, world_id="everest", course_version=2):
+    def __init__(self, world_id="everest", course_version=CURRENT_COURSE_VERSION):
         self.world = WORLDS[world_id]
         self.course_version = course_version
         self.top = 215
