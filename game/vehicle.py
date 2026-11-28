@@ -10,6 +10,9 @@ import pygame as pg
 class VehicleSpec:
     name: str
     image: str
+    tire: str
+    axle: tuple[int, int]
+    wheel_radius: int
     description: str
     power: float
     speed: float
@@ -18,24 +21,34 @@ class VehicleSpec:
 
 
 VEHICLES = {
-    "ridge": VehicleSpec("Ridge", "Ridge.png", "Lett bil med høy toppfart.", 470, 510, 1.0, 1.0),
-    "tinde": VehicleSpec("Tinde", "Tinde.png", "Sterk i bakker. Bruker mer drivstoff.", 565, 465, 1.20, 1.16),
+    "ridge": VehicleSpec("Ridge", "Car.png", "Tire.png", (128, 112), 13,
+                         "Lett bil med høy toppfart.", 470, 510, 1.0, 1.0),
+    "tinde": VehicleSpec("Tinde", "car-monster.png", "car-monster-tire.png", (130, 99), 20,
+                         "Sterk i bakker. Bruker mer drivstoff.", 565, 465, 1.20, 1.16),
 }
 
 
-@lru_cache(maxsize=4)
-def _sprite(filename, size):
+@lru_cache(maxsize=None)
+def _sprite(filename):
     folder = Path(__file__).resolve().parents[1] / "assets" / "vehicles"
-    return pg.transform.scale(pg.image.load(folder / filename).convert_alpha(), size)
+    return pg.image.load(folder / filename).convert_alpha()
 
 
-@lru_cache(maxsize=4)
-def _ghost_sprite(filename, size):
-    image = _sprite(filename, size).copy()
-    # Fargelås for spøkelsesbilen. Bevar lyse og mørke felt og eksisterende alfa.
-    image.fill((125, 191, 215, 255), special_flags=pg.BLEND_RGBA_MULT)
-    image.set_alpha(145)
-    return image
+@lru_cache(maxsize=None)
+def _vehicle_sprites(spec, wheel_radius):
+    # Akslingen havner i (128, 146) for begge bilene før visning i halv størrelse.
+    assembled = pg.Surface((256, 172), pg.SRCALPHA)
+    left, top = 128 - spec.axle[0], 146 - spec.axle[1]
+    assembled.blit(_sprite("driver-body.png"), (left + 45, top + 22))
+    assembled.blit(_sprite("driver-head.png"), (left + 84, top - 18))
+    assembled.blit(_sprite(spec.image), (left, top))
+    body = pg.transform.scale(assembled, (128, 86))
+    diameter = wheel_radius * 2
+    tire = pg.transform.scale(_sprite(spec.tire), (diameter, diameter))
+    ghost_body, ghost_tire = body.copy(), tire.copy()
+    ghost_body.set_alpha(120)
+    ghost_tire.set_alpha(120)
+    return body, tire, ghost_body, ghost_tire
 
 
 class Vehicle:
@@ -50,7 +63,7 @@ class Vehicle:
     INVERSE_INERTIA = 1 / 1700
     MAX_STEP = 1 / 240
 
-    def __init__(self, x, y, vehicle_id="ridge", upgrades=None):
+    def __init__(self, x, y, vehicle_id="ridge", upgrades=None, course_version=2):
         # Bilens midtpunkt ligger i samme høyde som hjulakslingene.
         self.spec = VEHICLES[vehicle_id]
         levels = upgrades or {}
@@ -66,14 +79,15 @@ class Vehicle:
         self.grounded = False
         self.landing_impact = 0.0
         self.body_contact = False
-        self.wheel_radius = 13
+        self.wheel_radius = 13 if course_version == 1 else self.spec.wheel_radius
+        # Gamle opptak må ha samme hjulradius og kollisjonspunkter som da de ble kjørt.
+        head_top = -(self.spec.axle[1] + 18) / 2
+        self.roof_contacts = ((-30, -38, 0), (30, -38, 0)) if course_version == 1 else (
+            (-12, head_top + 9, 8), (21, (25 - self.spec.axle[1]) / 2, 1))
         self.half_wheelbase = 40
         self.wheels = [(x - self.half_wheelbase, y), (x + self.half_wheelbase, y)]
 
-        self.body = _sprite(self.spec.image, (128, 64))
-        self.tire = _sprite("Fjellhjul.png", (26, 26))
-        self.ghost_body = _ghost_sprite(self.spec.image, (128, 64))
-        self.ghost_tire = _ghost_sprite("Fjellhjul.png", (26, 26))
+        self.body, self.tire, self.ghost_body, self.ghost_tire = _vehicle_sprites(self.spec, self.wheel_radius)
 
     @property
     def speed(self):
@@ -120,9 +134,9 @@ class Vehicle:
     def _resolve_contacts(self, terrain):
         wheelbase = self.half_wheelbase
         radius = self.wheel_radius
-        # Hjørnene beskytter også karosseriet ved en hard landing.
+        # Støtfangere, frontrute og sjåfør kan treffe underlaget ved velt.
         points = [(-wheelbase, 0, radius), (wheelbase, 0, radius),
-                  (-53, -8, 0), (57, -8, 0), (-30, -38, 0), (30, -38, 0)]
+                  (-53, -8, 0), (57, -8, 0), *self.roof_contacts]
         grounded = False
         for _ in range(4):
             found_contact = False
@@ -211,18 +225,17 @@ class Vehicle:
         x, y, angle, wheel_angle = pose
         wheel_art = self.ghost_tire if ghost else self.tire
         body_art = self.ghost_body if ghost else self.body
+        # Det sammensatte karosseribildet har akslingen 30 piksler under midten.
+        body_x = x + 30 * math.sin(angle) - camera_x
+        body_y = y - 30 * math.cos(angle)
+        body = pg.transform.rotate(body_art, -math.degrees(angle))
+        screen.blit(body, body.get_rect(center=(round(body_x), round(body_y))))
         wheel = pg.transform.rotate(wheel_art, wheel_angle)
         span_x = self.half_wheelbase * math.cos(angle)
         span_y = self.half_wheelbase * math.sin(angle)
         for direction in (-1, 1):
             center = (round(x + direction * span_x - camera_x), round(y + direction * span_y))
             screen.blit(wheel, wheel.get_rect(center=center))
-
-        # Hjulfestene ligger 24 piksler under karosseribildets midtpunkt.
-        body_x = x + 24 * math.sin(angle) - camera_x
-        body_y = y - 24 * math.cos(angle)
-        body = pg.transform.rotate(body_art, -math.degrees(angle))
-        screen.blit(body, body.get_rect(center=(round(body_x), round(body_y))))
 
     def draw(self, screen, camera_x=0):
         self.draw_pose(screen, camera_x, self.pose())

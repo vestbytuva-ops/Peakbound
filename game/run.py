@@ -28,7 +28,8 @@ class Run:
         self.world_id = world_id
         self.mode = mode
         self.vehicle_id = vehicle_id
-        self.vehicle = Vehicle(START_X, terrain.height_at(START_X), vehicle_id, upgrades)
+        self.vehicle = Vehicle(START_X, terrain.height_at(START_X), vehicle_id, upgrades,
+                               course_version=terrain.course_version)
         self.vehicle.snap_to_ground(terrain)
         self.capacity = 60 + 12 * upgrades.get("tank", 0)
         self.fuel = self.capacity
@@ -77,10 +78,11 @@ class Run:
 
     def nearby_posts(self, left, right):
         if self.mode == "post":
-            first = max(1, int(left // POST_SPACING))
-            last = int(right // POST_SPACING)
+            # A hut beside a bridge can be moved into this range from either side.
+            first = max(1, int(left // POST_SPACING) - 1)
+            last = int(right // POST_SPACING) + 1
             for number in range(first, last + 1):
-                x = POST_SPACING * number
+                x = self.terrain.landmark_x(POST_SPACING * number, margin=65)
                 if left <= x <= right:
                     yield x
 

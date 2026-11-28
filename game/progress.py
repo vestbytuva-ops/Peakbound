@@ -32,6 +32,7 @@ class RunRecord:
     reason: str
     frames: list
     created: str
+    course_version: int = 1
 
     @property
     def score(self):
@@ -63,6 +64,9 @@ def _read_record(raw):
         return None
     if not _valid_integer(raw.get("deliveries"), 1_000_000):
         return None
+    course_version = raw.get("course_version", 1)
+    if type(course_version) is not int or course_version not in (1, 2):
+        return None
     frames = validate_frames(raw.get("frames"))
     if frames is None:
         return None
@@ -71,7 +75,7 @@ def _read_record(raw):
     return RunRecord(
         raw["id"], raw["world"], raw["mode"], raw["vehicle"], raw["distance"],
         raw["coins"], raw["deliveries"], raw["seconds"], raw["reason"],
-        frames, raw["created"],
+        frames, raw["created"], course_version,
     )
 
 
@@ -209,12 +213,12 @@ class ProgressStore:
         upgrades[kind] += 1
         return self._commit(self.name, self.balance - cost, upgrades, self._runs)
 
-    def save_run(self, world, mode, vehicle, distance, coins, deliveries, seconds, reason, frames):
+    def save_run(self, world, mode, vehicle, distance, coins, deliveries, seconds, reason, frames, course_version=2):
         record = _read_record({
             "id": uuid4().hex,
             "world": world, "mode": mode, "vehicle": vehicle,
             "distance": distance, "coins": coins, "deliveries": deliveries,
-            "seconds": seconds, "reason": reason, "frames": frames,
+            "seconds": seconds, "reason": reason, "frames": frames, "course_version": course_version,
             "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
         })
         if record is None:
