@@ -6,7 +6,7 @@
       "id": "Ridge",
       "path": "assets/vehicles/Ridge.png",
       "role": "bilkarosseri",
-      "status": "integrert",
+      "status": "tidligere utgave",
       "technical": {
         "dimensions": "64x32",
         "alpha": true,
@@ -32,7 +32,7 @@
       "id": "Tinde",
       "path": "assets/vehicles/Tinde.png",
       "role": "bilkarosseri",
-      "status": "integrert",
+      "status": "tidligere utgave",
       "technical": {
         "dimensions": "64x32",
         "alpha": true,
@@ -58,7 +58,7 @@
       "id": "Fjellhjul",
       "path": "assets/vehicles/Fjellhjul.png",
       "role": "hjul",
-      "status": "integrert",
+      "status": "tidligere utgave",
       "technical": {
         "dimensions": "13x13",
         "alpha": true,
@@ -84,7 +84,7 @@
       "id": "Mynt",
       "path": "assets/pickups/mynt.png",
       "role": "belønning",
-      "status": "integrert",
+      "status": "tidligere utgave",
       "technical": {
         "dimensions": "16x16",
         "alpha": true,
@@ -110,7 +110,7 @@
       "id": "Drivstoffkanne",
       "path": "assets/pickups/drivstoff.png",
       "role": "påfyll",
-      "status": "integrert",
+      "status": "tidligere utgave",
       "technical": {
         "dimensions": "16x20",
         "alpha": true,
@@ -136,7 +136,7 @@
       "id": "Pakke",
       "path": "assets/pickups/pakke.png",
       "role": "last",
-      "status": "integrert",
+      "status": "tidligere utgave",
       "technical": {
         "dimensions": "20x16",
         "alpha": true,
@@ -162,7 +162,7 @@
       "id": "Skadet pakke",
       "path": "assets/pickups/pakke-skadet.png",
       "role": "last med ett gjenværende treff",
-      "status": "integrert",
+      "status": "tidligere utgave",
       "technical": {
         "dimensions": "20x16",
         "alpha": true,
@@ -188,7 +188,7 @@
       "id": "Posthytte",
       "path": "assets/pickups/posthytte.png",
       "role": "leveringssted",
-      "status": "integrert",
+      "status": "tidligere utgave",
       "technical": {
         "dimensions": "56x44",
         "alpha": true,
@@ -424,7 +424,7 @@
       "id": "scenery-runtime-art",
       "path": "game/scenery.py",
       "role": "himmel, fjellsilhuetter, skyer og uformelle miljøobjekter",
-      "status": "integrert",
+      "status": "tidligere utgave",
       "source": {
         "kind": "original-pixel-rendering",
         "tool": "Pygame",
@@ -441,7 +441,7 @@
       "id": "terrain-runtime-art",
       "path": "game/terrain.py",
       "role": "banetekstur og grunnelag",
-      "status": "integrert",
+      "status": "tidligere utgave",
       "source": {
         "kind": "original-pixel-rendering",
         "tool": "Pygame",
@@ -641,6 +641,441 @@
       "verification": {
         "technical_checks_passed": true,
         "in_engine_reviewed": true
+      }
+    },
+    {
+      "id": "Coin5",
+      "path": "assets/pickups/Coin5.png",
+      "role": "Spillgjenstand eller leveringssted",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "64x64"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "Mobile - Hill Climb Racing - Miscellaneous - General Sprites (OLD).zip / Everything/Coin5.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "fuel-canister",
+      "path": "assets/pickups/fuel-canister.png",
+      "role": "Spillgjenstand eller leveringssted",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "64x64"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/fuel-canister.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "package",
+      "path": "assets/pickups/package.png",
+      "role": "Spillgjenstand eller leveringssted",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "64x64"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/package.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "workshop-out",
+      "path": "assets/pickups/workshop-out.png",
+      "role": "Spillgjenstand eller leveringssted",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "256x256"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/workshop-out.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "action-rock",
+      "path": "assets/scenery/action-rock.png",
+      "role": "Landskapslag eller dekorasjon",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "512x281"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/actionhero/action-rock.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "cloud",
+      "path": "assets/scenery/cloud.png",
+      "role": "Landskapslag eller dekorasjon",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "512x256"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/cloud.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "moon-northpole",
+      "path": "assets/scenery/moon-northpole.png",
+      "role": "Landskapslag eller dekorasjon",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "256x256"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/northpole/moon-northpole.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "northpole-bg",
+      "path": "assets/scenery/northpole-bg.png",
+      "role": "Landskapslag eller dekorasjon",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "512x256"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/northpole/northpole-bg.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "seasons-autumn-bg_HD",
+      "path": "assets/scenery/seasons-autumn-bg_HD.png",
+      "role": "Landskapslag eller dekorasjon",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "2048x512"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/seasons/seasons-autumn-bg_HD.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "seasons-autumn-tree",
+      "path": "assets/scenery/seasons-autumn-tree.png",
+      "role": "Landskapslag eller dekorasjon",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "512x512"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/seasons/seasons-autumn-tree.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "seasons-winter-bg_HD",
+      "path": "assets/scenery/seasons-winter-bg_HD.png",
+      "role": "Landskapslag eller dekorasjon",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "2048x512"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/seasons/seasons-winter-bg_HD.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "seasons-winter-sky",
+      "path": "assets/scenery/seasons-winter-sky.png",
+      "role": "Landskapslag eller dekorasjon",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "128x128"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/seasons/seasons-winter-sky.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "seasons-winter-tree",
+      "path": "assets/scenery/seasons-winter-tree.png",
+      "role": "Landskapslag eller dekorasjon",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "512x512"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/seasons/seasons-winter-tree.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "sky-bg-construction",
+      "path": "assets/scenery/sky-bg-construction.png",
+      "role": "Landskapslag eller dekorasjon",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "16x64"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/construction/sky-bg-construction.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "sky-bg-northpole",
+      "path": "assets/scenery/sky-bg-northpole.png",
+      "role": "Landskapslag eller dekorasjon",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "32x128"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/northpole/sky-bg-northpole.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "arctic-surface",
+      "path": "assets/stages/arctic-surface.png",
+      "role": "Veidekke eller bakke",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "512x32"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/arctic/arctic-surface.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "BridgeWoodBlock",
+      "path": "assets/stages/BridgeWoodBlock.png",
+      "role": "Kjørbart brodekke",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "64x32"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/BridgeWoodBlock.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "terrain-cave-surface",
+      "path": "assets/stages/terrain-cave-surface.png",
+      "role": "Veidekke eller bakke",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "512x32"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/cave/terrain-cave-surface.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "terrain-cliffs-ground",
+      "path": "assets/stages/terrain-cliffs-ground.jpg",
+      "role": "Veidekke eller bakke",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "512x512"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/mountain/terrain-cliffs-ground.jpg",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "terrain-seasons-spring-surface",
+      "path": "assets/stages/terrain-seasons-spring-surface.png",
+      "role": "Veidekke eller bakke",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "1024x64"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/seasons/terrain-seasons-spring-surface.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "terrain-seasons-summer",
+      "path": "assets/stages/terrain-seasons-summer.png",
+      "role": "Veidekke eller bakke",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "512x512"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/seasons/terrain-seasons-summer.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "terrain-wintersports-ground",
+      "path": "assets/stages/terrain-wintersports-ground.png",
+      "role": "Veidekke eller bakke",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "512x512"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/party/winter/terrain-wintersports-ground.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "terrain-wintersports-surface",
+      "path": "assets/stages/terrain-wintersports-surface.png",
+      "role": "Veidekke eller bakke",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "512x64"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/party/winter/terrain-wintersports-surface.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "car-monster-tire",
+      "path": "assets/vehicles/car-monster-tire.png",
+      "role": "Kjøretøy og sjåfør",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "64x64"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "Mobile - Hill Climb Racing - Miscellaneous - General Sprites (OLD).zip / Everything/car-monster-tire.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "car-monster",
+      "path": "assets/vehicles/car-monster.png",
+      "role": "Kjøretøy og sjåfør",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "256x128"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "Mobile - Hill Climb Racing - Miscellaneous - General Sprites (OLD).zip / Everything/car-monster.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "driver-body",
+      "path": "assets/vehicles/driver-body.png",
+      "role": "Kjøretøy og sjåfør",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "128x64"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "Mobile - Hill Climb Racing - Miscellaneous - General Sprites (OLD).zip / Everything/driver-body.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "driver-head",
+      "path": "assets/vehicles/driver-head.png",
+      "role": "Kjøretøy og sjåfør",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "64x64"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "Mobile - Hill Climb Racing - Miscellaneous - General Sprites (OLD).zip / Everything/driver-head.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "Car",
+      "path": "assets/vehicles/Car.png",
+      "role": "Kjøretøy og sjåfør",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "256x128"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "Mobile - Hill Climb Racing - Miscellaneous - General Sprites (OLD).zip / Everything/Car.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "Tire",
+      "path": "assets/vehicles/Tire.png",
+      "role": "Kjøretøy og sjåfør",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "64x64"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "Mobile - Hill Climb Racing - Miscellaneous - General Sprites (OLD).zip / Everything/Tire.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       }
     }
   ]

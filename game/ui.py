@@ -4,9 +4,7 @@ from functools import lru_cache
 import pygame as pg
 
 from game.instruments import Instruments
-from game.menu import MainMenu
-from game.terrain import WORLDS
-from game.vehicle import VEHICLES
+from game.menu import MainMenu, MENU_STATES
 
 
 INK = (15, 25, 35)
@@ -17,12 +15,6 @@ PAPER = (242, 247, 242)
 MUTED = (165, 189, 198)
 LIME = (208, 235, 147)
 GOLD = (255, 203, 104)
-MODES = {"free": "Fri kjøring", "post": "Fjellpost"}
-UPGRADES = {
-    "engine": ("Motor", "Bedre akselerasjon og høyere motorfart"),
-    "tank": ("Drivstofftank", "+12 enheter kapasitet per nivå"),
-    "grip": ("Dekk", "Mer kraft ned i bakken ved kontakt"),
-}
 
 
 @dataclass
@@ -32,9 +24,6 @@ class Button:
     label: str
     active: bool
     enabled: bool
-    subtitle: str = ""
-    marker: tuple | None = None
-    icon: pg.Surface | None = None
 
 
 class UI:
@@ -93,8 +82,8 @@ class UI:
         if outline:
             pg.draw.rect(screen, outline, rect, width=1, border_radius=radius)
 
-    def add(self, action, rect, label, active=False, enabled=True, subtitle="", marker=None, icon=None):
-        self.buttons.append(Button(action, pg.Rect(rect), label, active, enabled, subtitle, marker, icon))
+    def add(self, action, rect, label, active=False, enabled=True):
+        self.buttons.append(Button(action, pg.Rect(rect), label, active, enabled))
 
     def _draw_buttons(self, screen):
         available = [b for b in self.buttons if b.enabled]
@@ -115,97 +104,25 @@ class UI:
             if button is focused:
                 pg.draw.rect(screen, GOLD, r.inflate(6, 6), width=2, border_radius=12)
             fg = INK if primary else (PAPER if button.enabled else MUTED)
-            if button.marker:
-                pg.draw.rect(screen, button.marker, (r.left + 12, r.top + 13, 4, r.height - 26), border_radius=2)
-            if button.subtitle:
-                inset = 25
-                if button.icon:
-                    screen.blit(button.icon, button.icon.get_rect(midleft=(r.left + 20, r.centery)))
-                    inset = button.icon.get_width() + 29
-                self.text(screen, button.label, (r.left + inset, r.top + 6), 20, fg, True)
-                self.text(screen, button.subtitle, (r.left + inset, r.top + 34), 14, MUTED)
-            elif button.icon:
-                label = self._label(button.label, 18, fg, True)
-                start = r.centerx - (button.icon.get_width() + 9 + label.get_width()) // 2
-                screen.blit(button.icon, button.icon.get_rect(midleft=(start, r.centery)))
-                screen.blit(label, label.get_rect(midleft=(start + button.icon.get_width() + 9, r.centery)))
-            else:
-                self.text(screen, button.label, r.center, 18, fg, True, "center")
+            self.text(screen, button.label, r.center, 18, fg, True, "center")
 
     def draw(self, screen, game):
         self.buttons.clear()
         if game.state == "playing":
             self.instruments.draw(screen, game.run, self.text)
             return
-        if game.state != "menu":
-            screen.blit(self.shade, (0, 0))
-        if game.state == "menu":
+        if game.state in MENU_STATES:
             self.menu.draw(screen, game, self)
-        elif game.state == "history":
-            self._history(screen, game)
-        elif game.state == "garage":
-            self._garage(screen, game)
-        elif game.state == "paused":
-            self._pause(screen)
-        elif game.state == "result":
-            self._result(screen, game)
-        self._draw_buttons(screen)
+        else:
+            screen.blit(self.shade, (0, 0))
+            if game.state == "paused":
+                self._pause(screen)
+            elif game.state == "result":
+                self._result(screen, game)
+            self._draw_buttons(screen)
         if game.notice:
             self.box(screen, (245, 666, 790, 39), INK, GOLD, 9)
             self.text(screen, game.notice, (640, 686), 16, PAPER, anchor="center")
-
-    def _history(self, screen, game):
-        self.box(screen, (115, 48, 1050, 630), INK)
-        self.text(screen, "Tidligere turer", (148, 66), 47, PAPER, True)
-        self.text(screen, f"{WORLDS[game.world_id].name} · {MODES[game.mode]}", (149, 130), 21, MUTED)
-        self.add("back", (940, 85, 187, 44), "Tilbake")
-        records = game.progress.records(game.world_id, game.mode)
-        best = game.progress.best(game.world_id, game.mode)
-        if not records:
-            self.text(screen, "Fullfør en tur for å få din første spøkelsesbil.", (149, 208), 25, PAPER)
-        for n, record in enumerate(records[:6]):
-            y = 172 + n * 64
-            self.box(screen, (149, y, 978, 56), FIELD, EDGE, 8)
-            self.text(screen, record.created, (165, y + 7), 17, PAPER, True)
-            self.text(screen, VEHICLES[record.vehicle].name if record.vehicle in VEHICLES else record.vehicle,
-                      (165, y + 29), 14, MUTED)
-            score = f"{record.distance:.0f} m · {record.score} poeng"
-            if record.mode == "post":
-                score = f"{record.deliveries} leverte · {record.distance:.0f} m"
-            self.text(screen, score, (427, y + 16), 19, PAPER)
-            if best and record.id == best.id:
-                self.text(screen, "Rekord", (748, y + 17), 17, GOLD, True)
-            self.add("select:" + record.id, (888, y + 8, 221, 40),
-                     "Valgt" if record.id == game.ghost_id else "Kjør mot denne",
-                     active=record.id == game.ghost_id, enabled=bool(record.frames))
-        self.add("ghost_off", (149, 585, 241, 44), "Slå av spøkelsesbil",
-                 enabled=game.ghost_id is not None)
-
-    def _garage(self, screen, game):
-        self.box(screen, (90, 51, 1100, 615), INK)
-        self.text(screen, "Garasje", (127, 74), 46, PAPER, True)
-        self.text(screen, f"{game.progress.balance} mynter", (1150, 94), 23, GOLD, True, "topright")
-        self.text(screen, "Oppgraderinger gjelder begge biler.", (129, 145), 21, MUTED)
-        for i, (key, (label, description)) in enumerate(UPGRADES.items()):
-            x = 129 + i * 343
-            self.box(screen, (x, 195, 321, 249), PANEL)
-            self.text(screen, label, (x + 20, 219), 26, PAPER, True)
-            self.text(screen, description, (x + 20, 264), 15, MUTED)
-            level = game.progress.upgrades[key]
-            for mark in range(5):
-                pg.draw.rect(screen, LIME if mark < level else EDGE, (x + 21 + mark * 53, 313, 42, 8), border_radius=4)
-            cost = game.progress.upgrade_cost(key)
-            self.add("upgrade:" + key, (x + 18, 365, 285, 49),
-                     "Maksnivå" if cost is None else f"Oppgrader · {cost} mynter",
-                     enabled=cost is not None and game.progress.balance >= cost)
-        if game.editing_name:
-            self.text(screen, "Skriv navnet. Enter lagrer, Esc avbryter.", (130, 473), 17, MUTED)
-            self.box(screen, (130, 505, 560, 51), FIELD, LIME)
-            self.text(screen, game.name_input + "│", (147, 516), 24, PAPER)
-            self.add("name_save", (706, 505, 230, 51), "Lagre navn")
-        else:
-            self.add("name", (130, 481, 525, 51), f"Spillernavn · {game.progress.name}")
-        self.add("back", (130, 585, 255, 48), "Tilbake")
 
     def _pause(self, screen):
         self.box(screen, (406, 164, 468, 374), INK)

@@ -1,4 +1,6 @@
-from math import atan
+"""Hovedmeny, fjellvalg og spillerens garasje og turhistorikk."""
+from functools import lru_cache
+from math import atan2, exp, sin
 from pathlib import Path
 
 import pygame as pg
@@ -8,132 +10,280 @@ from game.vehicle import VEHICLES, Vehicle
 
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
-PREVIEW_CAMERA_X = 250
-INK = (19, 30, 35)
-TRIM = (73, 91, 97)
-PAPER = (242, 240, 224)
-MUTED = (173, 190, 191)
-GOLD = (246, 203, 132)
+PREVIEW_CAMERA_X = 210
+CAMERA_STOPS = {"title": 45, "menu": PREVIEW_CAMERA_X, "route": 725, "garage": 948, "history": 635}
+MENU_STATES = frozenset(CAMERA_STOPS)
+MODES = {"free": "Fri kjøring", "post": "Fjellpost"}
+UPGRADES = {"engine": "Motor", "tank": "Drivstofftank", "grip": "Dekk"}
+PAPER = (255, 251, 241)
+MUTED = (214, 222, 218)
+GOLD = (255, 208, 127)
+DISABLED = (185, 196, 191)
 
 
-def _icon(relative, height):
-    image = pg.image.load(ASSETS / relative).convert_alpha()
-    image = image.subsurface(image.get_bounding_rect())
-    width = round(height * image.get_width() / image.get_height())
-    return pg.transform.smoothscale(image, (width, height))
+def _ease(t):
+    return t * t * (3 - 2 * t)
+
+
+@lru_cache(maxsize=20)
+def _font(size, heading=False):
+    family = "agencyfb,bahnschrift,impact" if heading else "segoeui,arial"
+    return pg.font.SysFont(family, size, bold=heading)
+
+
+@lru_cache(maxsize=320)
+def _text(value, size, color, heading):
+    return _font(size, heading).render(value, True, color)
+
+
+def _label(layer, value, pos, size=22, color=PAPER, heading=False, anchor="midleft"):
+    image = _text(str(value), size, color, heading)
+    layer.blit(image, image.get_rect(**{anchor: pos}))
+
+
+@lru_cache(maxsize=128)
+def _fit(value, size, width):
+    font = _font(size)
+    if font.size(value)[0] <= width:
+        return value
+    while value and font.size(value + "…")[0] > width:
+        value = value[:-1]
+    return value + "…"
+
+
+def _veil(width, height):
+    # Keep the sky clear and darken the landscape behind the lower menu labels.
+    strip = pg.Surface((1, height), pg.SRCALPHA)
+    for y in range(height):
+        amount = _ease(max(0.0, min(1.0, (y / height - 0.25) / 0.64)))
+        strip.set_at((0, y), (8, 19, 27, round(15 + 185 * amount)))
+    return pg.transform.scale(strip, (width, height))
 
 
 class MainMenu:
-    """Banekort og startvalg rundt en aktiv forhåndsvisning av terrenget."""
-
     def __init__(self, width, height):
-        self.width = width
-        self.left = pg.Rect(28, 26, 468, height - 52)
-        self.right = pg.Rect(self.left.right + 20, height - 218, width - self.left.right - 48, 192)
-        self.flag = _icon("menu/start-flag.png", 25)
-        self.camera = _icon("menu/replay-camera.png", 18)
-        self.toolbox = _icon("menu/garage-toolbox.png", 22)
-        self.coin = _icon("pickups/mynt.png", 19)
-        self.name_font = pg.font.SysFont("segoeui,arial", 19, bold=True)
+        self.width, self.height = width, height
+        self.state = "title"
+        self.clock = 0.0
+        self.elapsed = 1.0
+        self.step = 1 / 60
+        self.camera_from = self.camera_base = float(CAMERA_STOPS["title"])
+        self.layer = pg.Surface((width, height), pg.SRCALPHA)
+        self.controls = pg.Surface((width, height), pg.SRCALPHA)
+        self.previous = None
+        self.direction = 1
+        self.weights = {}
+        self.rows = []
+        self.veil = _veil(width, height)
+        self.side_shade = pg.Surface((width, height), pg.SRCALPHA)
+        strip = pg.Surface((width, 1), pg.SRCALPHA)
+        for x in range(width):
+            side = _ease(max(0.0, min(1.0, (x / width - 0.30) / 0.24)))
+            strip.set_at((x, 0), (7, 19, 26, round(side * 151)))
+        pg.transform.scale(strip, (width, height), self.side_shade)
+        self.side_amount = 0.0
+        self.icons = {state: pg.image.load(ASSETS / "menu" / name).convert_alpha()
+                      for state, name in (("route", "start-flag.png"), ("garage", "garage-toolbox.png"),
+                                          ("history", "replay-camera.png"))}
         self.cars = {key: Vehicle(0, 0, key) for key in VEHICLES}
-        self.vehicle_icons = {}
-        for key, car in self.cars.items():
-            icon = pg.Surface((128, 72), pg.SRCALPHA)
-            car.draw_pose(icon, 0, (64, 56, 0, 0))
-            icon = icon.subsurface(icon.get_bounding_rect())
-            size = (56, round(56 * icon.get_height() / icon.get_width()))
-            self.vehicle_icons[key] = pg.transform.scale(icon, size)
 
-    def _panel(self, screen, ui, rect):
-        pg.draw.rect(screen, (11, 19, 22), rect.move(3, 5), border_radius=14)
-        ui.box(screen, rect, INK, TRIM, 14)
+    @property
+    def camera_x(self):
+        return self.camera_base + 44 * sin(self.clock * 0.11)
 
-    def _draw_car(self, screen, game):
-        # Finn et synlig punkt over menybrettet og plasser hjulene ved bakken.
-        candidates = range(self.left.right + 135, self.width - 120, 35)
-        positions = [(x, game.terrain.height_at(x + PREVIEW_CAMERA_X)) for x in candidates]
-        target = self.width * 0.72
-        x, y = min(positions, key=lambda point:
-                   abs(point[0] - target) + 7 * max(0, point[1] - self.right.top + 28))
-        world_x = x + PREVIEW_CAMERA_X
-        angle = atan(game.terrain.slope_at(world_x))
-        self.cars[game.vehicle_id].draw_pose(screen, PREVIEW_CAMERA_X, (world_x, y - 13, angle, 0))
+    def enter(self, state):
+        if state == self.state:
+            return
+        if self.state in CAMERA_STOPS and state in CAMERA_STOPS:
+            self.previous = self.layer.copy()
+        else:
+            self.previous = None
+        self.direction = -1 if state == "menu" and self.state != "title" else 1
+        self.camera_from = self.camera_base
+        self.state = state
+        self.elapsed = 0.0
+        self.weights.clear()
+        self.layer.fill((0, 0, 0, 0))
 
-    def _profile(self, screen, game, ui):
-        card = pg.Rect(self.width - 329, 26, 301, 70)
-        self._panel(screen, ui, card)
-        profile = game.progress.name
-        if self.name_font.size(profile)[0] > card.width - 34:
-            while self.name_font.size(profile + "…")[0] > card.width - 34:
-                profile = profile[:-1]
-            profile += "…"
-        ui.text(screen, profile, (card.left + 17, card.top + 7), 19, PAPER, True)
-        screen.blit(self.coin, self.coin.get_rect(midleft=(card.left + 17, card.top + 49)))
-        ui.text(screen, f"{game.progress.balance} mynter", (card.left + 44, card.top + 38), 16, GOLD)
+    def update(self, dt, state):
+        self.enter(state)
+        self.step = max(0.0, min(dt, 0.1))
+        self.clock += self.step
+        self.elapsed += self.step
+        pan = _ease(min(1.0, self.elapsed / 0.85))
+        self.camera_base = self.camera_from + (CAMERA_STOPS[state] - self.camera_from) * pan
+        target = float(state in ("route", "garage", "history"))
+        self.side_amount += (target - self.side_amount) * (1 - exp(-8 * self.step))
+
+    def _parked_car(self, screen, game):
+        car = self.cars[game.vehicle_id]
+        x = 1210
+        half = car.half_wheelbase
+        left = game.terrain.height_at(x - half)
+        right = game.terrain.height_at(x + half)
+        angle = atan2(right - left, 2 * half)
+        car.draw_pose(screen, self.camera_x, (x, (left + right) / 2 - car.wheel_radius, angle, 0))
+
+    def _button(self, ui, action, rect, label, *, detail="", sub="", size=25, active=False, enabled=True):
+        ui.add(action, rect, label, active=active, enabled=enabled)
+        self.rows.append((ui.buttons[-1], detail, sub, size))
+
+    def _buttons(self, layer, ui, slide):
+        available = [row for row in ui.buttons if row.enabled]
+        focused = available[ui.focus % len(available)] if available and ui.keyboard else None
+        blend = 1 - exp(-16 * self.step)
+        for button, detail, sub, size in self.rows:
+            r = button.rect
+            r.x += slide  # Input matches the moving label, also during a transition.
+            selected = button is focused or (not ui.keyboard and button.enabled and r.collidepoint(ui.pointer))
+            weight = self.weights.get(button.action, float(selected))
+            weight += (float(selected) - weight) * blend
+            self.weights[button.action] = weight
+            x = r.left - slide
+            y = r.centery - (11 if sub else 0)
+            base = GOLD if button.active else PAPER
+            color = tuple(round(a + (b - a) * weight) for a, b in zip(base, GOLD))
+            if not button.enabled:
+                color = DISABLED
+            offset = round(11 * weight)
+            if weight > 0.04:
+                line = round(2 + 14 * weight)
+                pg.draw.line(layer, color, (x - 7 - line, y), (x - 7, y), 2)
+            if button.active:
+                pg.draw.circle(layer, GOLD, (x - 29, y), 3)
+            detail = _fit(detail, 18, r.width * 0.63)
+            space = r.width - (_font(18).size(detail)[0] + 26 if detail else 12)
+            _label(layer, _fit(button.label, size, space), (x + offset, y), size, color)
+            if sub:
+                _label(layer, _fit(sub, 16, r.width - 14), (x + offset, y + 27), 16, MUTED)
+            if detail:
+                _label(layer, detail, (r.right - slide, y), 18, color if button.active else MUTED,
+                       anchor="midright")
 
     def draw(self, screen, game, ui):
-        self._draw_car(screen, game)
-        self._profile(screen, game, ui)
-        self._panel(screen, ui, self.left)
-        self._panel(screen, ui, self.right)
-        self._route_sheet(screen, game, ui)
-        self._travel_dock(screen, game, ui)
+        self.enter(game.state)
+        self._parked_car(screen, game)
+        screen.blit(self.veil, (0, 0))
+        if self.side_amount > 0.002:
+            self.side_shade.set_alpha(round(255 * self.side_amount))
+            screen.blit(self.side_shade, (0, 0))
 
-    def _route_sheet(self, screen, game, ui):
-        left = self.left
-        x = left.left + 20
-        w = left.width - 40
-        ui.text(screen, "Peakbound", (x, left.top + 5), 60, PAPER, True)
-        pg.draw.line(screen, WORLDS[game.world_id].accent,
-                     (x + 1, left.top + 90), (left.right - 21, left.top + 90), 2)
-        ui.text(screen, "Velg fjell", (x, left.top + 108), 23, PAPER, True)
-
-        # Startknappen er første fokuspunkt på denne skjermen.
-        ui.add("start", (x, left.bottom - 71, w, 51), "Start kjøring", icon=self.flag)
-        for index, spec in enumerate(WORLDS.values()):
-            ui.add("world:" + spec.id, (x, left.top + 147 + index * 68, w, 60),
-                   spec.name, active=game.world_id == spec.id, marker=spec.accent,
-                   subtitle=f"{spec.difficulty} · {spec.description}")
-
-        mode_y = left.top + 427
-        ui.text(screen, "Spillmodus", (x, mode_y), 21, PAPER, True)
-        half = (w - 10) // 2
-        ui.add("mode:free", (x, mode_y + 33, half, 42), "Fri kjøring", active=game.mode == "free")
-        ui.add("mode:post", (x + half + 10, mode_y + 33, half, 42), "Fjellpost", active=game.mode == "post")
-        subtitle = ("Kjør så langt du kan før turen tar slutt." if game.mode == "free"
-                    else "Lever pakker uten for harde landinger.")
-        ui.text(screen, subtitle, (x, mode_y + 85), 17, MUTED)
-
-    def _travel_dock(self, screen, game, ui):
-        dock = self.right
-        x = dock.left + 19
-        w = dock.width
-        two_sides = round(w * 0.48)
-        log_x = dock.left + two_sides + 13
-        log_width = dock.right - log_x - 19
-        car_width = two_sides - 27
-        y = dock.top
-        pg.draw.line(screen, TRIM, (log_x - 13, y + 16), (log_x - 13, dock.bottom - 17))
-        ui.text(screen, "Kjøretøy", (x, y + 11), 21, PAPER, True)
-        small = (car_width - 8) // 2
-        for index, (key, spec) in enumerate(VEHICLES.items()):
-            ui.add("vehicle:" + key, (x + index * (small + 8), y + 46, small, 43),
-                   spec.name, active=game.vehicle_id == key, icon=self.vehicle_icons[key])
-        ui.text(screen, VEHICLES[game.vehicle_id].description, (x, y + 101), 15, MUTED)
-        ui.add("garage", (x, y + 135, car_width, 39), "Garasje", icon=self.toolbox)
-
-        best = game.progress.best(game.world_id, game.mode)
-        if best is None:
-            record = "Ingen tur lagret ennå"
-        elif game.mode == "free":
-            record = f"{best.distance:.0f} m"
+        self.rows.clear()
+        self.layer.fill((0, 0, 0, 0))
+        amount = _ease(min(1.0, self.elapsed / 0.48))
+        slide = round(43 * (1 - amount)) * self.direction
+        if game.state == "title":
+            _label(self.layer, "Trykk på en tast eller klikk for å starte", (self.width // 2, 642), 21,
+                   anchor="center")
+        elif game.state == "menu":
+            self._home(game, ui)
         else:
-            record = f"{best.deliveries} leveringer"
-        ui.text(screen, "Rekord", (log_x, y + 11), 21, PAPER, True)
-        ui.text(screen, record, (log_x, y + 42), 18, GOLD if best else MUTED)
+            {"route": self._route, "garage": self._garage, "history": self._history}[game.state](game, ui)
+        self.controls.fill((0, 0, 0, 0))
+        self._buttons(self.controls, ui, slide)
+        for index, (button, _, _, _) in enumerate(self.rows):
+            delay = 0.12 + min(index, 6) * 0.025
+            reveal = _ease(max(0.0, min(1.0, (self.elapsed - delay) / 0.32)))
+            drift = round(14 * (1 - reveal)) * self.direction
+            area = button.rect.move(-slide - 39, 0)
+            area.width += 44
+            self.controls.set_alpha(round(255 * reveal))
+            self.layer.blit(self.controls, area.move(drift, 0), area)
+            button.rect.x += drift
+        if self.previous is not None and amount < 1:
+            self.previous.set_alpha(round(255 * (1 - amount)))
+            screen.blit(self.previous, (-round(55 * amount) * self.direction, 0))
+        else:
+            self.previous = None
+        self.layer.set_alpha(round(255 * amount))
+        screen.blit(self.layer, (slide, 0))
+
+    def _home(self, game, ui):
+        world = WORLDS[game.world_id].name
+        vehicle = VEHICLES[game.vehicle_id].name
+        _label(self.layer, "PEAKBOUND", (82, 519), 105, heading=True)
+        _label(self.layer, world, (88, 586), 27)
+        _label(self.layer, f"{MODES[game.mode]}  ·  {vehicle}", (89, 625), 19, MUTED)
+        profile = f"{game.progress.name}  ·  {game.progress.balance} mynter"
+        _label(self.layer, profile, (1199, 657), 18, MUTED, anchor="midright")
+        best = game.progress.best(game.world_id, game.mode)
+        if best:
+            score = f"{best.distance:.0f} m" if game.mode == "free" else f"{best.deliveries} levert"
+            _label(self.layer, "Rekord  ·  " + score, (89, 658), 18, GOLD)
         selected = game._selected_record()
-        if selected is not None:
-            label = f"Spøkelsesløp valgt  ·  {selected.distance:.0f} m"
-            ui.text(screen, label, (log_x, y + 99), 15, MUTED)
-        ui.add("history", (log_x, y + 135, log_width, 39), "Tidligere turer og spøkelsesløp",
-               icon=self.camera)
+        start = "Kjør mot spøkelsesbilen" if selected else "Start kjøring"
+        for index, (action, label) in enumerate((("start", start), ("route", "Velg fjell og modus"),
+                                                 ("garage", "Garasje"), ("history", "Tidligere turer"),
+                                                 ("quit", "Avslutt spillet"))):
+            self._button(ui, action, (589, 382 + 52 * index, 435, 50), label, size=31)
+
+    def _page_title(self, game, ui, title, subtitle):
+        icon = self.icons[game.state]
+        self.layer.blit(icon, icon.get_rect(bottomleft=(83, 493)))
+        _label(self.layer, title, (80, 535), 76, heading=True)
+        _label(self.layer, subtitle, (84, 593), 19, MUTED)
+        self._button(ui, "back", (85, 621, 220, 43), "Tilbake", size=23)
+
+    def _route(self, game, ui):
+        x, width = 630, 548
+        _label(self.layer, "Fjell", (x, 107), 32, heading=True)
+        for index, key in enumerate(("fjellveien", "kilimanjaro", "everest", "k2")):
+            spec = WORLDS[key]
+            self._button(ui, "world:" + key, (x, 132 + 48 * index, width, 46), spec.name,
+                         detail=spec.difficulty, active=game.world_id == key)
+        _label(self.layer, "Spillmodus", (x, 369), 32, heading=True)
+        self._button(ui, "mode:free", (x, 393, width, 56), "Fri kjøring",
+                     sub="Kjør så langt du kan.", active=game.mode == "free")
+        self._button(ui, "mode:post", (x, 465, width, 56), "Fjellpost",
+                     sub="Frakt pakker og land forsiktig.", active=game.mode == "post")
+        self._button(ui, "start", (x, 577, width, 58), "Start kjøring", size=32)
+        world = WORLDS[game.world_id]
+        self._page_title(game, ui, "VELG FJELL", world.description)
+
+    def _garage(self, game, ui):
+        x, width = 630, 548
+        _label(self.layer, "Kjøretøy", (x, 96), 32, heading=True)
+        for index, (key, spec) in enumerate(VEHICLES.items()):
+            self._button(ui, "vehicle:" + key, (x, 118 + index * 44, width, 42), spec.name,
+                         detail=spec.description, active=game.vehicle_id == key, enabled=not game.editing_name)
+        _label(self.layer, "Oppgraderinger", (x, 255), 32, heading=True)
+        _label(self.layer, f"{game.progress.balance} mynter", (x + width, 255), 20, GOLD, anchor="midright")
+        for index, (key, label) in enumerate(UPGRADES.items()):
+            cost = game.progress.upgrade_cost(key)
+            level = game.progress.upgrades[key]
+            detail = "Maksnivå" if cost is None else f"{cost} mynter"
+            self._button(ui, "upgrade:" + key, (x, 285 + index * 58, width, 56), label,
+                         sub=f"Nivå {level} av 5", detail=detail,
+                         enabled=not game.editing_name and cost is not None and game.progress.balance >= cost)
+        _label(self.layer, "Spiller", (x, 507), 32, heading=True)
+        if game.editing_name:
+            _label(self.layer, game.name_input + "│", (x, 555), 25, GOLD)
+            self._button(ui, "name_save", (x, 592, width, 44), "Lagre navn", size=23)
+        else:
+            self._button(ui, "name", (x, 533, width, 51), game.progress.name, detail="Endre navn")
+        self._page_title(game, ui, "GARASJE", "Oppgraderingene gjelder begge kjøretøy.")
+
+    def _history(self, game, ui):
+        x, width = 630, 548
+        _label(self.layer, "Kjør mot en tidligere tur", (x, 98), 32, heading=True)
+        records = game.progress.records(game.world_id, game.mode)
+        best = game.progress.best(game.world_id, game.mode)
+        for index, record in enumerate(records[:6]):
+            vehicle = VEHICLES[record.vehicle].name if record.vehicle in VEHICLES else record.vehicle
+            details = [vehicle, f"{record.score} poeng"]
+            if best and record.id == best.id:
+                details.append("Rekord")
+            if getattr(record, "course_version", 1) == 1:
+                details.append("Tidligere løype")
+            score = f"{record.distance:.0f} m"
+            if record.mode == "post":
+                score += f" · {record.deliveries} levert"
+            self._button(ui, "select:" + record.id, (x, 132 + index * 68, width, 60), score,
+                         sub=" · ".join(details), detail=record.created, active=record.id == game.ghost_id,
+                         enabled=bool(record.frames))
+        if not records:
+            _label(self.layer, "Ingen turer lagret her ennå.", (x, 188), 25)
+            _label(self.layer, "Fullfør en tur på dette fjellet i valgt modus.", (x, 235), 18, MUTED)
+        if game.ghost_id:
+            self._button(ui, "ghost_off", (x, 578, width, 49), "Slå av spøkelsesbilen", size=23)
+        self._page_title(game, ui, "TURHISTORIKK", f"{WORLDS[game.world_id].name}  ·  {MODES[game.mode]}")

@@ -4,7 +4,7 @@ from pathlib import Path
 import pygame as pg
 
 from game.camera import Camera
-from game.menu import PREVIEW_CAMERA_X
+from game.menu import MENU_STATES
 from game.progress import ProgressStore
 from game.replay import GhostReplay
 from game.run import Run
@@ -38,26 +38,26 @@ class Game:
         self.editing_name = False
         self.name_input = ""
         self.notice = self.progress.error or ""
-        self.state = "menu"
+        self.state = "title"
         self.running = True
         self.accumulator = 0.0
         self.terrain = Terrain(self.world_id)
         self.scenery = Scenery(width, height, self.terrain)
         self.sprites = {}
         for key, filename, size in (
-            ("coin", "mynt.png", (32, 32)),
-            ("fuel", "drivstoff.png", (32, 40)),
-            ("parcel", "pakke.png", (40, 32)),
-            ("damaged", "pakke-skadet.png", (40, 32)),
-            ("depot", "posthytte.png", (112, 88)),
+            ("coin", "Coin5.png", (40, 40)),
+            ("fuel", "fuel-canister.png", (48, 48)),
+            ("parcel", "package.png", (30, 30)),
+            ("depot", "workshop-out.png", (116, 116)),
         ):
             image = pg.image.load(ROOT / "assets" / "pickups" / filename).convert_alpha()
-            self.sprites[key] = pg.transform.scale(image, size)
+            self.sprites[key] = pg.transform.smoothscale(image, size)
 
     def transition(self, state):
         self.state = state
         self.accumulator = 0
         self.ui.reset()
+        self.ui.menu.enter(state)
 
     def _choose_world(self, world_id):
         if self.world_id != world_id:
@@ -74,11 +74,15 @@ class Game:
     def start_run(self):
         if self.pending_save and not self.save_result():
             return
-        self.run = Run(self.terrain, self.world_id, self.mode, self.vehicle_id, self.progress.upgrades)
         record = self._selected_record()
+        course_version = record.course_version if record else 2
+        if self.terrain.course_version != course_version:
+            self.terrain = Terrain(self.world_id, course_version)
+            self.scenery = Scenery(self.width, self.height, self.terrain)
+        self.run = Run(self.terrain, self.world_id, self.mode, self.vehicle_id, self.progress.upgrades)
         self.ghost = GhostReplay(record.frames) if record else None
         ghost_id = record.vehicle if record and record.vehicle in VEHICLES else self.vehicle_id
-        self.ghost_vehicle = Vehicle(0, 0, ghost_id) if record else None
+        self.ghost_vehicle = Vehicle(0, 0, ghost_id, course_version=course_version) if record else None
         self.camera.x = 0.0
         self.last_record = None
         self.new_best = False
@@ -94,6 +98,7 @@ class Game:
         record = self.progress.save_run(
             run.world_id, run.mode, run.vehicle_id, run.distance, run.coins,
             run.deliveries, run.elapsed, run.reason, frames,
+            course_version=run.terrain.course_version,
         )
         if record is None:
             self.notice = self.progress.error or "Kunne ikke lagre turen."
@@ -129,7 +134,11 @@ class Game:
         self.notice = ""
 
     def action(self, action):
-        if action == "name_save":
+        if action == "quit":
+            self.request_quit()
+        elif action == "route":
+            self.transition("route")
+        elif action == "name_save":
             self._finish_name(True)
         elif action == "name":
             self.editing_name = True
@@ -149,7 +158,7 @@ class Game:
             self.finish_run("Turen ble avsluttet")
         elif action == "retry_save":
             self.save_result()
-        elif action in ("back", "menu"):
+        elif action in ("back", "home", "menu"):
             if self.editing_name:
                 self._finish_name(False)
             if self.pending_save and not self.save_result():
@@ -191,6 +200,12 @@ class Game:
         if event.type == getattr(pg, "WINDOWFOCUSLOST", -1) and self.state == "playing":
             self.transition("paused")
             return
+        if self.state == "title":
+            if event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE:
+                self.request_quit()
+            elif event.type == pg.KEYDOWN or (event.type == pg.MOUSEBUTTONUP and event.button == 1):
+                self.transition("menu")
+            return
         if self.editing_name:
             if event.type == pg.TEXTINPUT:
                 self.name_input = (self.name_input + event.text)[:24]
@@ -227,6 +242,8 @@ class Game:
                 self.action(action)
 
     def update(self, dt, keys):
+        if self.state in MENU_STATES:
+            self.ui.menu.update(dt, self.state)
         if self.state != "playing":
             return
         dt = max(0, min(dt, 0.05))
@@ -252,7 +269,7 @@ class Game:
 
     def draw(self, screen):
         showing_run = self.state in ("playing", "paused", "result") and self.run is not None
-        camera_x = self.camera.x if showing_run else PREVIEW_CAMERA_X
+        camera_x = self.camera.x if showing_run else self.ui.menu.camera_x
         self.scenery.draw_background(screen, camera_x)
         self.scenery.draw_props(screen, camera_x)
         self.terrain.draw(screen, camera_x)
@@ -265,7 +282,7 @@ class Game:
             car = self.run.vehicle
             car.draw(screen, camera_x)
             if self.run.mode == "post" and self.run.package_health:
-                art = self.sprites["parcel" if self.run.package_health == 2 else "damaged"]
+                art = self.sprites["parcel"]
                 sprite = pg.transform.rotate(art, -degrees(car.angle))
                 offset = pg.Vector2(-31, -36).rotate_rad(car.angle)
                 screen.blit(sprite, sprite.get_rect(center=(round(car.x + offset.x - camera_x),

@@ -21,11 +21,11 @@ Hvis Pygame mangler, installer avhengighetene med `python -I -m pip install -r r
 
 - **Fri kjøring.** Kjør så langt du kan før bilen velter eller tanken går tom. Drivstoffkanner fyller tanken. Mynter gir poeng og kan brukes i garasjen. Poengsummen er lengste avstand fra start i hele meter, pluss fem poeng per opptjent mynt.
 - **Fjellpost.** Lever pakker ved hyttene. Harde landinger skader pakken. En hel eller skadet pakke gir ti bonusmynter når den kommer fram. Ved neste hytte får du en ny pakke. Rekorden er flest leveringer, med distanse som avgjør hvis to turer har like mange.
-- **Fjell og kjøretøy.** Velg Mount Everest, K2, Kilimanjaro eller den opprinnelige Fjellveien. Bakker fortsetter å genereres etter hvert som du kjører. Ridge er lett og rask. Tinde har mer kraft oppover og høyere drivstofforbruk.
+- **Fjell og kjøretøy.** Velg Mount Everest, K2, Kilimanjaro eller den opprinnelige Fjellveien. Alle fire banene får gradvis brattere bakker, mer ujevne steinpartier og trebroer over juv. På Mount Everest kommer første bro etter omtrent 53 meter. Ridge er lett og rask. Tinde har mer kraft oppover og høyere drivstofforbruk.
 
 Turen lagres ved game over eller når du avslutter den. Etterpå kan du velge **Slå denne turen**, eller velge et opptak under **Tidligere turer** for samme fjell og modus. Spøkelsesbilen gjentar den lagrede bevegelsen på banen. Oppgraderinger og myntsaldo er felles for de to spillmodusene, og rekorder er delt opp etter fjell og modus.
 
-Menyen viser valgt fjell og kjøretøy før du starter. Under kjøring samler speedometeret fart, turdata, tank og pakkestatus i ett instrument. Når du fyller tanken, vises mengden som ble fylt på ved tankmåleren.
+Trykk på en tast eller klikk på tittelskjermen. Velg **Velg fjell og modus** for å bytte bane og **Garasje** for å velge kjøretøy. Den originale instrumentskiven ligger midt nederst under kjøring. Farten i km/t står under skiven, med turdata til venstre og tank og pakkestatus til høyre. Når du fyller tanken, vises mengden som ble fylt på ved tankmåleren.
 
 Spillernavn, mynter, motor, tank, dekk og turhistorikk lagres lokalt i `saves/saves.json`. Spillet beholder de fem siste turene og den beste turen per fjell og modus. Lagringen registrerer ferdige turer. En ny runde starter ved fjellets startpunkt.
 
@@ -40,11 +40,11 @@ Spillernavn, mynter, motor, tank, dekk og turhistorikk lagres lokalt i `saves/sa
 | `game/terrain.py`, `game/scenery.py` og `game/camera.py` | Gjentakbar fjellform, bakgrunn og kamerafølging. |
 | `game/replay.py` og `game/progress.py` | Opptak, avspilling og JSON-lagring. |
 
-Spøkelsesløpet lagrer målepunkter med tid, posisjon og vinkel. Når spillet viser spøkelsesbilen, regner det ut en posisjon mellom to målepunkter. Banen genereres likt for hvert forsøk på samme fjell, slik at gamle opptak fortsatt ligger på riktig underlag. Ved lange turer reduseres antall målepunkter for å holde lagringsfilen mindre.
+Spøkelsesløpet lagrer målepunkter med tid, posisjon og vinkel. Når spillet viser spøkelsesbilen, regner det ut en posisjon mellom to målepunkter. Nye turer lagrer også løypeversjonen. Når du velger et eldre opptak fra turhistorikken, gjenskaper spillet den gamle løypa og bilfysikken fra opptaket. Velg **Slå av spøkelsesbilen** for å starte på dagens løype igjen. Ved lange turer reduseres antall målepunkter for å holde lagringsfilen mindre.
 
 ## Grafikk og kilder
 
-- **Original grafikk til Peakbound.** Bilene, hjulene, mynten, drivstoffkannen, pakken og posthytta er tegnet på samme pikselrutenett. Everest, K2 og Kilimanjaro bruker tegnede landskapslag, terrengteksturer og dekor fra spillets Python-kode.
-- **Grafikk fra prosjektarkivene.** Fjellveiens teksturer, deler av bakgrunnen samt instrument- og menyikoner er fra de vedlagte Hill Climb Racing-ressurspakkene fra Fingersoft. Kildene står i [grafikkoversikten](docs/asset-manifest.json).
+- **Kjøretøy og gjenstander.** Ridge bruker jeepen fra sprite-mappen og Tinde bruker monstertrucken. Begge har egne hjul og en sjåfør. Femmermynten, bensinkannen, pakken og leveringshytta kommer fra de vedlagte arkivene.
+- **Landskap og instrumenter.** Himmelen, fjellene, trærne, steinteksturene, broplankene og instrumentskiven er hentet fra sprite-mappene. Pygame setter delene sammen, beveger kamerakuttet i menyen og roterer hjul og instrumentviser. Se filene og kildene i [grafikkoversikten](docs/asset-manifest.json).
 
-Den visuelle retningen er dokumentert i [grafikkguiden](docs/art-direction.md). Åpne [utviklingsdiagrammene](docs/Peakbound-UML.drawio) i draw.io for klassene, spilltilstandene og flyten for spøkelsesløp.
+[Utviklingsdiagrammene](docs/Peakbound-UML.drawio) kan åpnes i draw.io.
