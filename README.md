@@ -34,6 +34,19 @@ Motorlyden følger pedal og fart. Når du tar en mynt eller fyller tanken, får 
 
 Spillernavn, mynter, åpne fjell, oppgraderinger per bil, effektinnstillinger og turhistorikk lagres lokalt i `saves/saves.json`. Når en eldre profil tas i bruk, beholder Ridge og Tinde sine tidligere oppgraderinger. Fjell der profilen allerede har lagrede turer, åpnes automatisk så du fortsatt kan konkurrere mot opptakene dine. Spillet beholder de fem siste turene og den beste turen per fjell og modus. En ny runde starter ved fjellets startpunkt.
 
+Åpne **Spillerprofil** for å se registrerte turer, samlet distanse, opptjente mynter og saldoen du kan bruke. Distanse summerer den lengste avstanden fra start på hver registrerte tur. For eldre profiler begynner oversikten med turene som fortsatt finnes i historikken. Nye turer teller med selv etter at de faller ut av historikken. Ved oppstart foreslår hovedmenyen fjellet, modusen og bilen fra siste lagrede tur.
+
+## Mapper
+
+| Mappe | Innhold |
+|---|---|
+| `game/` | Spillregler, fysikk, lagring og Pygame-skjermene. Start spillet fra `main.py` i rotmappen. |
+| `assets/` | Spillressurser ordnet etter bruk. Tidligere grafikkforsøk ligger i `assets/prototypes/`. |
+| `tests/` | Automatiske tester med midlertidige lagringsfiler. |
+| `docs/` | UML, fysikkforklaring, [arkitektur](docs/architecture.md) og ressurskilder. |
+| `saves/` | Lokal spillerprofil og eventuelle sikkerhetskopier. |
+| `ovingsoppgaver/` | Separate IT2-øvinger. |
+
 ## Slik henger koden sammen
 
 `main.py` starter Pygame og kjører den samme løkka for alle skjermer. For hvert bilde leser løkka hendelser som tastetrykk og museklikk, oppdaterer spillet og tegner den aktive skjermen. Kjøringen bruker faste fysikksteg på 1/120 sekund. Menyene bruker vanlige Pygame-rektangler både til å tegne knappene og til å avgjøre hva du trykket på.
@@ -41,6 +54,7 @@ Spillernavn, mynter, åpne fjell, oppgraderinger per bil, effektinnstillinger og
 | Fil | Ansvar |
 |---|---|
 | `main.py` | Åpner vinduet og kjører spilløkka. |
+| `game/paths.py` | Finner ressursene og spillerprofilen relativt til spillmappen. |
 | `game/game.py`, `game/ui.py`, `game/menu.py` og `game/instruments.py` | Styrer skjermer, innstillinger, meny, instrument og tegnerekkefølge. |
 | `game/run.py` | Regler for en tur, med tank, mynter, pakkestatus og game over. |
 | `game/feedback.py` | Spiller av lydene ved innsamling og tegner effektene for innsamling og landing. |
