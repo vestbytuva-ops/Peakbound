@@ -29,13 +29,10 @@ def main():
         pg.display.set_caption("Peakbound")
         clock = pg.time.Clock()
         game = Game(WIDTH, HEIGHT)
-        game.draw(screen)
-        window.blit(screen, (0, 0))
-        pg.display.flip()
         while game.running:
             dt = clock.tick(FPS) / 1000
+            viewport = fit_viewport(window.get_size())
             for event in pg.event.get():
-                viewport = fit_viewport(window.get_size())
                 game.handle_event(game_event(event, viewport))
                 if not game.running:
                     break
@@ -43,12 +40,10 @@ def main():
                 break
             game.update(dt, pg.key.get_pressed())
             game.draw(screen)
-            viewport = fit_viewport(window.get_size())
-            if viewport.size == (WIDTH, HEIGHT) and viewport.topleft == (0, 0):
-                window.blit(screen, (0, 0))
-            elif viewport.width > 0 and viewport.height > 0:
+            if viewport.size != window.get_size():
                 window.fill((13, 21, 28))
-                window.blit(pg.transform.scale(screen, viewport.size), viewport)
+            frame = screen if viewport.size == screen.get_size() else pg.transform.scale(screen, viewport.size)
+            window.blit(frame, viewport)
             pg.display.flip()
     finally:
         pg.quit()
