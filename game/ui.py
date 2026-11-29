@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 
 import pygame as pg
 
 from game.instruments import Instruments
 from game.menu import MainMenu, MENU_STATES, MODES
+from game.paths import ASSETS
 from game.terrain import WORLDS
 from game.vehicle import VEHICLES
 
@@ -14,8 +14,8 @@ INK = (15, 25, 35)
 PAPER = (255, 251, 241)
 MUTED = (214, 222, 218)
 GOLD = (255, 208, 127)
-RESULT_MEDAL = Path(__file__).resolve().parents[1] / "assets" / "menu" / "result-medal.png"
-MENU_CONFIRM = RESULT_MEDAL.parents[1] / "feedback" / "menu-confirm.ogg"
+RESULT_MEDAL = ASSETS / "menu" / "result-medal.png"
+MENU_CONFIRM = ASSETS / "feedback" / "menu-confirm.ogg"
 NAVIGATION_KEYS = {pg.K_UP: -1, pg.K_LEFT: -1, pg.K_DOWN: 1, pg.K_RIGHT: 1, pg.K_TAB: 1}
 
 

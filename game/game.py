@@ -1,5 +1,4 @@
 from math import degrees
-from pathlib import Path
 
 import pygame as pg
 
@@ -7,6 +6,7 @@ from game import CURRENT_COURSE_VERSION
 from game.camera import Camera
 from game.feedback import DriveFeedback
 from game.menu import MENU_STATES
+from game.paths import ASSETS
 from game.progress import ProgressStore
 from game.replay import GhostReplay
 from game.run import Run
@@ -16,7 +16,6 @@ from game.ui import UI
 from game.vehicle import Vehicle, VEHICLES
 
 
-ROOT = Path(__file__).resolve().parents[1]
 FIXED_STEP = 1 / 120
 ESCAPE_ACTIONS = {"playing": "pause", "paused": "resume", "menu": "quit"}
 
@@ -25,16 +24,17 @@ class Game:
     def __init__(self, width, height, save_path=None):
         self.width = width
         self.height = height
-        self.progress = ProgressStore(save_path if save_path is not None else ROOT / "saves" / "saves.json")
+        self.progress = ProgressStore(save_path)
         self.ui = UI(width, height)
         self.feedback = DriveFeedback()
         self.feedback.reduced_motion = self.progress.effects.reduced_motion
         self.feedback.sound_enabled = self.progress.effects.sound_enabled
         self.ui.menu.update(0, "title", self.progress.effects.reduced_motion)
         self.camera = Camera(width)
-        self.world_id = START_WORLD
-        self.mode = "free"
-        self.vehicle_id = "ridge"
+        last = self.progress.last_run
+        self.world_id, self.mode, self.vehicle_id = (
+            (last.world, last.mode, last.vehicle) if last else (START_WORLD, "free", "ridge")
+        )
         self.run = None
         self.ghost_id = None
         self.ghost = None
@@ -57,7 +57,7 @@ class Game:
             ("parcel", "package.png", (30, 30)),
             ("depot", "workshop-out.png", (116, 116)),
         ):
-            image = pg.image.load(ROOT / "assets" / "pickups" / filename).convert_alpha()
+            image = pg.image.load(ASSETS / "pickups" / filename).convert_alpha()
             self.sprites[key] = pg.transform.smoothscale(image, size)
 
     def transition(self, state):
@@ -156,7 +156,7 @@ class Game:
     def action(self, action):
         if action == "quit":
             self.request_quit()
-        elif action in ("route", "garage", "settings"):
+        elif action in ("route", "garage", "settings", "profile"):
             self.notice = ""
             self.transition(action)
         elif action == "name_save":

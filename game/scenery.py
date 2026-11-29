@@ -1,10 +1,11 @@
-from pathlib import Path
 import random
 
 import pygame as pg
 
+from game.paths import ASSETS
 
-ASSET_DIR = Path(__file__).resolve().parents[1] / "assets" / "scenery"
+
+ASSET_DIR = ASSETS / "scenery"
 
 # Bakgrunn, fjellkjede, panoramabredde (andel av skjermen) og høyde over horisonten.
 MOUNTAINS = {

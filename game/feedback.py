@@ -1,11 +1,9 @@
 from dataclasses import dataclass
 from math import sin
-from pathlib import Path
 
 import pygame as pg
 
-
-ASSETS = Path(__file__).resolve().parents[1] / "assets"
+from game.paths import ASSETS
 
 
 def animation_frames(path, start_size, end_size, opacity=255):

@@ -3,15 +3,15 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from functools import lru_cache
 import math
-from pathlib import Path
 import random
 
 import pygame as pg
 
 from game import CURRENT_COURSE_VERSION
+from game.paths import ASSETS
 
 Color = tuple[int, int, int]
-STAGES = Path(__file__).resolve().parents[1] / "assets" / "stages"
+STAGES = ASSETS / "stages"
 CHUNK_WIDTH = 640
 PLANK_WIDTH = 64
 BRIDGE_APPROACH = 160

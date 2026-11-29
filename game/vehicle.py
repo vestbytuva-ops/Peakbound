@@ -1,11 +1,11 @@
 import math
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
 
 import pygame as pg
 
 from game import CURRENT_COURSE_VERSION
+from game.paths import ASSETS
 
 
 HEAD_POSITION = (84, -18)
@@ -50,8 +50,7 @@ VEHICLES = {
 
 @lru_cache(maxsize=None)
 def _sprite(filename):
-    folder = Path(__file__).resolve().parents[1] / "assets" / "vehicles"
-    return pg.image.load(folder / filename).convert_alpha()
+    return pg.image.load(ASSETS / "vehicles" / filename).convert_alpha()
 
 
 @lru_cache(maxsize=None)

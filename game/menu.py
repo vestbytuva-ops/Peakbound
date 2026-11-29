@@ -1,19 +1,18 @@
-"""Hovedmeny, fjellvalg og spillerens garasje og turhistorikk."""
+"""Hovedmeny, fjellvalg, garasje, spillerprofil og turhistorikk."""
 from functools import lru_cache
 from math import atan2, exp, sin
-from pathlib import Path
 
 import pygame as pg
 
+from game.paths import ASSETS
 from game.progress import UPGRADE_COSTS
 from game.terrain import WORLD_PRICES, WORLDS
 from game.vehicle import VEHICLES, Vehicle
 
 
-ASSETS = Path(__file__).resolve().parents[1] / "assets"
 PREVIEW_CAMERA_X = 210
 CAMERA_STOPS = {"title": 45, "menu": PREVIEW_CAMERA_X, "route": 725, "garage": 948, "history": 635,
-                "settings": 800}
+                "profile": 905, "settings": 800}
 MENU_STATES = frozenset(CAMERA_STOPS)
 MODES = {"free": "Fri kjøring", "post": "Fjellpost"}
 UPGRADES = {"engine": "Motor", "tank": "Drivstofftank", "grip": "Dekk"}
@@ -203,7 +202,7 @@ class MainMenu:
             self._home(game, ui)
         else:
             {"route": self._route, "garage": self._garage, "history": self._history,
-             "settings": self._settings}[game.state](game, ui)
+             "profile": self._profile, "settings": self._settings}[game.state](game, ui)
         self._buttons(self.layer, ui)
         screen.blit(self.layer, (0, 0))
 
@@ -243,13 +242,14 @@ class MainMenu:
         start = "Kjør mot spøkelsesbilen" if selected else "Start kjøring"
         for index, (action, label) in enumerate((("start", start), ("route", "Velg fjell og modus"),
                                                  ("garage", "Garasje"), ("history", "Tidligere turer"),
-                                                 ("settings", "Innstillinger"),
+                                                 ("profile", "Spillerprofil"), ("settings", "Innstillinger"),
                                                  ("quit", "Avslutt spillet"))):
-            self._button(ui, action, (589, 346 + 52 * index, 435, 50), label, size=31)
+            self._button(ui, action, (589, 310 + 50 * index, 435, 48), label, size=31)
 
     def _page_title(self, game, ui, title, subtitle):
-        icon = self.icons[game.state]
-        self.layer.blit(icon, icon.get_rect(bottomleft=(83, 493)))
+        icon = self.icons.get(game.state)
+        if icon is not None:
+            self.layer.blit(icon, icon.get_rect(bottomleft=(83, 493)))
         _label(self.layer, title, (80, 535), 76, heading=True)
         if subtitle:
             _label(self.layer, subtitle, (84, 593), 19, MUTED)
@@ -308,6 +308,43 @@ class MainMenu:
         rect = value.get_rect(midright=(right, y))
         self.layer.blit(self.wallet_coin, self.wallet_coin.get_rect(midright=(rect.left - 8, y)))
         self.layer.blit(value, rect)
+
+    def _profile(self, game, ui):
+        x, width = 630, 548
+        progress = game.progress
+        totals = progress.totals
+        _label(self.layer, "Spillstatistikk", (x, 104), 32, heading=True)
+        self._wallet(x + width, 104, progress.balance)
+
+        rows = (("Registrerte turer", totals.runs, ""), ("Kjørelengde", totals.distance, " m"),
+                ("Opptjente mynter", totals.coins, ""))
+        for index, (label, value, unit) in enumerate(rows):
+            row = pg.Rect(x, 139 + index * 82, width, 72)
+            pg.draw.rect(self.layer, BUTTON_FILL, row, border_radius=4)
+            pg.draw.rect(self.layer, BUTTON_EDGE, row, width=1, border_radius=4)
+            _label(self.layer, label, (row.left + 19, row.centery), 25)
+            amount = f"{round(value):,}".replace(",", " ") + unit
+            value_room = row.width - _font(25).size(label)[0] - 60
+            value_width = _font(34, True).size(amount)[0]
+            size = min(34, round(34 * value_room / value_width))
+            _label(self.layer, amount, (row.right - 18, row.centery), size,
+                   GOLD, heading=True, anchor="midright")
+
+        _label(self.layer, "Kjørelengden summerer den lengste distansen på hver tur.", (x, 394),
+               19, MUTED)
+        if totals.partial_history:
+            _label(self.layer, "Tidligere tall bygger på turene som fantes i lagringen.", (x, 423),
+                   19, MUTED)
+
+        record = progress.last_run
+        if record is not None:
+            world = WORLDS[record.world].name
+            mode = MODES[record.mode]
+            vehicle = VEHICLES[record.vehicle].name
+            _label(self.layer, "Sist kjørt", (x, 487), 28, heading=True)
+            _label(self.layer, f"{world}  ·  {mode}  ·  {vehicle}", (x, 522), 21, MUTED)
+
+        self._page_title(game, ui, "SPILLERPROFIL", _fit(progress.name, 19, 470))
 
     def _garage(self, game, ui):
         x, width = 630, 548

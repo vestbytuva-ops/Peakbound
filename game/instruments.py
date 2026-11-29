@@ -1,11 +1,9 @@
-from pathlib import Path
-
 import pygame as pg
 
+from game.paths import ASSETS
 from game.run import PIXELS_PER_METRE
 
 
-ASSETS = Path(__file__).resolve().parents[1] / "assets"
 MAX_SPEED = 120
 PAPER = (246, 241, 222)
 MUTED = (191, 206, 201)

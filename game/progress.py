@@ -16,6 +16,7 @@ else:
     import fcntl
 
 from game import CURRENT_COURSE_VERSION
+from game.paths import SAVE_PATH
 from game.replay import validate_frames
 from game.terrain import START_WORLD, WORLD_PRICES
 from game.vehicle import VEHICLES
@@ -23,6 +24,7 @@ from game.vehicle import VEHICLES
 
 SAVE_VERSION = 2
 RECENT_RUNS = 5
+TOTAL_LIMIT = 10 ** 18
 UPGRADE_KINDS = ("engine", "tank", "grip")
 UPGRADE_COSTS = (40, 80, 145, 230, 350)
 POST_MODES = ("post", "fjellpost", "delivery", "mail")
@@ -55,6 +57,22 @@ class RunRecord:
         return int(self.distance) + self.coins * 5
 
 
+@dataclass(frozen=True)
+class RunTotals:
+    runs: int = 0
+    distance: float = 0.0
+    coins: int = 0
+    partial_history: bool = False
+
+    def with_run(self, record):
+        return RunTotals(
+            min(TOTAL_LIMIT, self.runs + 1),
+            min(TOTAL_LIMIT, self.distance + record.distance),
+            min(TOTAL_LIMIT, self.coins + record.coins),
+            self.partial_history,
+        )
+
+
 def _valid_text(value, limit):
     return isinstance(value, str) and 0 < len(value) <= limit and value.isprintable()
 
@@ -63,8 +81,19 @@ def _valid_integer(value, limit):
     return type(value) is int and 0 <= value <= limit
 
 
-def _valid_number(value):
-    return type(value) in (int, float) and 0 <= value <= 100_000_000
+def _valid_number(value, limit=100_000_000):
+    return type(value) in (int, float) and 0 <= value <= limit
+
+
+def _read_totals(raw):
+    if not isinstance(raw, dict):
+        return None
+    runs, distance, coins = (raw.get(key) for key in ("runs", "distance", "coins"))
+    partial = raw.get("partial_history", False)
+    if (_valid_integer(runs, TOTAL_LIMIT) and _valid_number(distance, TOTAL_LIMIT)
+            and _valid_integer(coins, TOTAL_LIMIT) and type(partial) is bool):
+        return RunTotals(runs, distance, coins, partial)
+    return None
 
 
 def _read_record(raw):
@@ -128,13 +157,13 @@ def _profile_lock(path):
 
 class ProgressStore:
     def __init__(self, path=None):
-        default_path = Path(__file__).resolve().parents[1] / "saves" / "saves.json"
-        self.path = Path(path) if path is not None else default_path
+        self.path = Path(path) if path is not None else SAVE_PATH
         self.name = "Spiller"
         self.balance = 0
         self._vehicle_upgrades = {vehicle: dict.fromkeys(UPGRADE_KINDS, 0) for vehicle in VEHICLES}
         self._unlocked_worlds = {START_WORLD}
         self.effects = EffectPreferences()
+        self.totals = RunTotals()
         self.error = None
         self._runs = []
         self._revision = None
@@ -166,10 +195,12 @@ class ProgressStore:
         except (ValueError, RecursionError):
             self._needs_backup = True
             self.error = "Lagringsfilen er skadet. En kopi beholdes ved neste lagring."
+            self.totals = RunTotals(partial_history=True)
             return
         if not isinstance(data, dict):
             self._needs_backup = True
             self.error = "Lagringsfilen har et ukjent format. En kopi beholdes ved neste lagring."
+            self.totals = RunTotals(partial_history=True)
             return
         version = data.get("version", 1)
         if type(version) is not int or version not in (1, SAVE_VERSION):
@@ -209,9 +240,10 @@ class ProgressStore:
                     continue
                 self._runs.append(record)
                 seen.add(record.id)
-            self._runs = _retain_runs(self._runs)
         else:
             self._needs_backup = True
+        self._load_totals(data)
+        self._runs = _retain_runs(self._runs)
         if version == 1:
             # Both original cars already benefited from each purchase in v1.
             levels = self._read_levels(data.get("upgrades", {}))
@@ -242,6 +274,22 @@ class ProgressStore:
         if version == 1:
             self._needs_backup = True
 
+    def _load_totals(self, data):
+        totals = _read_totals(data.get("totals"))
+        if totals is not None:
+            self.totals = totals
+            return
+        if "totals" in data:
+            self._needs_backup = True
+        # Older saves only kept a few runs per route. Count every valid run
+        # still present before reducing the replay list to its display limit.
+        self.totals = RunTotals(
+            len(self._runs),
+            sum(record.distance for record in self._runs),
+            sum(record.coins for record in self._runs),
+            bool(self._runs or self.balance or self._needs_backup),
+        )
+
     def _read_levels(self, values):
         levels = dict.fromkeys(UPGRADE_KINDS, 0)
         if not isinstance(values, dict):
@@ -260,6 +308,11 @@ class ProgressStore:
 
     def best(self, world, mode):
         return max(self.records(world, mode), key=_ranking, default=None)
+
+    @property
+    def last_run(self):
+        return next((record for record in self._runs if record.mode in ("free", "post")
+                     and record.vehicle in VEHICLES and self.is_world_unlocked(record.world)), None)
 
     def upgrades_for(self, vehicle_id):
         return self._vehicle_upgrades[vehicle_id].copy()
@@ -337,12 +390,13 @@ class ProgressStore:
             return None
         runs = _retain_runs([record, *self._runs])
         balance = min(1_000_000_000, self.balance + record.coins)
-        if self._commit(balance=balance, records=runs):
+        totals = self.totals.with_run(record)
+        if self._commit(balance=balance, records=runs, totals=totals):
             return record
         return None
 
     def _commit(self, *, name=None, balance=None, vehicle_upgrades=None,
-                records=None, effects=None, unlocked_worlds=None):
+                records=None, effects=None, unlocked_worlds=None, totals=None):
         if self._blocked:
             self.error = self._blocked
             return False
@@ -353,6 +407,7 @@ class ProgressStore:
         records = self._runs if records is None else records
         effects = self.effects if effects is None else effects
         unlocked_worlds = self._unlocked_worlds if unlocked_worlds is None else unlocked_worlds
+        totals = self.totals if totals is None else totals
         data = {
             "version": SAVE_VERSION,
             "name": name,
@@ -360,6 +415,7 @@ class ProgressStore:
             "vehicle_upgrades": vehicle_upgrades,
             "unlocked_worlds": sorted(unlocked_worlds),
             "effects": vars(effects),
+            "totals": vars(totals),
             "runs": [vars(record) for record in records],
         }
         serialized = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
@@ -403,6 +459,7 @@ class ProgressStore:
         self._vehicle_upgrades = vehicle_upgrades
         self._unlocked_worlds = unlocked_worlds
         self.effects = effects
+        self.totals = totals
         self._runs = records
         self.error = None
         return True
