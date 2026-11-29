@@ -8,6 +8,8 @@ Ved hvert av de små fysikkstegene roterer spillet noen punkter langs førerens 
 
 I et intervju om *Hill Climb Racing* beskriver Fingersoft hvordan gass og brems kombineres med kontroll i lufta. Det er inspirasjonen til pedalstyringen i Peakbound. Verdiene for kraft, veigrep og rotasjon er tilpasset Peakbounds egne biler og bakker. [Intervju med Fingersofts Otto Simola](https://www.pocketgamer.biz/fingersoft-otto-simola-hill-climb-racing-2-10-years/).
 
-Nye turer lagres med løypeversjon 4. Den gir brattere bakker og bruker en enkel fjærmodell for pakken i Fjellpost. Brå endringer i fart og vinkel får pakken til å gli og vippe. Den kan ta skade hvis den treffer kanten hardt eller får et støt ved landing.
+Nye turer lagres med løypeversjon 5. Fjellveien har de slakeste bakkene, etterfulgt av Kilimanjaro, Mount Everest og K2. På Mount Everest og K2 sjekker spillet underlaget under bilen når den har bakkekontakt. Is gir svakere grep ved gass og brems, så bilen sklir lenger. Gjørme øker rullemotstanden og senker farten bilen kan holde med gass. De samme partiene vises med is- og gjørmesprites i terrenget.
 
-Velger du et opptak fra versjon 1, 2 eller 3, bruker den nye turen terrenget og reglene for den versjonen. Hodetreff avslutter den aktive turen på alle løypeversjoner.
+I Fjellpost glir og vipper gavene når du bråbremser, kjører over kneiker eller lander hardt. Går alle gavene tapt, avsluttes turen. Hvert hus du når med en gave gir 10 mynter og fyller opp lasten.
+
+Velger du et opptak fra en tidligere løypeversjon, bruker den nye turen terrenget og hjulfysikken for den versjonen. Hodetreff og tap av siste gave kan avslutte turen på alle løypeversjoner.

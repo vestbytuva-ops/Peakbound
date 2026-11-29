@@ -26,6 +26,10 @@ GROUND_ART = {
     "kilimanjaro": ("terrain-seasons-summer.png", "terrain-seasons-spring-surface.png", 4),
     START_WORLD: ("terrain-ground.png", "terrain-surface.png", 11),
 }
+WEATHER_ART = {
+    "ice": ("terrain-seasons-ice.png", "seasons-ice-surface.png", 6),
+    "mud": ("terrain-mud.jpg", "terrain-mud-surface.png", 3),
+}
 ROUGH_HEIGHT = {"everest": 7, "k2": 9, "kilimanjaro": 4, START_WORLD: 5}
 
 
@@ -50,25 +54,25 @@ class WorldSpec:
 
 WORLDS = {
     "everest": WorldSpec(
-        "everest", "Mount Everest", "Snødekte rygger og lange svev.", "Middels",
+        "everest", "Mount Everest", "Høye snørygger, is og gjørme.", "Vanskelig",
         (167, 221, 238), 4831, 477, 365, 522, 208,
         ((62, 103, 152), (203, 228, 237)), (128, 166, 190), (88, 124, 150),
         ((78, 97, 120), (95, 117, 139), (66, 83, 105)), (207, 229, 237),
     ),
     "k2": WorldSpec(
-        "k2", "K2", "Brattere kneiker og tett på toppene.", "Vanskelig",
+        "k2", "K2", "De bratteste kneikene, med mer is og gjørme.", "Svært vanskelig",
         (252, 180, 143), 7141, 433, 366, 534, 170,
         ((55, 55, 104), (253, 188, 153)), (139, 118, 160), (81, 81, 129),
         ((54, 54, 76), (77, 73, 98), (46, 44, 66)), (189, 202, 229),
     ),
     "kilimanjaro": WorldSpec(
-        "kilimanjaro", "Kilimanjaro", "Brede rygger over en gyllen slette.", "Lett",
+        "kilimanjaro", "Kilimanjaro", "Lengre stigninger over en gyllen slette.", "Middels",
         (239, 195, 119), 5189, 573, 381, 507, 260,
         ((92, 166, 179), (250, 218, 159)), (155, 153, 138), (120, 123, 98),
         ((108, 71, 47), (135, 90, 53), (94, 61, 45)), (190, 157, 83),
     ),
     START_WORLD: WorldSpec(
-        START_WORLD, "Fjellveien", "Den opprinnelige banen, nå uten ende.", "Lett",
+        START_WORLD, "Fjellveien", "Milde bakker og brede daler.", "Lett",
         (165, 207, 124), 3041, 520, 380, 515, 230,
         ((116, 176, 208), (222, 236, 206)), (145, 174, 158), (103, 140, 104),
         ((95, 72, 49), (125, 94, 58), (75, 59, 42)), (145, 174, 72),
@@ -96,6 +100,31 @@ CHALLENGE_HEIGHT = {
     "everest": (0.87, 1.10, 4200),
     "k2": (0.93, 1.20, 3500),
 }
+PROGRESSION_ROAD_PROFILE = (
+    (0, 505, 0), (360, 505, 0), (850, 412, 1 / 230), (1250, 510, -1 / 300),
+    (1750, 385, 1 / 227), (2240, 524, -1 / 310), (2690, 406, 1 / 218),
+    (3180, 524, -1 / 319), (3710, 351, 1 / 220), (4190, 515, -1 / 270),
+    (4780, 367, 1 / 210), (5260, 526, -1 / 290), (5690, 418, 1 / 207), (6020, 505, 0),
+)
+PROGRESSION_ROAD_X = tuple(point[0] for point in PROGRESSION_ROAD_PROFILE)
+PROGRESSION_HEIGHT = {
+    START_WORLD: (0.64, 0.70, 5500),
+    "kilimanjaro": (1.00, 1.05, 4500),
+    "everest": (0.87, 1.01, 4200),
+    "k2": (0.94, 1.11, 3900),
+}
+
+# Åtte terrengpunkter per mønster: underlag, avstand fra punktet og lengde.
+WEATHER_SECTIONS = {
+    "everest": {
+        1: ("ice", -90, 145), 4: ("mud", -70, 170),
+        5: ("ice", -75, 165), 7: ("mud", -60, 155),
+    },
+    "k2": {
+        0: ("mud", -106, 206), 1: ("ice", -85, 192), 3: ("ice", -43, 197),
+        4: ("mud", -92, 192), 5: ("ice", -94, 206), 6: ("mud", -80, 196),
+    },
+}
 
 
 def _curve(start, end):
@@ -119,6 +148,9 @@ MOUNTAIN_ROAD_CURVES = tuple(
 )
 CHALLENGE_ROAD_CURVES = tuple(
     _curve(a, b) for a, b in zip(CHALLENGE_ROAD_PROFILE, CHALLENGE_ROAD_PROFILE[1:])
+)
+PROGRESSION_ROAD_CURVES = tuple(
+    _curve(a, b) for a, b in zip(PROGRESSION_ROAD_PROFILE, PROGRESSION_ROAD_PROFILE[1:])
 )
 
 
@@ -148,6 +180,8 @@ def _generated_curve(world_id, index):
 
 def _curve_at(world_id, x, course_version):
     if world_id == START_WORLD and x < MOUNTAIN_ROAD_X[-1]:
+        if course_version >= 5:
+            return PROGRESSION_ROAD_CURVES[bisect_right(PROGRESSION_ROAD_X, x) - 1]
         if course_version >= 4:
             return CHALLENGE_ROAD_CURVES[bisect_right(CHALLENGE_ROAD_X, x) - 1]
         return MOUNTAIN_ROAD_CURVES[bisect_right(MOUNTAIN_ROAD_X, x) - 1]
@@ -183,8 +217,12 @@ def _natural_surface(world, x, course_version):
 
     # Lengre turer gir høyere rygger. Tilveksten flater ut på lange distanser.
     distance = max(0, x - 360)
-    base_height, extra_height, ramp_length = (CHALLENGE_HEIGHT[world.id] if course_version >= 4
-                                              else (0.58, 0.90, 7200))
+    if course_version >= 5:
+        base_height, extra_height, ramp_length = PROGRESSION_HEIGHT[world.id]
+    elif course_version == 4:
+        base_height, extra_height, ramp_length = CHALLENGE_HEIGHT[world.id]
+    else:
+        base_height, extra_height, ramp_length = 0.58, 0.90, 7200
     progress = distance / (distance + ramp_length)
     growth = ramp_length / (distance + ramp_length) ** 2 if distance else 0
     height_scale = base_height + extra_height * progress
@@ -233,7 +271,7 @@ def _bridge_span(world_id, index, surface_version):
 
 
 def _nearest_bridge(world, x, course_version):
-    surface_version = 4 if course_version >= 4 else 2
+    surface_version = course_version if course_version >= 4 else 2
     if world.id == START_WORLD and x < _start_x(world.id):
         return _bridge_span(world.id, -1, surface_version)
     # Hver åttende kneik får en bro. Direkte oppslag holder også langt ute i banen.
@@ -241,6 +279,32 @@ def _nearest_bridge(world, x, course_version):
     origin = _start_x(world.id) + 2 * spacing
     index = int((x - origin + 4 * spacing) // (8 * spacing))
     return _bridge_span(world.id, index, surface_version) if index >= 0 else None
+
+
+@dataclass(frozen=True)
+class WeatherSection:
+    surface: str
+    start: int
+    end: int
+
+
+@lru_cache(maxsize=256)
+def _weather_section(world_id, index, course_version):
+    placement = WEATHER_SECTIONS[world_id].get(index % 8)
+    if index <= 0 or placement is None:
+        return None
+    surface, offset, length = placement
+    center = _profile_point(world_id, index)[0]
+    start = center + offset
+    end = start + length
+    span = _nearest_bridge(WORLDS[world_id], center, course_version)
+    if span and center < span.start:
+        end = min(end, span.start - BRIDGE_APPROACH)
+    elif span and center > span.end:
+        start = max(start, span.end + BRIDGE_APPROACH)
+    elif span:
+        return None
+    return WeatherSection(surface, start, end) if start < end else None
 
 
 @lru_cache(maxsize=1024)
@@ -295,12 +359,31 @@ class Terrain:
                                     pg.image.load(STAGES / "terrain-cave-surface.png").convert_alpha(),
                                     self.edge_y)
         self.plank = pg.image.load(STAGES / "BridgeWoodBlock.png").convert_alpha()
+        self.weather_art = {}
+        if course_version >= 5 and world_id in WEATHER_SECTIONS:
+            self.weather_art = {
+                surface: (pg.image.load(STAGES / ground).convert(),
+                          pg.image.load(STAGES / edge).convert_alpha(), anchor)
+                for surface, (ground, edge, anchor) in WEATHER_ART.items()
+            }
 
     def height_at(self, x):
         return _road_sample(self.world.id, self.course_version, x)[0]
 
     def slope_at(self, x):
         return _road_sample(self.world.id, self.course_version, x)[1]
+
+    def _weather_section_at(self, x):
+        if not self.weather_art:
+            return None
+        index = round((x - _start_x(self.world.id)) / self.world.spacing)
+        section = _weather_section(self.world.id, index, self.course_version)
+        return section if section and section.start <= x < section.end else None
+
+    def surface_at(self, x: float) -> str:
+        """Gi hjulene materialet som tegnes ved denne posisjonen."""
+        section = self._weather_section_at(x)
+        return section.surface if section else "normal"
 
     def bridge_at(self, x):
         if self.course_version == 1:
@@ -349,9 +432,20 @@ class Terrain:
         for (x, y), rim in zip(outline, rims):
             if rim is None:
                 continue
-            edge = self.edges[rim]
-            column = ((start + x) % edge.get_width(), 0, 1, edge.get_height())
-            image.blit(edge, (x, y - self.edge_y), column)
+            world_x = start + x
+            edge, anchor = self.edges[rim], self.edge_y
+            section = self._weather_section_at(world_x)
+            if section:
+                depth = min(30, world_x - section.start + 1, section.end - world_x)
+                lower_rim = anchor + depth
+                if lower_rim < edge.get_height():
+                    image.blit(edge, (x, y + depth), (
+                        world_x % edge.get_width(), lower_rim, 1, edge.get_height() - lower_rim,
+                    ))
+                ground, edge, anchor = self.weather_art[section.surface]
+                image.blit(ground, (x, y), (world_x % ground.get_width(), 0, 1, depth))
+            column = (world_x % edge.get_width(), 0, 1, edge.get_height())
+            image.blit(edge, (x, y - anchor), column)
         for span in spans:
             for plank_x in range(span.start, span.end, PLANK_WIDTH):
                 image.blit(self.plank, (plank_x - start, span.deck_y - self.top - 7))

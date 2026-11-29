@@ -1290,6 +1290,54 @@
         "from": "assets.zip / assets/atlas/skeleton.plist",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       }
+    },
+    {
+      "id": "ice-surface-strip",
+      "path": "assets/stages/seasons-ice-surface.png",
+      "role": "Øverste kant på ispartier",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/seasons/seasons-ice-surface.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "ice-ground-texture",
+      "path": "assets/stages/terrain-seasons-ice.png",
+      "role": "Isstruktur under overflatekanten",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/seasons/terrain-seasons-ice.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "mud-surface-strip",
+      "path": "assets/stages/terrain-mud-surface.png",
+      "role": "Øverste kant på gjørmepartier",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/mudpool/terrain-mud-surface.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "mud-ground-texture",
+      "path": "assets/stages/terrain-mud.jpg",
+      "role": "Gjørmestruktur under overflatekanten",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/mudpool/terrain-mud.jpg",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
     }
   ]
 }

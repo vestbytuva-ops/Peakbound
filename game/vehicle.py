@@ -79,6 +79,10 @@ class Vehicle:
     REVERSE_ACCELERATION = 350.0
     REVERSE_SPEED = 190.0
     ROLLING_DRAG = 0.08
+    SURFACE_DRAG = {"ice": 0.025, "mud": 0.30}
+    ICE_GRIP_FACTOR = 0.43
+    MUD_POWER_FACTOR = 0.91
+    MUD_SPEED_FACTOR = 0.74
     AIR_DRAG = 0.025
     AIR_TILT = 2.8
     INVERSE_INERTIA = 1 / 1700
@@ -102,6 +106,7 @@ class Vehicle:
         self.body_contact = False
         self.head_contact = False
         self.pedal_physics = course_version >= 3
+        self.surface_physics = course_version >= 5
         self.wheel_support = pg.Vector2()
         legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "tinde")
         self.wheel_radius = 13 if legacy_wheels else self.spec.wheel_radius
@@ -208,7 +213,7 @@ class Vehicle:
                 break
         return grounded
 
-    def _drive(self, dt, throttle, terrain):
+    def _drive(self, dt, throttle, terrain, surface):
         if self.pedal_physics:
             # Normalimpulsen fra begge hjul i forrige delsteg bestemmer veigrep og retning.
             load = self.wheel_support.length()
@@ -223,13 +228,19 @@ class Vehicle:
         else:
             limit = self.drive_speed if throttle > 0 else self.REVERSE_SPEED
             strength = self.drive_acceleration if throttle > 0 else self.REVERSE_ACCELERATION
+            if surface == "mud":
+                limit *= self.MUD_SPEED_FACTOR
+                strength *= self.MUD_POWER_FACTOR
             power = max(0.0, min(1.0, (limit - speed_in_direction) / 70))
             acceleration = strength * power
             if self.pedal_physics:
                 speed_ratio = min(1.0, max(0.0, speed_in_direction / limit))
                 acceleration *= 1 - 0.20 * speed_ratio ** 2
         if self.pedal_physics:
-            push = throttle * min(acceleration * dt, load * 0.94 * self.grip)
+            traction = load * 0.94 * self.grip
+            if surface == "ice":
+                traction *= self.ICE_GRIP_FACTOR
+            push = throttle * min(acceleration * dt, traction)
             self.velocity += tangent * push
             # Drivkraft under akslingen løfter fronten; bremsing senker den.
             self.angular_velocity -= self.wheel_radius * push * self.INVERSE_INERTIA
@@ -239,9 +250,12 @@ class Vehicle:
     def _step(self, dt, throttle, tilt, terrain):
         self.velocity.y += self.GRAVITY * dt
         if self.grounded:
+            surface_at = getattr(terrain, "surface_at", None) if self.surface_physics else None
+            surface = surface_at(self.x) if surface_at else "normal"
             if throttle:
-                self._drive(dt, throttle, terrain)
-            self.velocity *= math.exp(-self.ROLLING_DRAG * dt)
+                self._drive(dt, throttle, terrain, surface)
+            rolling_drag = self.SURFACE_DRAG.get(surface, self.ROLLING_DRAG)
+            self.velocity *= math.exp(-rolling_drag * dt)
             self.angular_velocity *= math.exp(-3.6 * dt)
         else:
             self.velocity *= math.exp(-self.AIR_DRAG * dt)
