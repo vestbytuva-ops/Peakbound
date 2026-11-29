@@ -45,7 +45,8 @@ class WorldSpec #E4F5EF {
 }
 class ProgressStore #FFF3DE {
   +balance: int
-  +upgrades: dict
+  -_vehicle_upgrades: dict
+  -_unlocked_worlds: set
   +records(world, mode)
   +save_run(…)
 }

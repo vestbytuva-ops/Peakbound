@@ -119,17 +119,20 @@
         <mxCell id="node-ProgressStore-attr0" parent="node-ProgressStore" value="+ balance: int" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;align=left;spacing=0;fontFamily=Consolas;fontSize=15;fontColor=#173042;fontStyle=0;whiteSpace=nowrap;connectable=0;">
           <mxGeometry x="14" y="46" width="310" height="21" as="geometry" />
         </mxCell>
-        <mxCell id="node-ProgressStore-attr1" parent="node-ProgressStore" value="+ upgrades: dict" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;align=left;spacing=0;fontFamily=Consolas;fontSize=15;fontColor=#173042;fontStyle=0;whiteSpace=nowrap;connectable=0;">
+        <mxCell id="node-ProgressStore-attr1" parent="node-ProgressStore" value="- _vehicle_upgrades: dict" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;align=left;spacing=0;fontFamily=Consolas;fontSize=15;fontColor=#173042;fontStyle=0;whiteSpace=nowrap;connectable=0;">
           <mxGeometry x="14" y="68" width="310" height="21" as="geometry" />
         </mxCell>
+        <mxCell id="node-ProgressStore-attr2" parent="node-ProgressStore" value="- _unlocked_worlds: set" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;align=left;spacing=0;fontFamily=Consolas;fontSize=15;fontColor=#173042;fontStyle=0;whiteSpace=nowrap;connectable=0;">
+          <mxGeometry x="14" y="90" width="310" height="21" as="geometry" />
+        </mxCell>
         <mxCell id="node-ProgressStore-divider" parent="node-ProgressStore" value="" vertex="1" style="text;html=0;strokeColor=none;fillColor=#c9d8e4;verticalAlign=middle;align=left;spacing=0;fontFamily=Segoe UI;fontSize=15;fontColor=#173042;fontStyle=0;whiteSpace=nowrap;connectable=0;">
-          <mxGeometry x="1" y="91" width="336" height="1" as="geometry" />
+          <mxGeometry x="1" y="113" width="336" height="1" as="geometry" />
         </mxCell>
         <mxCell id="node-ProgressStore-op0" parent="node-ProgressStore" value="+ records(world, mode)" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;align=left;spacing=0;fontFamily=Consolas;fontSize=15;fontColor=#173042;fontStyle=0;whiteSpace=nowrap;connectable=0;">
-          <mxGeometry x="14" y="101" width="310" height="21" as="geometry" />
+          <mxGeometry x="14" y="123" width="310" height="21" as="geometry" />
         </mxCell>
         <mxCell id="node-ProgressStore-op1" parent="node-ProgressStore" value="+ save_run(…)" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;align=left;spacing=0;fontFamily=Consolas;fontSize=15;fontColor=#173042;fontStyle=0;whiteSpace=nowrap;connectable=0;">
-          <mxGeometry x="14" y="123" width="310" height="21" as="geometry" />
+          <mxGeometry x="14" y="145" width="310" height="21" as="geometry" />
         </mxCell>
         <mxCell id="node-ReplayRecorder-name" parent="node-ReplayRecorder" value="ReplayRecorder" vertex="1" style="text;html=0;strokeColor=none;fillColor=#fff3de;verticalAlign=middle;align=center;spacing=0;fontFamily=Segoe UI;fontSize=20;fontColor=#885127;fontStyle=1;whiteSpace=nowrap;connectable=0;">
           <mxGeometry x="1" y="1" width="336" height="39" as="geometry" />

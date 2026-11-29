@@ -1137,6 +1137,96 @@
         "from": "assets.zip / assets/button-settings.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       }
+    },
+    {
+      "id": "car-rallycar",
+      "path": "assets/vehicles/car-rallycar.png",
+      "role": "Karosseri",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "256x128"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "Mobile - Hill Climb Racing - Miscellaneous - General Sprites (OLD).zip / Everything/car-rallycar.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "car-racecar",
+      "path": "assets/vehicles/car-racecar.png",
+      "role": "Karosseri",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "256x128"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "Mobile - Hill Climb Racing - Miscellaneous - General Sprites (OLD).zip / Everything/car-racecar.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "car_gravel_tire",
+      "path": "assets/vehicles/car_gravel_tire.png",
+      "role": "Hjul",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "256x256"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/garage/car_gravel_tire.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "car_formula_tire",
+      "path": "assets/vehicles/car_formula_tire.png",
+      "role": "Hjul",
+      "status": "integrert lokalt",
+      "technical": {
+        "dimensions": "256x256"
+      },
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/garage/car_formula_tire.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "result-medal",
+      "path": "assets/menu/result-medal.png",
+      "role": "Gullmedalje ved ny rekord",
+      "technical": {
+        "dimensions": "256x256"
+      },
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/party/medal_gold.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "ragnarok-star",
+      "path": "assets/scenery/ragnarok-star.png",
+      "role": "Små stjerner over K2",
+      "technical": {
+        "dimensions": "512x512"
+      },
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/stages/ragnarok/ragnarok-star.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
     }
   ]
 }
