@@ -9,7 +9,6 @@ ASSET_DIR = Path(__file__).resolve().parents[1] / "assets" / "scenery"
 # Bakgrunn, fjellkjede, panoramabredde (andel av skjermen) og høyde over horisonten.
 MOUNTAINS = {
     "everest": ("seasons-winter-sky.png", "seasons-winter-bg_HD.png", 1.54, 0.19),
-    "k2": ("sky-bg-northpole.png", "northpole-bg.png", 0.95, 0.23),
     "kilimanjaro": ("sky-bg-construction.png", "seasons-autumn-bg_HD.png", 1.80, 0.21),
 }
 
@@ -30,6 +29,19 @@ def _fir(height):
     return tree
 
 
+def _panorama(name, width, rate, y, shade=None):
+    source = pg.image.load(ASSET_DIR / name).convert_alpha()
+    height = round(width * source.get_height() / source.get_width())
+    tile = pg.transform.smoothscale(source, (width, height))
+    if shade:
+        tile.fill((*shade, 255), special_flags=pg.BLEND_RGBA_MULT)
+    # Speil annenhver lengde slik at fjellsilhuetten møtes også i bildekantene.
+    panorama = pg.Surface((width * 2, height), pg.SRCALPHA)
+    panorama.blit(tile, (0, 0))
+    panorama.blit(pg.transform.flip(tile, True, False), (width, 0))
+    return (panorama, rate, y), (y + height, tile.get_at((0, height - 1)))
+
+
 class Scenery:
     def __init__(self, width, height, terrain):
         self.terrain = terrain
@@ -42,6 +54,8 @@ class Scenery:
         self.prop_spacing = 640
         if self.world.id == "fjellveien":
             self._use_fjellveien_scenery(width, height)
+        elif self.world.id == "k2":
+            self._use_k2_scenery(width, height)
         else:
             self._use_mountain_scenery(width, height)
 
@@ -50,24 +64,11 @@ class Scenery:
         sky = pg.image.load(ASSET_DIR / sky_name).convert()
         self.sky = pg.transform.smoothscale(sky, (width, height))
 
-        ridge = pg.image.load(ASSET_DIR / ridge_name).convert_alpha()
-        tile_w = round(width * width_ratio)
-        tile_h = round(tile_w * ridge.get_height() / ridge.get_width())
-        tile = pg.transform.smoothscale(ridge, (tile_w, tile_h))
-        # Speil annenhver lengde slik at fjellsilhuetten møtes også i bildekantene.
-        panorama = pg.Surface((tile_w * 2, tile_h), pg.SRCALPHA)
-        panorama.blit(tile, (0, 0))
-        panorama.blit(pg.transform.flip(tile, True, False), (tile_w, 0))
-        y = round(top_ratio * height)
-        self.layers.append((panorama, 0.17, y))
-        # Disse arkivbildene har én ensfarget, ugjennomsiktig pikselrad nederst.
-        self.valley = (y + tile_h, tile.get_at((0, tile_h - 1)))
+        layer, self.valley = _panorama(ridge_name, round(width * width_ratio), 0.17,
+                                       round(top_ratio * height))
+        self.layers.append(layer)
 
-        if self.world.id == "k2":
-            self.clouds = [(load_sprite("moon-northpole.png", 105), round(width * 0.75), 48, 0.025)]
-            self.props = [load_sprite("action-rock.png", 25), load_sprite("action-rock.png", 42),
-                          load_sprite("seasons-winter-tree.png", 80)]
-        elif self.world.id == "everest":
+        if self.world.id == "everest":
             self.clouds = [(load_sprite("cloud.png", 42), 205, 94, 0.07),
                            (load_sprite("cloud.png", 27), 925, 68, 0.045)]
             self.props = [load_sprite("seasons-winter-tree.png", 119), load_sprite("action-rock.png", 28),
@@ -75,6 +76,29 @@ class Scenery:
         else:
             self.props = [load_sprite("seasons-autumn-tree.png", 115), load_sprite("rock-small.png", 24),
                           load_sprite("seasons-autumn-tree.png", 78)]
+
+    def _use_k2_scenery(self, width, height):
+        sky = pg.image.load(ASSET_DIR / "sky-bg-northpole.png").convert()
+        self.sky = pg.transform.smoothscale(sky, (width, height))
+        random_sky = random.Random(self.world.seed)
+        for size, count, opacity in ((5, 35, 160), (9, 14, 188), (16, 5, 236)):
+            star = load_sprite("ragnarok-star.png", size)
+            star.set_alpha(opacity)
+            for _ in range(count):
+                x = random_sky.randrange(width)
+                y = random_sky.randrange(round(height * 0.34))
+                self.sky.blit(star, star.get_rect(center=(x, y)))
+        moon = load_sprite("moon-northpole.png", round(height * 0.13))
+        self.clouds = [(moon, round(width * 0.89), round(height * 0.058), 0.018)]
+
+        ridge, _ = _panorama("seasons-winter-bg_HD.png", round(width * 2.06), 0.082,
+                             round(height * 0.105), (143, 156, 194))
+        foothills, self.valley = _panorama("northpole-bg.png", round(width * 1.02), 0.215,
+                                          round(height * 0.44), (106, 130, 165))
+        self.layers.extend((ridge, foothills))
+        self.prop_spacing = 520
+        self.props = [load_sprite("action-rock.png", 34), load_sprite("action-rock.png", 49),
+                      load_sprite("seasons-winter-tree.png", 70), load_sprite("seasons-winter-tree.png", 94)]
 
     def _use_fjellveien_scenery(self, width, height):
         sky = pg.image.load(ASSET_DIR / "super-countryside-day-sky.png").convert()

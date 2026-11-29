@@ -1,20 +1,28 @@
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 import pygame as pg
 
 from game.instruments import Instruments
-from game.menu import MainMenu, MENU_STATES
+from game.menu import MainMenu, MENU_STATES, MODES
+from game.terrain import WORLDS
+from game.vehicle import VEHICLES
 
 
 INK = (15, 25, 35)
-PANEL = (23, 37, 49)
-FIELD = (30, 48, 62)
-EDGE = (50, 73, 86)
-PAPER = (242, 247, 242)
-MUTED = (165, 189, 198)
-LIME = (208, 235, 147)
-GOLD = (255, 203, 104)
+PAPER = (255, 251, 241)
+MUTED = (214, 222, 218)
+GOLD = (255, 208, 127)
+RESULT_MEDAL = Path(__file__).resolve().parents[1] / "assets" / "menu" / "result-medal.png"
+
+
+def _result_shade(width, height):
+    strip = pg.Surface((1, height), pg.SRCALPHA)
+    for y in range(height):
+        fraction = min(1.0, max(0.0, (y / height - 0.12) / 0.70))
+        strip.set_at((0, y), (8, 17, 24, round(34 + 202 * fraction ** 0.6)))
+    return pg.transform.scale(strip, (width, height))
 
 
 @dataclass
@@ -34,10 +42,14 @@ class UI:
         self.focus = 0
         self.keyboard = True
         self.pointer = (-1, -1)
-        self.shade = pg.Surface((width, height), pg.SRCALPHA)
-        self.shade.fill((9, 17, 26, 188))
         self.instruments = Instruments()
         self.menu = MainMenu(width, height)
+        self.result_shade = _result_shade(width, height)
+        medal = pg.image.load(RESULT_MEDAL).convert_alpha()
+        medal = medal.subsurface(medal.get_bounding_rect())
+        self.medal = pg.transform.smoothscale(medal, (32, 45))
+        self.result_coin = pg.transform.smoothscale(self.instruments.coin_icon, (30, 30))
+        self.result_parcel = pg.transform.smoothscale(self.instruments.parcel, (30, 30))
 
     def reset(self):
         self.buttons.clear()
@@ -71,17 +83,18 @@ class UI:
         return None
 
     @lru_cache(maxsize=320)
-    def _label(self, value, size, color, bold):
-        key = (size, bold)
+    def _label(self, value, size, color, bold, heading):
+        key = (size, bold, heading)
         if key not in self.fonts:
-            self.fonts[key] = pg.font.SysFont("segoeui,arial", size, bold=bold)
+            family = "agencyfb,bahnschrift,impact" if heading else "segoeui,arial"
+            self.fonts[key] = pg.font.SysFont(family, size, bold=bold or heading)
         return self.fonts[key].render(value, True, color)
 
-    def text(self, screen, value, pos, size=22, color=PAPER, bold=False, anchor="topleft"):
-        image = self._label(str(value), size, color, bold)
-        screen.blit(image, image.get_rect(**{anchor: pos}))
+    def text(self, screen, value, pos, size=22, color=PAPER, bold=False, anchor="topleft", *, heading=False):
+        image = self._label(str(value), size, color, bold, heading)
+        return screen.blit(image, image.get_rect(**{anchor: pos}))
 
-    def box(self, screen, rect, fill=PANEL, outline=EDGE, radius=13):
+    def box(self, screen, rect, fill, outline, radius):
         pg.draw.rect(screen, fill, rect, border_radius=radius)
         if outline:
             pg.draw.rect(screen, outline, rect, width=1, border_radius=radius)
@@ -89,26 +102,16 @@ class UI:
     def add(self, action, rect, label, active=False, enabled=True):
         self.buttons.append(Button(action, pg.Rect(rect), label, active, enabled))
 
-    def _draw_buttons(self, screen):
-        available = [b for b in self.buttons if b.enabled]
+    def _draw_result_buttons(self, screen):
+        available = [button for button in self.buttons if button.enabled]
         focused = available[self.focus % len(available)] if self.keyboard and available else None
-        for button in self.buttons:
+        for button in available:
             r = button.rect
-            primary = button.action in ("start", "retry", "resume", "race")
-            hover = button.enabled and r.collidepoint(self.pointer)
-            bg = LIME if primary else ((39, 65, 69) if button.active else FIELD)
-            if hover and not primary:
-                bg = (48, 72, 82)
-            elif hover:
-                bg = (227, 246, 179)
-            if not button.enabled:
-                bg = PANEL
-            line = LIME if button.active else EDGE
-            self.box(screen, r, bg, line, 9)
-            if button is focused:
-                pg.draw.rect(screen, GOLD, r.inflate(6, 6), width=2, border_radius=12)
-            fg = INK if primary else (PAPER if button.enabled else MUTED)
-            self.text(screen, button.label, r.center, 18, fg, True, "center")
+            selected = button is focused or (not self.keyboard and r.collidepoint(self.pointer))
+            if selected:
+                pg.draw.line(screen, GOLD, (r.left + 5, r.centery), (r.left + 23, r.centery), 2)
+            self.text(screen, button.label, (r.left + 36, r.centery), 27,
+                      GOLD if selected else PAPER, anchor="midleft")
 
     def draw(self, screen, game):
         self.buttons.clear()
@@ -120,31 +123,59 @@ class UI:
         elif game.state == "paused":
             self.menu.draw_pause(screen, game, self)
         elif game.state == "result":
-            screen.blit(self.shade, (0, 0))
             self._result(screen, game)
-            self._draw_buttons(screen)
+            return
         if game.notice:
             self.box(screen, (245, 666, 790, 39), INK, GOLD, 9)
             self.text(screen, game.notice, (640, 686), 16, PAPER, anchor="center")
 
     def _result(self, screen, game):
+        screen.blit(self.result_shade, (0, 0))
         run = game.run
-        self.box(screen, (311, 116, 658, 496), INK)
-        self.text(screen, run.reason, (640, 142), 38, PAPER, True, "midtop")
-        self.text(screen, f"{run.distance:.0f} m", (640, 200), 68, LIME, True, "midtop")
-        package_word = "pakke" if run.deliveries == 1 else "pakker"
-        tail = f" · {run.deliveries} {package_word} levert" if run.mode == "post" else ""
-        self.text(screen, f"{run.score} poeng · +{run.coins} mynter{tail}", (640, 301), 22, PAPER, False, "midtop")
-        line = "Rekord lagret" if game.new_best else "Turen er lagret som spøkelsesbil"
-        if game.last_record is None:
-            line = "Kjør litt lenger for å lagre et forsøk." if not game.progress.error else game.progress.error
-        self.text(screen, line, (640, 351), 17, MUTED, anchor="midtop")
-        self.add("retry", (357, 409, 271, 60), "Kjør igjen",
-                 enabled=not game.pending_save)
-        self.add("race", (649, 409, 271, 60), "Slå denne turen",
-                 enabled=bool(game.last_record and game.last_record.frames))
+        left = self.width * 7 // 100
+        right = self.width * 64 // 100
+        base = self.height * 84 // 100
+        world = WORLDS[run.world_id].name
+        vehicle = VEHICLES[run.vehicle_id].name
+        context = f"{world}  ·  {MODES[run.mode]}  ·  {vehicle}"
+        self.text(screen, context, (left, base - 365), 22, MUTED)
+        self.text(screen, run.reason, (left, base - 319), 32, PAPER)
+        distance = self.text(screen, f"{run.distance:.0f}", (left - 4, base - 281), 128,
+                             heading=True)
+        self.text(screen, "m", (distance.right + 10, base - 176), 44, MUTED, anchor="midleft")
+        y = base - 124
+        pg.draw.line(screen, MUTED, (left, y), (right - 62, y), width=1)
+        y += 36
+        score = self.text(screen, f"{run.score} poeng", (left, y), 24, anchor="midleft")
+        coin = self.result_coin.get_rect(midleft=(score.right + 31, y))
+        screen.blit(self.result_coin, coin)
+        earnings = self.text(screen, f"+{run.coins} mynter", (coin.right + 8, y), 24, anchor="midleft")
+        if run.mode == "post":
+            parcel = self.result_parcel.get_rect(midleft=(earnings.right + 31, y))
+            screen.blit(self.result_parcel, parcel)
+            self.text(screen, f"{run.deliveries} levert", (parcel.right + 8, y), 24, anchor="midleft")
+
+        if game.new_best:
+            medal = self.medal.get_rect(midleft=(left, base - 18))
+            screen.blit(self.medal, medal)
+            self.text(screen, "Ny rekord", (medal.right + 11, base - 18), 24, GOLD, True, "midleft")
+        elif game.pending_save:
+            self.text(screen, "Turen kunne ikke lagres", (left, base - 18), 24, GOLD, anchor="midleft")
+        elif game.last_record is None:
+            self.text(screen, "Kjør litt lenger for å lagre et forsøk.", (left, base - 18),
+                      23, MUTED, anchor="midleft")
+
+        width = self.width - left - right
         if game.pending_save:
-            self.add("retry_save", (357, 489, 271, 52), "Prøv å lagre igjen")
-            self.add("discard_run", (649, 489, 271, 52), "Gå til meny uten å lagre")
+            actions = [("retry_save", "Prøv å lagre igjen"), ("discard_run", "Gå til meny uten å lagre")]
         else:
-            self.add("menu", (357, 489, 563, 52), "Til hovedmenyen")
+            actions = [("retry", "Kjør igjen")]
+            if game.last_record and game.last_record.frames:
+                actions.append(("race", "Slå denne turen"))
+            actions.append(("menu", "Til hovedmenyen"))
+        for i, (action, label) in enumerate(actions):
+            row = base - 205 + 57 * i
+            self.add(action, (right, row, width, 51), label)
+        self._draw_result_buttons(screen)
+        if game.notice:
+            self.text(screen, game.notice, (left, self.height - 42), 18, MUTED, anchor="midleft")
