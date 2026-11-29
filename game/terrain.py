@@ -24,9 +24,9 @@ GROUND_ART = {
     "everest": ("terrain-wintersports-ground.png", "terrain-wintersports-surface.png", 11),
     "k2": ("terrain-cliffs-ground.jpg", "arctic-surface.png", 11),
     "kilimanjaro": ("terrain-seasons-summer.png", "terrain-seasons-spring-surface.png", 4),
-    "fjellveien": ("terrain-ground.png", "terrain-surface.png", 11),
+    START_WORLD: ("terrain-ground.png", "terrain-surface.png", 11),
 }
-ROUGH_HEIGHT = {"everest": 7, "k2": 9, "kilimanjaro": 4, "fjellveien": 5}
+ROUGH_HEIGHT = {"everest": 7, "k2": 9, "kilimanjaro": 4, START_WORLD: 5}
 
 
 @dataclass(frozen=True)
@@ -67,8 +67,8 @@ WORLDS = {
         ((92, 166, 179), (250, 218, 159)), (155, 153, 138), (120, 123, 98),
         ((108, 71, 47), (135, 90, 53), (94, 61, 45)), (190, 157, 83),
     ),
-    "fjellveien": WorldSpec(
-        "fjellveien", "Fjellveien", "Den opprinnelige banen, nå uten ende.", "Lett",
+    START_WORLD: WorldSpec(
+        START_WORLD, "Fjellveien", "Den opprinnelige banen, nå uten ende.", "Lett",
         (165, 207, 124), 3041, 520, 380, 515, 230,
         ((116, 176, 208), (222, 236, 206)), (145, 174, 158), (103, 140, 104),
         ((95, 72, 49), (125, 94, 58), (75, 59, 42)), (145, 174, 72),
@@ -76,13 +76,13 @@ WORLDS = {
 }
 
 # Den håndlagde Fjellveien ligger først. Deretter fortsetter genererte bakker.
-FJELLVEIEN = (
+MOUNTAIN_ROAD_PROFILE = (
     (0, 505, 0), (360, 505, 0), (795, 396, 1 / 205), (1245, 513, -1 / 295),
     (1750, 366, 1 / 180), (2240, 531, -1 / 300), (2675, 406, 1 / 177),
     (3115, 493, -1 / 330), (3640, 350, 1 / 167), (4170, 512, -1 / 245),
     (4705, 397, 1 / 190), (5220, 505, 0), (6020, 505, 0),
 )
-FJELL_X = tuple(point[0] for point in FJELLVEIEN)
+MOUNTAIN_ROAD_X = tuple(point[0] for point in MOUNTAIN_ROAD_PROFILE)
 
 
 def _curve(start, end):
@@ -101,11 +101,13 @@ def _curve(start, end):
     )
 
 
-FJELL_CURVES = tuple(_curve(a, b) for a, b in zip(FJELLVEIEN, FJELLVEIEN[1:]))
+MOUNTAIN_ROAD_CURVES = tuple(
+    _curve(a, b) for a, b in zip(MOUNTAIN_ROAD_PROFILE, MOUNTAIN_ROAD_PROFILE[1:])
+)
 
 
 def _start_x(world_id):
-    return FJELLVEIEN[-1][0] if world_id == "fjellveien" else 350
+    return MOUNTAIN_ROAD_X[-1] if world_id == START_WORLD else 350
 
 
 @lru_cache(maxsize=512)
@@ -129,8 +131,8 @@ def _generated_curve(world_id, index):
 
 
 def _curve_at(world_id, x):
-    if world_id == "fjellveien" and x < FJELLVEIEN[-1][0]:
-        return FJELL_CURVES[bisect_right(FJELL_X, x) - 1]
+    if world_id == START_WORLD and x < MOUNTAIN_ROAD_X[-1]:
+        return MOUNTAIN_ROAD_CURVES[bisect_right(MOUNTAIN_ROAD_X, x) - 1]
     start = _start_x(world_id)
     if x < start:
         return None
@@ -211,7 +213,7 @@ def _bridge_span(world_id, index):
 
 
 def _nearest_bridge(world, x):
-    if world.id == "fjellveien" and x < _start_x(world.id):
+    if world.id == START_WORLD and x < _start_x(world.id):
         return _bridge_span(world.id, -1)
     # Hver åttende kneik får en bro. Direkte oppslag holder også langt ute i banen.
     spacing = world.spacing

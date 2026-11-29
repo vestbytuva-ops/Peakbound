@@ -3,6 +3,7 @@ import random
 import pygame as pg
 
 from game.paths import ASSETS
+from game.terrain import START_WORLD
 
 
 ASSET_DIR = ASSETS / "scenery"
@@ -53,8 +54,8 @@ class Scenery:
         self.sky_left = 0
         self.valley = None
         self.prop_spacing = 640
-        if self.world.id == "fjellveien":
-            self._use_fjellveien_scenery(width, height)
+        if self.world.id == START_WORLD:
+            self._use_mountain_road_scenery(width, height)
         elif self.world.id == "k2":
             self._use_k2_scenery(width, height)
         else:
@@ -101,7 +102,7 @@ class Scenery:
         self.props = [load_sprite("action-rock.png", 34), load_sprite("action-rock.png", 49),
                       load_sprite("seasons-winter-tree.png", 70), load_sprite("seasons-winter-tree.png", 94)]
 
-    def _use_fjellveien_scenery(self, width, height):
+    def _use_mountain_road_scenery(self, width, height):
         sky = pg.image.load(ASSET_DIR / "super-countryside-day-sky.png").convert()
         sky_height = max(round(height * 1.22), width * sky.get_height() // sky.get_width())
         sky_width = round(sky_height * sky.get_width() / sky.get_height())
