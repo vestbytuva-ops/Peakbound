@@ -37,6 +37,7 @@ class Run:
         self.vehicle.snap_to_ground(terrain)
         self.capacity = 60 + 12 * upgrades.get("tank", 0)
         self.fuel = self.capacity
+        self.pedal_down = False
         self.distance = 0.0
         self.coins = 0
         self.deliveries = 0
@@ -140,8 +141,8 @@ class Run:
         self.vehicle.update(dt, keys, self.terrain)
         self.elapsed += dt
         self.distance = max(self.distance, (self.vehicle.x - START_X) / PIXELS_PER_METRE)
-        accelerating = keys[pg.K_d] or keys[pg.K_RIGHT] or keys[pg.K_a] or keys[pg.K_LEFT]
-        burn = (0.8 + 1.8 * accelerating) * self.vehicle.spec.fuel_use
+        self.pedal_down = keys[pg.K_d] or keys[pg.K_RIGHT] or keys[pg.K_a] or keys[pg.K_LEFT]
+        burn = (0.8 + 1.8 * self.pedal_down) * self.vehicle.spec.fuel_use
         self.fuel = max(0, self.fuel - burn * dt)
         self._collect()
         self._update_landing(dt)

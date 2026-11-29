@@ -49,11 +49,14 @@ class DriveFeedback:
             for kind in ("coin", "fuel")
         }
         self.sounds = {}
+        self.engine = None
         if pg.mixer.get_init():
-            for kind, filename, volume in (("coin", "coin.ogg", 0.32), ("fuel", "refuel.ogg", 0.45)):
+            for kind, filename, volume in (("coin", "coin.ogg", 0.32), ("fuel", "refuel.ogg", 0.45),
+                                           ("landing", "landing.ogg", 0.32)):
                 sound = pg.mixer.Sound(art / filename)
                 sound.set_volume(volume)
                 self.sounds[kind] = sound
+            self.engine = pg.mixer.Sound(art / "engine.ogg")
         self.reduced_motion = False
         self.sound_enabled = True
         self.particles = []
@@ -61,21 +64,43 @@ class DriveFeedback:
         self.shake_age = 0.0
 
     def reset(self):
+        self.stop_engine()
         self.particles.clear()
         self.trauma = 0.0
         self.shake_age = 0.0
         for sound in self.sounds.values():
             sound.stop()
 
+    def stop_engine(self):
+        if self.engine and self.engine.get_num_channels():
+            self.engine.stop()
+
+    def update_engine(self, speed, pedal_down):
+        if self.engine is None:
+            return
+        if not self.sound_enabled or (speed < 18 and not pedal_down):
+            self.stop_engine()
+            return
+        self.engine.set_volume(0.035 + 0.065 * min(speed / 480, 1) + 0.045 * pedal_down)
+        if not self.engine.get_num_channels():
+            self.engine.play(loops=-1)
+
     def emit(self, kind, x, y, amount=0):
         if kind == "landing":
+            force = max(0.0, min(1.0, amount))
+            if self.sound_enabled and force >= 0.45 and kind in self.sounds:
+                channel = self.sounds[kind].play()
+                if channel:
+                    channel.set_volume(force)
             if self.reduced_motion:
                 return
-            force = max(0.0, min(1.0, amount))
             reach = 14 + 22 * force
             for direction in (-1, 1):
                 self.particles.append(Particle(self.dust, x, y - 5, direction * reach,
                                                -5 - 7 * force, 0.26 + force * 0.17))
+            if force >= 0.45:
+                self.particles.append(Particle(self.dust, x, y - 5, 0,
+                                               -12 - 10 * force, 0.24 + 0.12 * force))
             if self.trauma == 0.0:
                 self.shake_age = 0.0
             self.trauma = min(1.0, self.trauma + 0.22 + 0.70 * force)

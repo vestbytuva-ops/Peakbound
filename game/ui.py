@@ -15,6 +15,8 @@ PAPER = (255, 251, 241)
 MUTED = (214, 222, 218)
 GOLD = (255, 208, 127)
 RESULT_MEDAL = Path(__file__).resolve().parents[1] / "assets" / "menu" / "result-medal.png"
+MENU_CONFIRM = RESULT_MEDAL.parents[1] / "feedback" / "menu-confirm.ogg"
+NAVIGATION_KEYS = {pg.K_UP: -1, pg.K_LEFT: -1, pg.K_DOWN: 1, pg.K_RIGHT: 1, pg.K_TAB: 1}
 
 
 def _result_shade(width, height):
@@ -42,6 +44,10 @@ class UI:
         self.focus = 0
         self.keyboard = True
         self.pointer = (-1, -1)
+        self.pressed_action = None
+        self.confirm_sound = pg.mixer.Sound(MENU_CONFIRM) if pg.mixer.get_init() else None
+        if self.confirm_sound:
+            self.confirm_sound.set_volume(0.25)
         self.instruments = Instruments()
         self.menu = MainMenu(width, height)
         self.result_shade = _result_shade(width, height)
@@ -55,31 +61,51 @@ class UI:
         self.buttons.clear()
         self.focus = 0
         self.keyboard = True
+        self.pressed_action = None
+
+    def play_confirm(self, sound_enabled):
+        if sound_enabled and self.confirm_sound:
+            self.confirm_sound.play()
+
+    def _available(self):
+        return [button for button in self.buttons if button.enabled]
+
+    def focused_button(self):
+        available = self._available()
+        return available[self.focus % len(available)] if available else None
 
     def handle(self, event):
-        available = [button for button in self.buttons if button.enabled]
-        if not available:
+        if event.type == pg.WINDOWFOCUSLOST:
+            self.pressed_action = None
             return None
-        self.focus %= len(available)
-        if event.type == pg.MOUSEMOTION:
+        available = self._available()
+        if event.type == pg.KEYDOWN and available:
+            self.keyboard = True
+            self.pressed_action = None
+            if event.key in NAVIGATION_KEYS:
+                direction = NAVIGATION_KEYS[event.key]
+                if event.key == pg.K_TAB and getattr(event, "mod", 0) & pg.KMOD_SHIFT:
+                    direction = -1
+                self.focus = (self.focus + direction) % len(available)
+            elif event.key in (pg.K_RETURN, pg.K_KP_ENTER, pg.K_SPACE):
+                return available[self.focus % len(available)].action
+        elif (event.type == pg.MOUSEMOTION
+              or (event.type in (pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP) and event.button == 1)):
             self.pointer = event.pos
-            self.keyboard = False
+            target = None
             for index, button in enumerate(available):
                 if button.rect.collidepoint(self.pointer):
                     self.focus = index
+                    self.keyboard = False
+                    target = button.action
                     break
-        if event.type == pg.MOUSEBUTTONUP and event.button == 1:
-            self.pointer = event.pos
-            for button in available:
-                if button.rect.collidepoint(event.pos):
-                    return button.action
-        if event.type == pg.KEYDOWN:
-            if event.key in (pg.K_TAB, pg.K_DOWN, pg.K_RIGHT, pg.K_UP, pg.K_LEFT):
-                backwards = event.key in (pg.K_UP, pg.K_LEFT) or getattr(event, "mod", 0) & pg.KMOD_SHIFT
-                self.focus = (self.focus + (-1 if backwards else 1)) % len(available)
-                self.keyboard = True
-            elif event.key in (pg.K_RETURN, pg.K_KP_ENTER, pg.K_SPACE):
-                return available[self.focus].action
+            if event.type == pg.MOUSEBUTTONDOWN:
+                self.pressed_action = target
+            elif event.type == pg.MOUSEBUTTONUP:
+                pressed = self.pressed_action
+                self.pressed_action = None
+                if pressed == target:
+                    return target
         return None
 
     @lru_cache(maxsize=320)
@@ -103,15 +129,15 @@ class UI:
         self.buttons.append(Button(action, pg.Rect(rect), label, active, enabled))
 
     def _draw_result_buttons(self, screen):
-        available = [button for button in self.buttons if button.enabled]
-        focused = available[self.focus % len(available)] if self.keyboard and available else None
-        for button in available:
+        focused = self.focused_button()
+        for button in self._available():
             r = button.rect
-            selected = button is focused or (not self.keyboard and r.collidepoint(self.pointer))
+            selected = button is focused
             if selected:
-                pg.draw.line(screen, GOLD, (r.left + 5, r.centery), (r.left + 23, r.centery), 2)
+                pg.draw.polygon(screen, GOLD, [(r.left + 8, r.centery - 6), (r.left + 17, r.centery),
+                                               (r.left + 8, r.centery + 6)])
             self.text(screen, button.label, (r.left + 36, r.centery), 27,
-                      GOLD if selected else PAPER, anchor="midleft")
+                      GOLD if selected else PAPER, bold=selected, anchor="midleft")
 
     def draw(self, screen, game):
         self.buttons.clear()

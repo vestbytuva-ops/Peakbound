@@ -18,6 +18,7 @@ from game.vehicle import Vehicle, VEHICLES
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXED_STEP = 1 / 120
+ESCAPE_ACTIONS = {"playing": "pause", "paused": "resume", "menu": "quit"}
 
 
 class Game:
@@ -60,6 +61,8 @@ class Game:
             self.sprites[key] = pg.transform.smoothscale(image, size)
 
     def transition(self, state):
+        if state != "playing":
+            self.feedback.stop_engine()
         self.state = state
         self.accumulator = 0
         self.ui.reset()
@@ -172,6 +175,8 @@ class Game:
                 self.start_run()
         elif action == "resume":
             self.transition("playing")
+        elif action == "pause":
+            self.transition("paused")
         elif action == "finish":
             self.finish_run("Turen ble avsluttet")
         elif action == "retry_save":
@@ -241,6 +246,7 @@ class Game:
                 self.request_quit()
             elif event.type == pg.KEYDOWN or (event.type == pg.MOUSEBUTTONUP and event.button == 1):
                 self.transition("menu")
+                self.ui.play_confirm(self.progress.effects.sound_enabled)
             return
         if self.editing_name:
             if event.type == pg.TEXTINPUT:
@@ -256,26 +262,17 @@ class Game:
                 return
         if event.type == pg.KEYDOWN:
             if event.key == pg.K_ESCAPE:
-                if self.state == "playing":
-                    self.transition("paused")
-                elif self.state == "paused":
-                    self.transition("playing")
-                elif self.state == "menu":
-                    self.request_quit()
-                else:
-                    self.action("back")
+                self.action(ESCAPE_ACTIONS.get(self.state, "back"))
                 return
             if event.key == pg.K_r:
-                if self.state in ("playing", "paused"):
-                    self.action("restart")
-                    return
-                if self.state == "result":
-                    self.start_run()
+                if self.state in ("playing", "paused", "result"):
+                    self.action("retry" if self.state == "result" else "restart")
                     return
         if self.state != "playing":
             action = self.ui.handle(event)
             if action:
                 self.action(action)
+                self.ui.play_confirm(self.progress.effects.sound_enabled)
 
     def update(self, dt, keys):
         if self.state in MENU_STATES or self.state == "paused":
@@ -292,6 +289,8 @@ class Game:
                 self.finish_run(self.run.reason)
                 break
         self.camera.update(dt, self.run.vehicle.x)
+        if self.state == "playing":
+            self.feedback.update_engine(self.run.vehicle.velocity.length(), self.run.pedal_down)
 
     def _draw_pickups(self, screen, camera_x):
         shift = round(camera_x)

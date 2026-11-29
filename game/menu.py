@@ -21,6 +21,9 @@ PAPER = (255, 251, 241)
 MUTED = (214, 222, 218)
 GOLD = (255, 208, 127)
 DISABLED = (185, 196, 191)
+BUTTON_FILL = (12, 24, 33, 216)
+BUTTON_EDGE = (116, 146, 155, 158)
+BUTTON_FOCUS = (31, 52, 58, 244)
 
 
 def _ease(t):
@@ -72,9 +75,6 @@ class MainMenu:
         self.reduced_motion = False
         self.camera_from = self.camera_base = float(CAMERA_STOPS["title"])
         self.layer = pg.Surface((width, height), pg.SRCALPHA)
-        self.controls = pg.Surface((width, height), pg.SRCALPHA)
-        self.previous = None
-        self.direction = 1
         self.weights = {}
         self.rows = []
         self.veil = _veil(width, height)
@@ -84,12 +84,18 @@ class MainMenu:
             side = _ease(max(0.0, min(1.0, (x / width - 0.30) / 0.24)))
             strip.set_at((x, 0), (7, 19, 26, round(side * 151)))
         pg.transform.scale(strip, (width, height), self.side_shade)
-        self.side_amount = 0.0
         self.icons = {state: pg.image.load(ASSETS / "menu" / name).convert_alpha()
                       for state, name in (("route", "start-flag.png"), ("garage", "garage-toolbox.png"),
                                           ("history", "replay-camera.png"))}
         gear = pg.image.load(ASSETS / "menu" / "button-settings.png").convert_alpha()
         self.icons["settings"] = pg.transform.smoothscale(gear, (64, 64))
+        self.button_icons = {}
+        for action, page in (("route", "route"), ("garage", "garage"), ("history", "history"),
+                             ("settings", "settings")):
+            art = self.icons[page]
+            bounds = art.get_bounding_rect()
+            size = bounds.fit(pg.Rect(0, 0, 29, 29)).size
+            self.button_icons[action] = pg.transform.smoothscale(art.subsurface(bounds), size)
         self.cars = {key: Vehicle(0, 0, key) for key in VEHICLES}
         self.garage_portraits = {}
         for key, car in self.cars.items():
@@ -109,11 +115,6 @@ class MainMenu:
     def enter(self, state):
         if state == self.state:
             return
-        if not self.reduced_motion and self.state in CAMERA_STOPS and state in CAMERA_STOPS:
-            self.previous = self.layer.copy()
-        else:
-            self.previous = None
-        self.direction = -1 if state == "menu" and self.state != "title" else 1
         self.camera_from = self.camera_base
         self.state = state
         self.elapsed = 0.0
@@ -126,18 +127,14 @@ class MainMenu:
         self.step = max(0.0, min(dt, 0.1))
         if state == "paused":
             return
-        target = float(state not in ("title", "menu"))
         if reduced_motion:
             self.elapsed = 1.0
             self.camera_base = float(CAMERA_STOPS[state])
-            self.side_amount = target
-            self.previous = None
             return
         self.clock += self.step
         self.elapsed += self.step
-        pan = _ease(min(1.0, self.elapsed / 0.85))
+        pan = _ease(min(1.0, self.elapsed / 0.40))
         self.camera_base = self.camera_from + (CAMERA_STOPS[state] - self.camera_from) * pan
-        self.side_amount += (target - self.side_amount) * (1 - exp(-8 * self.step))
 
     def _parked_car(self, screen, game):
         car = self.cars[game.vehicle_id]
@@ -152,36 +149,40 @@ class MainMenu:
         ui.add(action, rect, label, active=active, enabled=enabled)
         self.rows.append((ui.buttons[-1], detail, sub, size))
 
-    def _buttons(self, layer, ui, slide):
-        available = [row for row in ui.buttons if row.enabled]
-        focused = available[ui.focus % len(available)] if available and ui.keyboard else None
-        blend = 1.0 if self.reduced_motion else 1 - exp(-16 * self.step)
+    def _buttons(self, layer, ui):
+        focused = ui.focused_button()
+        blend = 1.0 if self.reduced_motion else 1 - exp(-28 * self.step)
         for button, detail, sub, size in self.rows:
-            r = button.rect
-            r.x += slide  # Input matches the moving label, also during a transition.
-            selected = button is focused or (not ui.keyboard and button.enabled and r.collidepoint(ui.pointer))
+            pressed = button.action == ui.pressed_action and button.rect.collidepoint(ui.pointer)
+            r = button.rect.inflate(0, -6).move(0, 2 if pressed else 0)
+            selected = button is focused
             weight = self.weights.get(button.action, float(selected))
             weight += (float(selected) - weight) * blend
             self.weights[button.action] = weight
-            x = r.left - slide
+            fill = BUTTON_FOCUS if selected else BUTTON_FILL
+            edge = GOLD if selected or button.active else BUTTON_EDGE
+            pg.draw.rect(layer, (4, 10, 16, 180), r.move(0, 3), border_radius=4)
+            pg.draw.rect(layer, fill, r, border_radius=4)
+            pg.draw.rect(layer, edge, r, width=1, border_radius=4)
+            if selected:
+                pg.draw.rect(layer, GOLD, (r.left + 2, r.top + 5, 4, r.height - 10), border_radius=1)
+            x = r.left + 16
             y = r.centery - (11 if sub else 0)
-            base = GOLD if button.active else PAPER
-            color = tuple(round(a + (b - a) * weight) for a, b in zip(base, GOLD))
+            color = GOLD if selected or button.active else PAPER
             if not button.enabled:
                 color = DISABLED
-            offset = 0 if self.reduced_motion else round(11 * weight)
-            if weight > 0.04:
-                line = round(2 + 14 * weight)
-                pg.draw.line(layer, color, (x - 7 - line, y), (x - 7, y), 2)
-            if button.active:
-                pg.draw.circle(layer, GOLD, (x - 29, y), 3)
-            detail = _fit(detail, 18, r.width * 0.63)
-            space = r.width - (_font(18).size(detail)[0] + 26 if detail else 12)
+            icon = self.button_icons.get(button.action) if self.state == "menu" else None
+            if icon:
+                layer.blit(icon, icon.get_rect(center=(x + 14, r.centery)))
+                x += 39
+            offset = 0 if self.reduced_motion else round(4 * weight)
+            detail = _fit(detail, 18, round(r.width * 0.63))
+            space = r.right - x - 20 - (_font(18).size(detail)[0] + 14 if detail else 0)
             _label(layer, _fit(button.label, size, space), (x + offset, y), size, color)
             if sub:
-                _label(layer, _fit(sub, 16, r.width - 14), (x + offset, y + 27), 16, MUTED)
+                _label(layer, _fit(sub, 16, r.right - x - 20), (x + offset, y + 24), 16, MUTED)
             if detail:
-                _label(layer, detail, (r.right - slide, y), 18, color if button.active else MUTED,
+                _label(layer, detail, (r.right - 14, y), 18, color if button.active else MUTED,
                        anchor="midright")
 
     def draw(self, screen, game, ui):
@@ -189,15 +190,13 @@ class MainMenu:
         if game.state != "garage":
             self._parked_car(screen, game)
         screen.blit(self.veil, (0, 0))
-        if self.side_amount > 0.002:
-            self.side_shade.set_alpha(round(255 * self.side_amount))
+        if game.state not in ("title", "menu"):
             screen.blit(self.side_shade, (0, 0))
 
         self.rows.clear()
         self.layer.fill((0, 0, 0, 0))
-        amount = _ease(min(1.0, self.elapsed / 0.48))
-        slide = round(43 * (1 - amount)) * self.direction
         if game.state == "title":
+            _label(self.layer, "PEAKBOUND", (self.width // 2, 579), 101, heading=True, anchor="center")
             _label(self.layer, "Trykk på en tast eller klikk for å starte", (self.width // 2, 642), 21,
                    anchor="center")
         elif game.state == "menu":
@@ -205,27 +204,12 @@ class MainMenu:
         else:
             {"route": self._route, "garage": self._garage, "history": self._history,
              "settings": self._settings}[game.state](game, ui)
-        self.controls.fill((0, 0, 0, 0))
-        self._buttons(self.controls, ui, slide)
-        for index, (button, _, _, _) in enumerate(self.rows):
-            delay = 0.12 + min(index, 6) * 0.025
-            reveal = _ease(max(0.0, min(1.0, (self.elapsed - delay) / 0.32)))
-            drift = round(14 * (1 - reveal)) * self.direction
-            area = button.rect.move(-slide - 39, 0)
-            area.width += 44
-            self.controls.set_alpha(round(255 * reveal))
-            self.layer.blit(self.controls, area.move(drift, 0), area)
-            button.rect.x += drift
-        if self.previous is not None and amount < 1:
-            self.previous.set_alpha(round(255 * (1 - amount)))
-            screen.blit(self.previous, (-round(55 * amount) * self.direction, 0))
-        else:
-            self.previous = None
-        self.layer.set_alpha(round(255 * amount))
-        screen.blit(self.layer, (slide, 0))
+        self._buttons(self.layer, ui)
+        screen.blit(self.layer, (0, 0))
 
     def draw_pause(self, screen, game, ui):
         screen.blit(self.veil, (0, 0))
+        self.layer.fill((0, 0, 0, 0))
         x = self.width * 7 // 100
         baseline = self.height - 134
         _label(screen, "PAUSE", (x - 5, baseline - 30), 90, heading=True)
@@ -240,7 +224,8 @@ class MainMenu:
                                                      ("finish", "Avslutt turen", ""))):
             self._button(ui, action, (left, baseline - 96 + 56 * i, width, 54), label,
                          detail=shortcut, size=31)
-        self._buttons(screen, ui, 0)
+        self._buttons(self.layer, ui)
+        screen.blit(self.layer, (0, 0))
 
     def _home(self, game, ui):
         world = WORLDS[game.world_id].name
