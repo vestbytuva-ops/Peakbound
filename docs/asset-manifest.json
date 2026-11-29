@@ -1227,6 +1227,42 @@
         "from": "assets.zip / assets/stages/ragnarok/ragnarok-star.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       }
+    },
+    {
+      "id": "sound-menu-confirm",
+      "path": "assets/feedback/menu-confirm.ogg",
+      "role": "Kort klikk ved menyvalg",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/audio/click.ogg",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "sound-engine",
+      "path": "assets/feedback/engine.ogg",
+      "role": "Motorlyd under kjøring",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/audio/engine.ogg",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "sound-landing",
+      "path": "assets/feedback/landing.ogg",
+      "role": "Dunk ved hard landing",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/audio/crash01.ogg",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
     }
   ]
 }

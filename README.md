@@ -30,11 +30,13 @@ Turen lagres ved game over eller når du avslutter den. Etterpå kan du velge **
 
 Trykk på en tast eller klikk på tittelskjermen. Velg **Velg fjell og modus** for å bytte bane og **Garasje** for å velge kjøretøy. Den originale instrumentskiven ligger midt nederst under kjøring. Farten i km/t står under skiven, med turdata til venstre og tank og pakkestatus til høyre. Når du fyller tanken, vises mengden som ble fylt på ved tankmåleren.
 
-Når du tar en mynt eller fyller tanken, får du et kort lydsignal og ser et ikon over bilen. Etter et hopp virvler det opp støv ved hjulet som lander. Hardere treff gir mer kameraristing. Under **Innstillinger** kan du justere ristingen, velge **Reduser bevegelse** eller slå av **Effektlyd**.
+Motorlyden følger pedal og fart. Når du tar en mynt eller fyller tanken, får du et kort lydsignal og ser et ikon over bilen. Etter et hopp virvler det opp støv ved hjulet som lander, og ved harde landinger hører du et dunk. Under **Innstillinger** kan du justere kameraristingen, velge **Reduser bevegelse** eller slå av **Effektlyd**.
 
 Spillernavn, mynter, åpne fjell, oppgraderinger per bil, effektinnstillinger og turhistorikk lagres lokalt i `saves/saves.json`. Når en eldre profil tas i bruk, beholder Ridge og Tinde sine tidligere oppgraderinger. Fjell der profilen allerede har lagrede turer, åpnes automatisk så du fortsatt kan konkurrere mot opptakene dine. Spillet beholder de fem siste turene og den beste turen per fjell og modus. En ny runde starter ved fjellets startpunkt.
 
 ## Slik henger koden sammen
+
+`main.py` starter Pygame og kjører den samme løkka for alle skjermer. For hvert bilde leser løkka hendelser som tastetrykk og museklikk, oppdaterer spillet og tegner den aktive skjermen. Kjøringen bruker faste fysikksteg på 1/120 sekund. Menyene bruker vanlige Pygame-rektangler både til å tegne knappene og til å avgjøre hva du trykket på.
 
 | Fil | Ansvar |
 |---|---|
