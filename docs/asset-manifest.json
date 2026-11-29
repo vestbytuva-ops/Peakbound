@@ -1263,6 +1263,33 @@
         "from": "assets.zip / assets/audio/crash01.ogg",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       }
+    },
+    {
+      "id": "escape-skeleton-sprite",
+      "path": "assets/chase/skeleton.png",
+      "role": "Spriteark for skjelettene i Flukt",
+      "technical": {
+        "dimensions": "128x256"
+      },
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/atlas/skeleton.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "escape-skeleton-atlas",
+      "path": "assets/chase/skeleton.plist",
+      "role": "Bildeutsnitt og rotasjon for skjelettdelene",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/atlas/skeleton.plist",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
     }
   ]
 }

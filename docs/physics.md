@@ -8,4 +8,6 @@ Ved hvert av de små fysikkstegene roterer spillet noen punkter langs førerens 
 
 I et intervju om *Hill Climb Racing* beskriver Fingersoft hvordan gass og brems kombineres med kontroll i lufta. Det er inspirasjonen til pedalstyringen i Peakbound. Verdiene for kraft, veigrep og rotasjon er tilpasset Peakbounds egne biler og bakker. [Intervju med Fingersofts Otto Simola](https://www.pocketgamer.biz/fingersoft-otto-simola-hill-climb-racing-2-10-years/).
 
-Nye turer lagres med løypeversjon 3. Velger du et opptak fra versjon 1 eller 2, bruker også spillerens bil terrenget og kjørefysikken som gjaldt da turen ble lagret. Hodetreff avslutter den aktive turen på alle løypeversjoner.
+Nye turer lagres med løypeversjon 4. Den gir brattere bakker og bruker en enkel fjærmodell for pakken i Fjellpost. Brå endringer i fart og vinkel får pakken til å gli og vippe. Den kan ta skade hvis den treffer kanten hardt eller får et støt ved landing.
+
+Velger du et opptak fra versjon 1, 2 eller 3, bruker den nye turen terrenget og reglene for den versjonen. Hodetreff avslutter den aktive turen på alle løypeversjoner.

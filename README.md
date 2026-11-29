@@ -22,11 +22,12 @@ På nye turer kan du bruke de samme to pedalene hele veien. Slipp gassen rett f�
 ## Spillmåter og rekorder
 
 - **Fri kjøring.** Kjør så langt du kan før tanken går tom eller bilen blir liggende veltet. Treffer førerens hode bakken, avsluttes turen med én gang. Drivstoffkanner fyller tanken. Poengsummen er lengste avstand fra start i hele meter, pluss fem poeng per opptjent mynt.
-- **Fjellpost.** Lever pakker ved hyttene. Harde landinger skader pakken. En hel eller skadet pakke gir ti bonusmynter når den kommer fram. Ved neste hytte får du en ny pakke. Rekorden er flest leveringer, med distanse som avgjør hvis to turer har like mange.
-- **Fjell.** Start på Fjellveien. I fjellvalget kan du bruke 100 mynter på å åpne Kilimanjaro, 250 på Mount Everest og 500 på K2. Du betaler én gang per fjell, og alle bilene dine kan kjøre der i begge spillmoduser.
+- **Fjellpost.** Lever pakker ved hyttene. Pakken glir og vipper når du bremser, kjører over bratte partier eller lander. Hard bremsing i bakker og ustabile landinger kan skade den. En hel eller skadet pakke gir ti bonusmynter hvis den kommer fram. Ved hytta får du en ny pakke. Rekorden er flest leveringer, med distanse som avgjør hvis to turer har like mange.
+- **Flukt.** Kjør fra skjelettene. Gruppen bak deg blir større og raskere underveis. Ved tankmåleren ser du antallet skjeletter og hvor langt bak de er. Turen slutter også hvis de tar deg. Modusen har egne rekorder og spøkelsesløp.
+- **Fjell.** Start på Fjellveien. Etter innkjøringen blir bakkene høyere og brattere. Ta med fart inn i kneikene og prøv en motor- eller dekkoppgradering hvis bilen stadig mister fart på samme sted. Kilimanjaro koster 100 mynter, Mount Everest 250 og K2 500. Ett kjøp åpner fjellet for alle bilene og alle spillmodusene.
 - **Garasje.** Velg Ridge, Tinde, Rally eller Formel før du kjøper motor, tank eller dekk. Hver bil har egne nivåer og tar med seg oppgraderingene til alle fjell.
 
-Turen lagres ved game over eller når du avslutter den. Etterpå kan du velge **Slå denne turen**, eller velge et opptak under **Tidligere turer** for samme fjell og modus. Spøkelsesbilen gjentar den lagrede bevegelsen på banen. Mynter fra begge spillmoduser går til samme saldo, og rekorder er delt opp etter fjell og modus.
+Turen lagres ved game over eller når du avslutter den. Etterpå kan du velge **Slå denne turen**, eller velge et opptak under **Tidligere turer** for samme fjell og modus. Spøkelsesbilen gjentar den lagrede bevegelsen på banen. Mynter fra alle spillmodusene går til samme saldo, og rekorder er delt opp etter fjell og modus.
 
 Trykk på en tast eller klikk på tittelskjermen. Velg **Velg fjell og modus** for å bytte bane og **Garasje** for å velge kjøretøy. Den originale instrumentskiven ligger midt nederst under kjøring. Farten i km/t står under skiven, med turdata til venstre og tank og pakkestatus til høyre. Når du fyller tanken, vises mengden som ble fylt på ved tankmåleren.
 
@@ -57,6 +58,7 @@ Spillernavn, mynter, åpne fjell, oppgraderinger per bil, effektinnstillinger og
 | `game/paths.py` | Finner ressursene og spillerprofilen relativt til spillmappen. |
 | `game/game.py`, `game/ui.py`, `game/menu.py` og `game/instruments.py` | Styrer skjermer, innstillinger, meny, instrument og tegnerekkefølge. |
 | `game/run.py` | Regler for en tur, med tank, mynter, pakkestatus og game over. |
+| `game/cargo.py` og `game/chase.py` | Pakkens bevegelse i Fjellpost og skjelettene i Flukt. |
 | `game/feedback.py` | Spiller av lydene ved innsamling og tegner effektene for innsamling og landing. |
 | `game/vehicle.py` | Tyngdekraft, hjulkontakt, motor og rotasjon med Pygame-vektorer. |
 | `game/terrain.py`, `game/scenery.py` og `game/camera.py` | Gjentakbar fjellform, bakgrunn og kamerafølging. |

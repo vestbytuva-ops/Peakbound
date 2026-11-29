@@ -3,8 +3,9 @@ from functools import lru_cache
 
 import pygame as pg
 
+from game import MODES
 from game.instruments import Instruments
-from game.menu import MainMenu, MENU_STATES, MODES
+from game.menu import MainMenu, MENU_STATES
 from game.paths import ASSETS
 from game.terrain import WORLDS
 from game.vehicle import VEHICLES

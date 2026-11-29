@@ -2,8 +2,9 @@ from math import degrees
 
 import pygame as pg
 
-from game import CURRENT_COURSE_VERSION
+from game import CURRENT_COURSE_VERSION, MODES
 from game.camera import Camera
+from game.chase import ChaseView
 from game.feedback import DriveFeedback
 from game.menu import MENU_STATES
 from game.paths import ASSETS
@@ -51,6 +52,7 @@ class Game:
         self.terrain = Terrain(self.world_id)
         self.scenery = Scenery(width, height, self.terrain)
         self.sprites = {}
+        self.chase_view = None
         for key, filename, size in (
             ("coin", "Coin5.png", (40, 40)),
             ("fuel", "fuel-canister.png", (48, 48)),
@@ -100,6 +102,8 @@ class Game:
         self.run = Run(self.terrain, self.world_id, self.mode, self.vehicle_id,
                        self.progress.upgrades_for(self.vehicle_id),
                        on_feedback=self.feedback.emit)
+        if self.run.chase and self.chase_view is None:
+            self.chase_view = ChaseView()
         self.ghost = GhostReplay(record.frames) if record else None
         ghost_id = record.vehicle if record and record.vehicle in VEHICLES else self.vehicle_id
         self.ghost_vehicle = Vehicle(0, 0, ghost_id, course_version=course_version) if record else None
@@ -218,7 +222,7 @@ class Game:
                     self.notice = f"{WORLDS[value].name} er nå åpent for alle kjøretøy."
                 else:
                     self.notice = self.progress.error or "Kunne ikke låse opp fjellet."
-            elif kind == "mode" and value in ("free", "post") and value != self.mode:
+            elif kind == "mode" and value in MODES and value != self.mode:
                 self.mode = value
                 self.ghost_id = None
                 self.notice = ""
@@ -314,6 +318,9 @@ class Game:
         self.terrain.draw(screen, camera_x)
         if showing_run:
             self._draw_pickups(screen, camera_x)
+            if self.run.chase:
+                self.chase_view.draw(screen, self.run.chase, self.terrain, camera_x, self.run.elapsed,
+                                     reduced_motion=self.progress.effects.reduced_motion)
             if self.ghost:
                 pose = self.ghost.pose_at(self.run.elapsed)
                 if pose is not None:
@@ -322,8 +329,11 @@ class Game:
             car.draw(screen, camera_x)
             if self.run.mode == "post" and self.run.package_health:
                 art = self.sprites["parcel"]
-                sprite = pg.transform.rotate(art, -degrees(car.angle))
-                offset = pg.Vector2(-31, -36).rotate_rad(car.angle)
+                cargo = self.run.cargo
+                tilt = cargo.tilt if cargo else 0
+                slide = cargo.offset if cargo else 0
+                sprite = pg.transform.rotate(art, -degrees(car.angle + tilt))
+                offset = pg.Vector2(-31 + slide, -36).rotate_rad(car.angle)
                 screen.blit(sprite, sprite.get_rect(center=(round(car.x + offset.x - camera_x),
                                                             round(car.y + offset.y))))
             self.feedback.draw(screen, camera_x)

@@ -3,6 +3,8 @@ from math import cos
 
 import pygame as pg
 
+from game.cargo import Cargo
+from game.chase import Chase
 from game.replay import ReplayRecorder
 from game.vehicle import Vehicle
 
@@ -16,6 +18,7 @@ HARD_LANDING = 195
 MIN_LANDING_AIRTIME = 0.12
 MIN_LANDING_IMPACT = 70  # Innkommende fart mot bakken i piksler per sekund.
 HEAD_CRASH = "Føreren traff bakken med hodet"
+CHASE_CAUGHT = "Skjelettene tok deg"
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,8 @@ class Run:
         self.deliveries = 0
         self.elapsed = 0.0
         self.reason = None
+        self.chase = Chase(START_X) if mode == "escape" else None
+        self.cargo = Cargo() if mode == "post" and terrain.course_version >= 4 else None
         self.package_health = 2 if mode == "post" else 0
         self.last_post = set()
         self.airtime = 0.0
@@ -115,7 +120,7 @@ class Run:
             self.airtime += dt
             return
         if self.airtime > MIN_LANDING_AIRTIME:
-            if car.landing_impact >= HARD_LANDING and self.package_health:
+            if self.cargo is None and car.landing_impact >= HARD_LANDING and self.package_health:
                 self.package_health -= 1
             if self.on_feedback and car.landing_impact >= MIN_LANDING_IMPACT:
                 # Velg hjulet nærmest bakken, også når bare ett hjul tar landingen.
@@ -134,6 +139,8 @@ class Run:
                 self.deliveries += 1
                 self.coins += POST_BONUS
             self.package_health = 2
+            if self.cargo:
+                self.cargo.reset()
 
     def step(self, dt, keys):
         if self.reason:
@@ -146,9 +153,12 @@ class Run:
         self.fuel = max(0, self.fuel - burn * dt)
         self._collect()
         self._update_landing(dt)
-        if self.mode == "post":
-            self._update_post()
         car = self.vehicle
+        if self.mode == "post":
+            if self.cargo and self.package_health and self.cargo.update(dt, car):
+                self.package_health -= 1
+            self._update_post()
+        caught = self.chase and self.chase.update(dt, self.elapsed, car.x, self.distance)
         overturned = cos(car.angle) < -0.5 and car.body_contact
         self.rollover_time = self.rollover_time + dt if overturned else max(0, self.rollover_time - dt)
         if car.head_contact:
@@ -157,4 +167,6 @@ class Run:
             self.reason = "Bilen veltet"
         elif self.fuel <= 0:
             self.reason = "Tom for drivstoff"
+        elif caught:
+            self.reason = CHASE_CAUGHT
         self.recorder.capture(self.elapsed, car.pose())

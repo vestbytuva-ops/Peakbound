@@ -15,7 +15,7 @@ if os.name == "nt":
 else:
     import fcntl
 
-from game import CURRENT_COURSE_VERSION
+from game import CURRENT_COURSE_VERSION, MODES
 from game.paths import SAVE_PATH
 from game.replay import validate_frames
 from game.terrain import START_WORLD, WORLD_PRICES
@@ -311,7 +311,7 @@ class ProgressStore:
 
     @property
     def last_run(self):
-        return next((record for record in self._runs if record.mode in ("free", "post")
+        return next((record for record in self._runs if record.mode in MODES
                      and record.vehicle in VEHICLES and self.is_world_unlocked(record.world)), None)
 
     def upgrades_for(self, vehicle_id):

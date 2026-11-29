@@ -4,6 +4,7 @@ from math import atan2, exp, sin
 
 import pygame as pg
 
+from game import CURRENT_COURSE_VERSION, MODES
 from game.paths import ASSETS
 from game.progress import UPGRADE_COSTS
 from game.terrain import WORLD_PRICES, WORLDS
@@ -14,7 +15,6 @@ PREVIEW_CAMERA_X = 210
 CAMERA_STOPS = {"title": 45, "menu": PREVIEW_CAMERA_X, "route": 725, "garage": 948, "history": 635,
                 "profile": 905, "settings": 800}
 MENU_STATES = frozenset(CAMERA_STOPS)
-MODES = {"free": "Fri kjøring", "post": "Fjellpost"}
 UPGRADES = {"engine": "Motor", "tank": "Drivstofftank", "grip": "Dekk"}
 PAPER = (255, 251, 241)
 MUTED = (214, 222, 218)
@@ -294,11 +294,13 @@ class MainMenu:
             self._button(ui, action, (x, 107 + 64 * index, width, 62), label, sub=sub,
                          detail=detail, active=selected and owned, enabled=owned or progress.balance >= price)
         _label(self.layer, "Spillmodus", (x, 400), 32, heading=True)
-        self._button(ui, "mode:free", (x, 429, width, 56), "Fri kjøring",
-                     sub="Kjør så langt du kan.", active=game.mode == "free")
-        self._button(ui, "mode:post", (x, 493, width, 56), "Fjellpost",
-                     sub="Frakt pakker og land forsiktig.", active=game.mode == "post")
-        self._button(ui, "start", (x, 577, width, 58), "Start kjøring", size=32,
+        descriptions = {"free": "Kjør så langt du kan.",
+                        "post": "Brems og land mykt for å skåne pakken.",
+                        "escape": "Hold avstand til skjelettene som jager deg."}
+        for index, (mode, label) in enumerate(MODES.items()):
+            self._button(ui, "mode:" + mode, (x, 424 + 55 * index, width, 54), label,
+                         sub=descriptions[mode], active=game.mode == mode)
+        self._button(ui, "start", (x, 599, width, 56), "Start kjøring", size=32,
                      enabled=progress.is_world_unlocked(game.world_id))
         world = WORLDS[game.world_id]
         self._page_title(game, ui, "VELG FJELL", world.description)
@@ -396,10 +398,8 @@ class MainMenu:
             details = [vehicle, f"{record.score} poeng"]
             if best and record.id == best.id:
                 details.append("Rekord")
-            if getattr(record, "course_version", 1) == 1:
+            if record.course_version < CURRENT_COURSE_VERSION:
                 details.append("Tidligere løype")
-            elif record.course_version == 2:
-                details.append("Tidligere fysikk")
             score = f"{record.distance:.0f} m"
             if record.mode == "post":
                 score += f" · {record.deliveries} levert"

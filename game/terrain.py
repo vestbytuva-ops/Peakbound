@@ -83,6 +83,19 @@ MOUNTAIN_ROAD_PROFILE = (
     (4705, 397, 1 / 190), (5220, 505, 0), (6020, 505, 0),
 )
 MOUNTAIN_ROAD_X = tuple(point[0] for point in MOUNTAIN_ROAD_PROFILE)
+CHALLENGE_ROAD_PROFILE = (
+    (0, 505, 0), (360, 505, 0), (795, 396, 1 / 205), (1245, 513, -1 / 295),
+    (1740, 335, 1 / 200), (2240, 531, -1 / 300), (2675, 377, 1 / 185),
+    (3230, 542, -1 / 320), (3600, 264, 1 / 194), (4070, 526, -1 / 260),
+    (4530, 338, 1 / 190), (5210, 523, -1 / 285), (5650, 334, 1 / 195), (6020, 505, 0),
+)
+CHALLENGE_ROAD_X = tuple(point[0] for point in CHALLENGE_ROAD_PROFILE)
+CHALLENGE_HEIGHT = {
+    START_WORLD: (0.67, 1.24, 3700),
+    "kilimanjaro": (0.80, 1.07, 4600),
+    "everest": (0.87, 1.10, 4200),
+    "k2": (0.93, 1.20, 3500),
+}
 
 
 def _curve(start, end):
@@ -103,6 +116,9 @@ def _curve(start, end):
 
 MOUNTAIN_ROAD_CURVES = tuple(
     _curve(a, b) for a, b in zip(MOUNTAIN_ROAD_PROFILE, MOUNTAIN_ROAD_PROFILE[1:])
+)
+CHALLENGE_ROAD_CURVES = tuple(
+    _curve(a, b) for a, b in zip(CHALLENGE_ROAD_PROFILE, CHALLENGE_ROAD_PROFILE[1:])
 )
 
 
@@ -130,8 +146,10 @@ def _generated_curve(world_id, index):
     return _curve(_profile_point(world_id, index), _profile_point(world_id, index + 1))
 
 
-def _curve_at(world_id, x):
+def _curve_at(world_id, x, course_version):
     if world_id == START_WORLD and x < MOUNTAIN_ROAD_X[-1]:
+        if course_version >= 4:
+            return CHALLENGE_ROAD_CURVES[bisect_right(CHALLENGE_ROAD_X, x) - 1]
         return MOUNTAIN_ROAD_CURVES[bisect_right(MOUNTAIN_ROAD_X, x) - 1]
     start = _start_x(world_id)
     if x < start:
@@ -153,7 +171,7 @@ def _natural_surface(world, x, course_version):
     """Returner høyde, stigning og mengde stein i veibanen."""
     if x <= 0:
         return 505, 0.0, 0.0
-    curve = _curve_at(world.id, x)
+    curve = _curve_at(world.id, x, course_version)
     if curve is None:
         return 505, 0.0, 0.0
     start, width, y, a2, a3, a4, a5 = curve
@@ -165,10 +183,12 @@ def _natural_surface(world, x, course_version):
 
     # Lengre turer gir høyere rygger. Tilveksten flater ut på lange distanser.
     distance = max(0, x - 360)
-    progress = _progress(x)
-    growth = 7200 / (distance + 7200) ** 2 if distance else 0
-    height_scale = 0.58 + 0.90 * progress
-    slope = height_scale * slope + (y - 505) * 0.90 * growth
+    base_height, extra_height, ramp_length = (CHALLENGE_HEIGHT[world.id] if course_version >= 4
+                                              else (0.58, 0.90, 7200))
+    progress = distance / (distance + ramp_length)
+    growth = ramp_length / (distance + ramp_length) ** 2 if distance else 0
+    height_scale = base_height + extra_height * progress
+    slope = height_scale * slope + (y - 505) * extra_height * growth
     y = 505 + (y - 505) * height_scale
 
     # Steinpartiene har avrundede kuler. Samme profil brukes av hjul og tegning.
@@ -197,7 +217,7 @@ class BridgeSpan:
 
 
 @lru_cache(maxsize=128)
-def _bridge_span(world_id, index):
+def _bridge_span(world_id, index, surface_version):
     world = WORLDS[world_id]
     center = 2240 if index == -1 else _profile_point(world_id, 2 + 8 * index)[0]
     progress = _progress(center)
@@ -206,20 +226,21 @@ def _bridge_span(world_id, index):
     # Legg dekket mellom breddene. Å velge høyden fra dalbunnen ville gitt
     # en nesten loddrett utforkant på lange broer sent i de bratteste banene.
     bank = half + BRIDGE_APPROACH * 0.55
-    left_bank = _natural_surface(world, center - bank, 2)[0]
-    right_bank = _natural_surface(world, center + bank, 2)[0]
+    left_bank = _natural_surface(world, center - bank, surface_version)[0]
+    right_bank = _natural_surface(world, center + bank, surface_version)[0]
     return BridgeSpan(center - half, center + half, round((left_bank + right_bank) / 2),
                       round(108 + 112 * progress))
 
 
-def _nearest_bridge(world, x):
+def _nearest_bridge(world, x, course_version):
+    surface_version = 4 if course_version >= 4 else 2
     if world.id == START_WORLD and x < _start_x(world.id):
-        return _bridge_span(world.id, -1)
+        return _bridge_span(world.id, -1, surface_version)
     # Hver åttende kneik får en bro. Direkte oppslag holder også langt ute i banen.
     spacing = world.spacing
     origin = _start_x(world.id) + 2 * spacing
     index = int((x - origin + 4 * spacing) // (8 * spacing))
-    return _bridge_span(world.id, index) if index >= 0 else None
+    return _bridge_span(world.id, index, surface_version) if index >= 0 else None
 
 
 @lru_cache(maxsize=1024)
@@ -227,10 +248,10 @@ def _road_sample(world_id, course_version, x):
     world = WORLDS[world_id]
     if course_version == 1:
         return _natural_surface(world, x, 1)
-    span = _nearest_bridge(world, x)
+    span = _nearest_bridge(world, x, course_version)
     if span and span.start <= x <= span.end:
         return span.deck_y, 0.0, 0.0
-    y, slope, rough = _natural_surface(world, x, 2)
+    y, slope, rough = _natural_surface(world, x, course_version)
     if span:
         distance = max(span.start - x, x - span.end)
         if distance < BRIDGE_APPROACH:
@@ -266,7 +287,7 @@ class Terrain:
     def __init__(self, world_id="everest", course_version=CURRENT_COURSE_VERSION):
         self.world = WORLDS[world_id]
         self.course_version = course_version
-        self.top = 215
+        self.top = 100 if course_version >= 4 else 215
         self._chunks = OrderedDict()
         ground, edge, self.edge_y = GROUND_ART[world_id]
         self.ground = pg.image.load(STAGES / ground).convert()
@@ -284,14 +305,14 @@ class Terrain:
     def bridge_at(self, x):
         if self.course_version == 1:
             return None
-        span = _nearest_bridge(self.world, x)
+        span = _nearest_bridge(self.world, x, self.course_version)
         return span if span and span.start <= x <= span.end else None
 
     def landmark_x(self, x, margin=65):
         """Flytt et veimerke til nærmeste bredd hvis det ellers havner i juvet."""
         if self.course_version == 1:
             return x
-        span = _nearest_bridge(self.world, x)
+        span = _nearest_bridge(self.world, x, self.course_version)
         if span and span.start - margin <= x <= span.end + margin:
             if x <= (span.start + span.end) / 2:
                 return span.start - margin - 1
