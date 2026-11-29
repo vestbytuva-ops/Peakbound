@@ -5,6 +5,7 @@ import pygame as pg
 
 from game import CURRENT_COURSE_VERSION
 from game.camera import Camera
+from game.feedback import DriveFeedback
 from game.menu import MENU_STATES
 from game.progress import ProgressStore
 from game.replay import GhostReplay
@@ -25,6 +26,10 @@ class Game:
         self.height = height
         self.progress = ProgressStore(save_path if save_path is not None else ROOT / "saves" / "saves.json")
         self.ui = UI(width, height)
+        self.feedback = DriveFeedback()
+        self.feedback.reduced_motion = self.progress.effects.reduced_motion
+        self.feedback.sound_enabled = self.progress.effects.sound_enabled
+        self.ui.menu.update(0, "title", self.progress.effects.reduced_motion)
         self.camera = Camera(width)
         self.world_id = "everest"
         self.mode = "free"
@@ -80,7 +85,9 @@ class Game:
         if self.terrain.course_version != course_version:
             self.terrain = Terrain(self.world_id, course_version)
             self.scenery = Scenery(self.width, self.height, self.terrain)
-        self.run = Run(self.terrain, self.world_id, self.mode, self.vehicle_id, self.progress.upgrades)
+        self.feedback.reset()
+        self.run = Run(self.terrain, self.world_id, self.mode, self.vehicle_id, self.progress.upgrades,
+                       on_feedback=self.feedback.emit)
         self.ghost = GhostReplay(record.frames) if record else None
         ghost_id = record.vehicle if record and record.vehicle in VEHICLES else self.vehicle_id
         self.ghost_vehicle = Vehicle(0, 0, ghost_id, course_version=course_version) if record else None
@@ -171,8 +178,19 @@ class Game:
             self.transition("menu")
         elif action in ("history", "ghost"):
             self.transition("history")
-        elif action == "garage":
-            self.transition("garage")
+        elif action in ("garage", "settings"):
+            self.transition(action)
+        elif action == "cycle_shake":
+            self.progress.cycle_shake()
+            self.notice = self.progress.error or ""
+        elif action == "toggle_motion":
+            self.progress.toggle_motion()
+            self.feedback.reduced_motion = self.progress.effects.reduced_motion
+            self.notice = self.progress.error or ""
+        elif action == "toggle_sound":
+            self.progress.toggle_sound()
+            self.feedback.sound_enabled = self.progress.effects.sound_enabled
+            self.notice = self.progress.error or ""
         elif action == "ghost_off":
             self.ghost_id = None
             self.transition("menu")
@@ -244,10 +262,11 @@ class Game:
 
     def update(self, dt, keys):
         if self.state in MENU_STATES or self.state == "paused":
-            self.ui.menu.update(dt, self.state)
+            self.ui.menu.update(dt, self.state, self.progress.effects.reduced_motion)
         if self.state != "playing":
             return
         dt = max(0, min(dt, 0.05))
+        self.feedback.update(dt)
         self.accumulator += dt
         while self.accumulator >= FIXED_STEP:
             self.run.step(FIXED_STEP, keys)
@@ -270,7 +289,10 @@ class Game:
 
     def draw(self, screen):
         showing_run = self.state in ("playing", "paused", "result") and self.run is not None
-        camera_x = self.camera.x if showing_run else self.ui.menu.camera_x
+        if showing_run:
+            camera_x = self.camera.x + self.feedback.camera_offset(self.progress.effects.shake_strength)
+        else:
+            camera_x = self.ui.menu.camera_x
         self.scenery.draw_background(screen, camera_x)
         self.scenery.draw_props(screen, camera_x)
         self.terrain.draw(screen, camera_x)
@@ -288,4 +310,5 @@ class Game:
                 offset = pg.Vector2(-31, -36).rotate_rad(car.angle)
                 screen.blit(sprite, sprite.get_rect(center=(round(car.x + offset.x - camera_x),
                                                             round(car.y + offset.y))))
+            self.feedback.draw(screen, camera_x)
         self.ui.draw(screen, self)

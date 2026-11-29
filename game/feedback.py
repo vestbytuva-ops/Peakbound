@@ -1,0 +1,108 @@
+from dataclasses import dataclass
+from math import sin
+from pathlib import Path
+
+import pygame as pg
+
+
+ASSETS = Path(__file__).resolve().parents[1] / "assets"
+
+
+def animation_frames(path, start_size, end_size, opacity=255):
+    source = pg.image.load(path).convert_alpha()
+    frames = []
+    for index in range(16):
+        progress = index / 15
+        side = round(start_size + (end_size - start_size) * progress)
+        image = pg.transform.smoothscale(source, (side, side))
+        # Hold the original colour briefly, then fade out for the rest of the cue.
+        image.set_alpha(round(opacity * min(1, (1 - progress) / 0.75)))
+        frames.append(image)
+    return frames
+
+
+@dataclass
+class Particle:
+    frames: list
+    x: float
+    y: float
+    dx: float
+    dy: float
+    lifetime: float
+    age: float = 0.0
+
+    def draw(self, screen, camera_x):
+        progress = self.age / self.lifetime
+        travel = 1 - (1 - progress) ** 2
+        image = self.frames[round(progress * (len(self.frames) - 1))]
+        center = (round(self.x + self.dx * travel - camera_x), round(self.y + self.dy * travel))
+        screen.blit(image, image.get_rect(center=center))
+
+
+class DriveFeedback:
+    def __init__(self):
+        art = ASSETS / "feedback"
+        self.dust = animation_frames(art / "dust.png", 13, 37, 155)
+        self.spark = animation_frames(art / "spark.png", 12, 5)
+        self.icons = {
+            kind: animation_frames(ASSETS / "instruments" / f"{kind}-icon.png", 24, 24)
+            for kind in ("coin", "fuel")
+        }
+        self.sounds = {}
+        if pg.mixer.get_init():
+            for kind, filename, volume in (("coin", "coin.ogg", 0.32), ("fuel", "refuel.ogg", 0.45)):
+                sound = pg.mixer.Sound(art / filename)
+                sound.set_volume(volume)
+                self.sounds[kind] = sound
+        self.reduced_motion = False
+        self.sound_enabled = True
+        self.particles = []
+        self.trauma = 0.0
+        self.shake_age = 0.0
+
+    def reset(self):
+        self.particles.clear()
+        self.trauma = 0.0
+        self.shake_age = 0.0
+        for sound in self.sounds.values():
+            sound.stop()
+
+    def emit(self, kind, x, y, amount=0):
+        if kind == "landing":
+            if self.reduced_motion:
+                return
+            force = max(0.0, min(1.0, amount))
+            reach = 14 + 22 * force
+            for direction in (-1, 1):
+                self.particles.append(Particle(self.dust, x, y - 5, direction * reach,
+                                               -5 - 7 * force, 0.26 + force * 0.17))
+            if self.trauma == 0.0:
+                self.shake_age = 0.0
+            self.trauma = min(1.0, self.trauma + 0.22 + 0.70 * force)
+        elif kind in self.icons:
+            if self.sound_enabled and kind in self.sounds:
+                self.sounds[kind].play()
+            rise = 0 if self.reduced_motion else -24
+            self.particles.append(Particle(self.icons[kind], x, y - 27, 0, rise, 0.40))
+            if kind == "coin" and not self.reduced_motion:
+                for direction in (-1, 1):
+                    self.particles.append(Particle(self.spark, x + direction * 5, y - 14,
+                                                   direction * 15, -16, 0.22))
+
+    def update(self, dt):
+        for particle in self.particles:
+            particle.age += dt
+        self.particles = [p for p in self.particles if p.age < p.lifetime]
+        if self.trauma > 0:
+            self.shake_age += dt
+            self.trauma = max(0.0, self.trauma - 2.8 * dt)
+
+    def camera_offset(self, strength):
+        if self.reduced_motion or self.trauma == 0.0:
+            return 0.0
+        wave = sin(48 * self.shake_age)
+        return 5 * self.trauma ** 2 * wave * max(0, min(strength, 100)) / 100
+
+    def draw(self, screen, camera_x):
+        for particle in self.particles:
+            particle.draw(screen, camera_x)

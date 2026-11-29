@@ -13,6 +13,8 @@ SECTOR_WIDTH = 2400
 POST_SPACING = 2100
 POST_BONUS = 10
 HARD_LANDING = 195
+MIN_LANDING_AIRTIME = 0.12
+MIN_LANDING_IMPACT = 70  # Innkommende fart mot bakken i piksler per sekund.
 
 
 @dataclass(frozen=True)
@@ -23,11 +25,12 @@ class Pickup:
 
 
 class Run:
-    def __init__(self, terrain, world_id, mode, vehicle_id, upgrades):
+    def __init__(self, terrain, world_id, mode, vehicle_id, upgrades, on_feedback=None):
         self.terrain = terrain
         self.world_id = world_id
         self.mode = mode
         self.vehicle_id = vehicle_id
+        self.on_feedback = on_feedback
         self.vehicle = Vehicle(START_X, terrain.height_at(START_X), vehicle_id, upgrades,
                                course_version=terrain.course_version)
         self.vehicle.snap_to_ground(terrain)
@@ -93,22 +96,34 @@ class Run:
             if abs(item.y - (car.y - 10)) <= 35:
                 self.collected.add((item.kind, item.x))
                 if item.kind == "coin":
-                    self.coins += 5
+                    amount = 5
+                    self.coins += amount
                 else:
                     amount = min(24, self.capacity - self.fuel)
                     self.fuel += amount
                     if amount >= 0.5:
                         self.refuel_amount = amount
                         self.refuel_until = self.elapsed + 1.5
+                if self.on_feedback and amount > 0:
+                    self.on_feedback(item.kind, item.x, item.y, amount)
 
-    def _update_post(self, dt):
+    def _update_landing(self, dt):
         car = self.vehicle
-        if car.grounded:
-            if self.airtime > 0.12 and car.landing_impact >= HARD_LANDING and self.package_health:
-                self.package_health -= 1
-            self.airtime = 0.0
-        else:
+        if not car.grounded:
             self.airtime += dt
+            return
+        if self.airtime > MIN_LANDING_AIRTIME:
+            if car.landing_impact >= HARD_LANDING and self.package_health:
+                self.package_health -= 1
+            if self.on_feedback and car.landing_impact >= MIN_LANDING_IMPACT:
+                # Velg hjulet nærmest bakken, også når bare ett hjul tar landingen.
+                wheel_x, _ = min(car.wheels, key=lambda wheel: self.terrain.height_at(wheel[0]) - wheel[1])
+                strength = min(1.0, car.landing_impact / (2 * HARD_LANDING))
+                self.on_feedback("landing", wheel_x, self.terrain.height_at(wheel_x), strength)
+        self.airtime = 0.0
+
+    def _update_post(self):
+        car = self.vehicle
         for x in self.nearby_posts(car.x - 36, car.x + 36):
             if x in self.last_post or abs(self.terrain.height_at(x) - car.y) > 86:
                 continue
@@ -128,8 +143,9 @@ class Run:
         burn = (0.8 + 1.8 * accelerating) * self.vehicle.spec.fuel_use
         self.fuel = max(0, self.fuel - burn * dt)
         self._collect()
+        self._update_landing(dt)
         if self.mode == "post":
-            self._update_post(dt)
+            self._update_post()
         car = self.vehicle
         overturned = cos(car.angle) < -0.5 and car.body_contact
         self.rollover_time = self.rollover_time + dt if overturned else max(0, self.rollover_time - dt)

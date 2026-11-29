@@ -1077,6 +1077,66 @@
         "from": "Mobile - Hill Climb Racing - Miscellaneous - General Sprites (OLD).zip / Everything/Tire.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       }
+    },
+    {
+      "id": "feedback-dust",
+      "path": "assets/feedback/dust.png",
+      "role": "Støv ved hjulkontakt etter hopp",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/particles/dust.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "feedback-spark",
+      "path": "assets/feedback/spark.png",
+      "role": "Glitrer når spilleren samler en mynt",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/spark.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "feedback-coin",
+      "path": "assets/feedback/coin.ogg",
+      "role": "Lyd når spilleren samler en mynt",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/audio/coin.ogg",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "feedback-refuel",
+      "path": "assets/feedback/refuel.ogg",
+      "role": "Lyd ved tankpåfyll",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/audio/refuel.ogg",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
+    },
+    {
+      "id": "button-settings",
+      "path": "assets/menu/button-settings.png",
+      "role": "Tannhjul i innstillingsmenyen",
+      "status": "integrert lokalt",
+      "source": {
+        "kind": "vedlagt-spillressurs",
+        "creator": "Fingersoft",
+        "from": "assets.zip / assets/button-settings.png",
+        "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
+      }
     }
   ]
 }

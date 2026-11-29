@@ -4,7 +4,7 @@ import hashlib
 import json
 import os
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
@@ -18,6 +18,13 @@ RECENT_RUNS = 5
 UPGRADE_KINDS = ("engine", "tank", "grip")
 UPGRADE_COSTS = (40, 80, 145, 230, 350)
 POST_MODES = ("post", "fjellpost", "delivery", "mail")
+
+
+@dataclass(frozen=True)
+class EffectPreferences:
+    shake_strength: int = 75
+    reduced_motion: bool = False
+    sound_enabled: bool = True
 
 
 @dataclass(frozen=True)
@@ -105,6 +112,7 @@ class ProgressStore:
         self.name = "Spiller"
         self.balance = 0
         self.upgrades = dict.fromkeys(UPGRADE_KINDS, 0)
+        self.effects = EffectPreferences()
         self.error = None
         self._runs = []
         self._revision = None
@@ -166,6 +174,19 @@ class ProgressStore:
                     self._needs_backup = True
         else:
             self._needs_backup = True
+        effects = data.get("effects", {})
+        if isinstance(effects, dict):
+            valid = {}
+            for key, default in vars(self.effects).items():
+                value = effects.get(key, default)
+                if (key == "shake_strength" and _valid_integer(value, 100)
+                        or key != "shake_strength" and type(value) is bool):
+                    valid[key] = value
+                else:
+                    self._needs_backup = True
+            self.effects = EffectPreferences(**valid)
+        else:
+            self._needs_backup = True
         records = data.get("runs", [])
         if isinstance(records, list):
             seen = set()
@@ -214,6 +235,20 @@ class ProgressStore:
         upgrades[kind] += 1
         return self._commit(self.name, self.balance - cost, upgrades, self._runs)
 
+    def _save_effects(self, **changes):
+        return self._commit(self.name, self.balance, self.upgrades, self._runs,
+                            effects=replace(self.effects, **changes))
+
+    def cycle_shake(self):
+        next_strength = (self.effects.shake_strength // 25 + 1) * 25
+        return self._save_effects(shake_strength=0 if next_strength > 100 else next_strength)
+
+    def toggle_motion(self):
+        return self._save_effects(reduced_motion=not self.effects.reduced_motion)
+
+    def toggle_sound(self):
+        return self._save_effects(sound_enabled=not self.effects.sound_enabled)
+
     def save_run(self, world, mode, vehicle, distance, coins, deliveries, seconds, reason, frames,
                  course_version=CURRENT_COURSE_VERSION):
         record = _read_record({
@@ -232,16 +267,19 @@ class ProgressStore:
             return record
         return None
 
-    def _commit(self, name, balance, upgrades, records):
+    def _commit(self, name, balance, upgrades, records, *, effects=None):
         if self._blocked:
             self.error = self._blocked
             return False
 
+        if effects is None:
+            effects = self.effects
         data = {
             "version": SAVE_VERSION,
             "name": name,
             "balance": balance,
             "upgrades": upgrades,
+            "effects": vars(effects),
             "runs": [vars(record) for record in records],
         }
         serialized = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
@@ -282,6 +320,7 @@ class ProgressStore:
         self.name = name
         self.balance = balance
         self.upgrades = upgrades
+        self.effects = effects
         self._runs = records
         self.error = None
         return True

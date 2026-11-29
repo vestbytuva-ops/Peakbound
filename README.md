@@ -29,7 +29,9 @@ Turen lagres ved game over eller når du avslutter den. Etterpå kan du velge **
 
 Trykk på en tast eller klikk på tittelskjermen. Velg **Velg fjell og modus** for å bytte bane og **Garasje** for å velge kjøretøy. Den originale instrumentskiven ligger midt nederst under kjøring. Farten i km/t står under skiven, med turdata til venstre og tank og pakkestatus til høyre. Når du fyller tanken, vises mengden som ble fylt på ved tankmåleren.
 
-Spillernavn, mynter, motor, tank, dekk og turhistorikk lagres lokalt i `saves/saves.json`. Spillet beholder de fem siste turene og den beste turen per fjell og modus. Lagringen registrerer ferdige turer. En ny runde starter ved fjellets startpunkt.
+Når du tar en mynt eller fyller tanken, får du et kort lydsignal og ser et ikon over bilen. Etter et hopp virvler det opp støv ved hjulet som lander. Hardere treff gir mer kameraristing. Under **Innstillinger** kan du justere ristingen, velge **Reduser bevegelse** eller slå av **Effektlyd**.
+
+Spillernavn, mynter, motor, tank, dekk, effektinnstillinger og turhistorikk lagres lokalt i `saves/saves.json`. Spillet beholder de fem siste turene og den beste turen per fjell og modus. Lagringen registrerer ferdige turer. En ny runde starter ved fjellets startpunkt.
 
 ## Slik henger koden sammen
 
@@ -38,6 +40,7 @@ Spillernavn, mynter, motor, tank, dekk og turhistorikk lagres lokalt i `saves/sa
 | `main.py` | Åpner vinduet og kjører spilløkka. |
 | `game/game.py`, `game/ui.py`, `game/menu.py` og `game/instruments.py` | Styrer skjermer, innstillinger, meny, instrument og tegnerekkefølge. |
 | `game/run.py` | Regler for en tur, med tank, mynter, pakkestatus og game over. |
+| `game/feedback.py` | Spiller av lydene ved innsamling og tegner effektene for innsamling og landing. |
 | `game/vehicle.py` | Tyngdekraft, hjulkontakt, motor og rotasjon med Pygame-vektorer. |
 | `game/terrain.py`, `game/scenery.py` og `game/camera.py` | Gjentakbar fjellform, bakgrunn og kamerafølging. |
 | `game/replay.py` og `game/progress.py` | Opptak, avspilling og JSON-lagring. |

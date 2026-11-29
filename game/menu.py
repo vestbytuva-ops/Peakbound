@@ -11,7 +11,8 @@ from game.vehicle import VEHICLES, Vehicle
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 PREVIEW_CAMERA_X = 210
-CAMERA_STOPS = {"title": 45, "menu": PREVIEW_CAMERA_X, "route": 725, "garage": 948, "history": 635}
+CAMERA_STOPS = {"title": 45, "menu": PREVIEW_CAMERA_X, "route": 725, "garage": 948, "history": 635,
+                "settings": 800}
 MENU_STATES = frozenset(CAMERA_STOPS)
 MODES = {"free": "Fri kjøring", "post": "Fjellpost"}
 UPGRADES = {"engine": "Motor", "tank": "Drivstofftank", "grip": "Dekk"}
@@ -67,6 +68,7 @@ class MainMenu:
         self.clock = 0.0
         self.elapsed = 1.0
         self.step = 1 / 60
+        self.reduced_motion = False
         self.camera_from = self.camera_base = float(CAMERA_STOPS["title"])
         self.layer = pg.Surface((width, height), pg.SRCALPHA)
         self.controls = pg.Surface((width, height), pg.SRCALPHA)
@@ -85,16 +87,20 @@ class MainMenu:
         self.icons = {state: pg.image.load(ASSETS / "menu" / name).convert_alpha()
                       for state, name in (("route", "start-flag.png"), ("garage", "garage-toolbox.png"),
                                           ("history", "replay-camera.png"))}
+        gear = pg.image.load(ASSETS / "menu" / "button-settings.png").convert_alpha()
+        self.icons["settings"] = pg.transform.smoothscale(gear, (64, 64))
         self.cars = {key: Vehicle(0, 0, key) for key in VEHICLES}
 
     @property
     def camera_x(self):
+        if self.reduced_motion:
+            return self.camera_base
         return self.camera_base + 44 * sin(self.clock * 0.11)
 
     def enter(self, state):
         if state == self.state:
             return
-        if self.state in CAMERA_STOPS and state in CAMERA_STOPS:
+        if not self.reduced_motion and self.state in CAMERA_STOPS and state in CAMERA_STOPS:
             self.previous = self.layer.copy()
         else:
             self.previous = None
@@ -105,16 +111,23 @@ class MainMenu:
         self.weights.clear()
         self.layer.fill((0, 0, 0, 0))
 
-    def update(self, dt, state):
+    def update(self, dt, state, reduced_motion=False):
+        self.reduced_motion = reduced_motion
         self.enter(state)
         self.step = max(0.0, min(dt, 0.1))
         if state == "paused":
+            return
+        target = float(state not in ("title", "menu"))
+        if reduced_motion:
+            self.elapsed = 1.0
+            self.camera_base = float(CAMERA_STOPS[state])
+            self.side_amount = target
+            self.previous = None
             return
         self.clock += self.step
         self.elapsed += self.step
         pan = _ease(min(1.0, self.elapsed / 0.85))
         self.camera_base = self.camera_from + (CAMERA_STOPS[state] - self.camera_from) * pan
-        target = float(state in ("route", "garage", "history"))
         self.side_amount += (target - self.side_amount) * (1 - exp(-8 * self.step))
 
     def _parked_car(self, screen, game):
@@ -133,7 +146,7 @@ class MainMenu:
     def _buttons(self, layer, ui, slide):
         available = [row for row in ui.buttons if row.enabled]
         focused = available[ui.focus % len(available)] if available and ui.keyboard else None
-        blend = 1 - exp(-16 * self.step)
+        blend = 1.0 if self.reduced_motion else 1 - exp(-16 * self.step)
         for button, detail, sub, size in self.rows:
             r = button.rect
             r.x += slide  # Input matches the moving label, also during a transition.
@@ -147,7 +160,7 @@ class MainMenu:
             color = tuple(round(a + (b - a) * weight) for a, b in zip(base, GOLD))
             if not button.enabled:
                 color = DISABLED
-            offset = round(11 * weight)
+            offset = 0 if self.reduced_motion else round(11 * weight)
             if weight > 0.04:
                 line = round(2 + 14 * weight)
                 pg.draw.line(layer, color, (x - 7 - line, y), (x - 7, y), 2)
@@ -180,7 +193,8 @@ class MainMenu:
         elif game.state == "menu":
             self._home(game, ui)
         else:
-            {"route": self._route, "garage": self._garage, "history": self._history}[game.state](game, ui)
+            {"route": self._route, "garage": self._garage, "history": self._history,
+             "settings": self._settings}[game.state](game, ui)
         self.controls.fill((0, 0, 0, 0))
         self._buttons(self.controls, ui, slide)
         for index, (button, _, _, _) in enumerate(self.rows):
@@ -234,15 +248,34 @@ class MainMenu:
         start = "Kjør mot spøkelsesbilen" if selected else "Start kjøring"
         for index, (action, label) in enumerate((("start", start), ("route", "Velg fjell og modus"),
                                                  ("garage", "Garasje"), ("history", "Tidligere turer"),
+                                                 ("settings", "Innstillinger"),
                                                  ("quit", "Avslutt spillet"))):
-            self._button(ui, action, (589, 382 + 52 * index, 435, 50), label, size=31)
+            self._button(ui, action, (589, 346 + 52 * index, 435, 50), label, size=31)
 
     def _page_title(self, game, ui, title, subtitle):
         icon = self.icons[game.state]
         self.layer.blit(icon, icon.get_rect(bottomleft=(83, 493)))
         _label(self.layer, title, (80, 535), 76, heading=True)
-        _label(self.layer, subtitle, (84, 593), 19, MUTED)
+        if subtitle:
+            _label(self.layer, subtitle, (84, 593), 19, MUTED)
         self._button(ui, "back", (85, 621, 220, 43), "Tilbake", size=23)
+
+    def _settings(self, game, ui):
+        x, width = 630, 548
+        prefs = game.progress.effects
+        _label(self.layer, "Bevegelse", (x, 229), 32, heading=True)
+        self._button(ui, "toggle_motion", (x, 260, width, 62), "Reduser bevegelse",
+                     detail="På" if prefs.reduced_motion else "Av",
+                     sub="Roer ned effektene og holder menyene i ro.")
+        self._button(ui, "cycle_shake", (x, 340, width, 62), "Kameraristing",
+                     detail="Av" if prefs.reduced_motion else f"{prefs.shake_strength} %",
+                     sub=("Slå av «Reduser bevegelse» for å justere."
+                          if prefs.reduced_motion else "Velg styrken på ristingen ved harde landinger."),
+                     enabled=not prefs.reduced_motion)
+        _label(self.layer, "Lyd", (x, 471), 32, heading=True)
+        self._button(ui, "toggle_sound", (x, 501, width, 58), "Effektlyd",
+                     detail="På" if prefs.sound_enabled else "Av")
+        self._page_title(game, ui, "INNSTILLINGER", "")
 
     def _route(self, game, ui):
         x, width = 630, 548
