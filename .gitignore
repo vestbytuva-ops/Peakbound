@@ -1,4 +1,5 @@
 __pycache__/
 *.py[c]
-saves/*.lock
-saves/*.bak
+/.VSCodeCounter/
+/saves/*
+!/saves/README.md
