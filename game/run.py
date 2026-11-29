@@ -5,6 +5,7 @@ import pygame as pg
 
 from game.cargo import Cargo
 from game.chase import Chase
+from game.progress import UPGRADE_COSTS
 from game.replay import ReplayRecorder
 from game.vehicle import Vehicle
 
@@ -48,7 +49,10 @@ class Run:
         self.deliveries = 0
         self.elapsed = 0.0
         self.reason = None
-        self.chase = Chase(START_X) if mode == "escape" else None
+        self.chase = None
+        if mode == "escape":
+            max_engine_speed = self.vehicle.spec.speed_for_engine(len(UPGRADE_COSTS))
+            self.chase = Chase(START_X, max_engine_speed)
         self.cargo = Cargo() if mode == "post" and terrain.course_version >= 4 else None
         self.package_health = GIFT_CAPACITY if mode == "post" else 0
         self.last_post = set()

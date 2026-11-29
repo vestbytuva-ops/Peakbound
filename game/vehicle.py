@@ -29,6 +29,9 @@ class VehicleSpec:
     driver_offset: tuple[int, int] = (0, 0)
     outline_contacts: tuple[tuple[float, float, float], ...] = ()
 
+    def speed_for_engine(self, level):
+        return self.speed + 18 * level
+
 
 VEHICLES = {
     "ridge": VehicleSpec("Ridge", "Car.png", "Tire.png", (128, 112), 13,
@@ -92,8 +95,9 @@ class Vehicle:
         # Bilens midtpunkt ligger i samme høyde som hjulakslingene.
         self.spec = VEHICLES[vehicle_id]
         levels = upgrades or {}
-        self.drive_acceleration = self.spec.power * (1 + 0.10 * levels.get("engine", 0))
-        self.drive_speed = self.spec.speed + 18 * levels.get("engine", 0)
+        engine_level = levels.get("engine", 0)
+        self.drive_acceleration = self.spec.power * (1 + 0.10 * engine_level)
+        self.drive_speed = self.spec.speed_for_engine(engine_level)
         self.grip = self.spec.grip * (1 + 0.10 * levels.get("grip", 0))
         self.x, self.y = float(x), float(y)
         self.velocity = pg.Vector2()

@@ -11,26 +11,30 @@ from game.paths import ASSETS
 
 STARTING_GAP = 350
 CATCH_DISTANCE = 42
-COMFORT_GAP = 245
+START_SPEED = 48.0
+SPEED_INTERVAL = 10
+SPEED_INCREASE = 85.0
+MAX_SPEED_RATIO = 0.85
 MAX_PACK_SIZE = 14
 FRAME_COUNT = 12
 
 
 class Chase:
-    def __init__(self, start_x):
+    def __init__(self, start_x, max_engine_speed):
         self.front_x = start_x - STARTING_GAP
         self.size = 3
+        self.max_speed = MAX_SPEED_RATIO * max_engine_speed
+        self.speed = min(START_SPEED, self.max_speed)
 
     def gap(self, car_x):
         return max(0.0, car_x - self.front_x)
 
     def update(self, dt, elapsed, car_x, distance):
         self.size = min(MAX_PACK_SIZE, 3 + int(elapsed / 8) + int(distance / 95))
-        pace = min(540, 39 + 2.4 * elapsed + 0.32 * distance)
-        # Ta gradvis inn avstanden etter starten, slik at flokken fortsatt kan sees.
-        catch_up = max(0, self.gap(car_x) - COMFORT_GAP) * 2.6
-        speed = min(650, pace + catch_up * min(1, distance / 20))
-        self.front_x += speed * dt
+        self.front_x += self.speed * dt
+        # Farten byttes etter fysikksteget. Avrunding fjerner støy i turklokka ved hvert tidsskille.
+        speed_steps = int(round(elapsed, 8) // SPEED_INTERVAL)
+        self.speed = min(self.max_speed, START_SPEED + speed_steps * SPEED_INCREASE)
         return self.gap(car_x) <= CATCH_DISTANCE
 
 
