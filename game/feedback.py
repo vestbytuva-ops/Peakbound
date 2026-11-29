@@ -76,10 +76,13 @@ class DriveFeedback:
     def update_engine(self, speed, pedal_down):
         if self.engine is None:
             return
-        if not self.sound_enabled or (speed < 18 and not pedal_down):
+        rolling_speed = abs(speed)
+        if not self.sound_enabled or (rolling_speed < 3 and not pedal_down):
             self.stop_engine()
             return
-        self.engine.set_volume(0.035 + 0.065 * min(speed / 480, 1) + 0.045 * pedal_down)
+        # Keep the engine audible at low speed, including when rolling off the gas.
+        speed_ratio = min(rolling_speed / 480, 1.0)
+        self.engine.set_volume(0.075 + 0.055 * speed_ratio + 0.025 * pedal_down)
         if not self.engine.get_num_channels():
             self.engine.play(loops=-1)
 

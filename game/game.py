@@ -290,7 +290,7 @@ class Game:
                 break
         self.camera.update(dt, self.run.vehicle.x)
         if self.state == "playing":
-            self.feedback.update_engine(self.run.vehicle.velocity.length(), self.run.pedal_down)
+            self.feedback.update_engine(self.run.vehicle.speed, self.run.pedal_down)
 
     def _draw_pickups(self, screen, camera_x):
         shift = round(camera_x)

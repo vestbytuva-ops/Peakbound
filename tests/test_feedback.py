@@ -19,6 +19,30 @@ class FeedbackTests(unittest.TestCase):
     def tearDownClass(cls):
         pg.quit()
 
+    def test_motor_keeps_playing_when_the_car_coasts_slowly(self):
+        effects = DriveFeedback()
+        self.assertIsNotNone(effects.engine)
+        self.addCleanup(effects.stop_engine)
+
+        effects.update_engine(90, True)
+        accelerating = effects.engine.get_volume()
+        self.assertEqual(effects.engine.get_num_channels(), 1)
+        effects.update_engine(6, False)
+        coasting = effects.engine.get_volume()
+        self.assertEqual(effects.engine.get_num_channels(), 1)
+        self.assertGreater(coasting, accelerating / 2)
+
+        effects.update_engine(-6, False)
+        self.assertEqual(effects.engine.get_volume(), coasting)
+        self.assertEqual(effects.engine.get_num_channels(), 1)
+        effects.update_engine(0, False)
+        self.assertEqual(effects.engine.get_num_channels(), 0)
+
+        effects.update_engine(6, False)
+        effects.sound_enabled = False
+        effects.update_engine(6, False)
+        self.assertEqual(effects.engine.get_num_channels(), 0)
+
     def test_overlapping_landings_settle_and_reset(self):
         effects = DriveFeedback()
         effects.emit("landing", 64, 64, 0.8)
