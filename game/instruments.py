@@ -1,7 +1,7 @@
 import pygame as pg
 
 from game.paths import ASSETS
-from game.run import PIXELS_PER_METRE
+from game.run import GIFT_CAPACITY, PIXELS_PER_METRE
 
 
 MAX_SPEED = 120
@@ -78,10 +78,10 @@ class Instruments:
                       GREEN if value.startswith("+") else PAPER, anchor="midtop")
         if run.mode == "post":
             screen.blit(self.parcel, self.parcel.get_rect(midleft=(tank_x, coins_y)))
-            self._readout(screen, text, f"{run.package_health}/2 · {run.deliveries} levert",
-                          (tank_x + 70, coins_y), 17, RED if run.package_health < 2 else PAPER)
+            color = RED if run.package_health < GIFT_CAPACITY else PAPER
+            self._readout(screen, text, f"{run.package_health}/{GIFT_CAPACITY} gaver · {run.deliveries} levert",
+                          (tank_x + 70, coins_y), 17, color)
         elif run.chase:
-            gap = max(0, round(run.chase.gap(run.vehicle.x) / PIXELS_PER_METRE))
-            color = RED if gap < 5 else PAPER
-            self._readout(screen, text, f"Skjeletter: {run.chase.size} · {gap} m bak",
+            color = RED if run.chase.gap(run.vehicle.x) < 5 * PIXELS_PER_METRE else PAPER
+            self._readout(screen, text, f"Skjeletter: {run.chase.size}",
                           (tank_x + 5, coins_y), 18, color)

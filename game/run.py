@@ -14,11 +14,13 @@ PIXELS_PER_METRE = 20
 SECTOR_WIDTH = 2400
 POST_SPACING = 2100
 POST_BONUS = 10
+GIFT_CAPACITY = 2
 HARD_LANDING = 195
 MIN_LANDING_AIRTIME = 0.12
 MIN_LANDING_IMPACT = 70  # Innkommende fart mot bakken i piksler per sekund.
 HEAD_CRASH = "Føreren traff bakken med hodet"
 CHASE_CAUGHT = "Skjelettene tok deg"
+GIFTS_LOST = "Du mistet alle gavene"
 
 
 @dataclass(frozen=True)
@@ -48,7 +50,7 @@ class Run:
         self.reason = None
         self.chase = Chase(START_X) if mode == "escape" else None
         self.cargo = Cargo() if mode == "post" and terrain.course_version >= 4 else None
-        self.package_health = 2 if mode == "post" else 0
+        self.package_health = GIFT_CAPACITY if mode == "post" else 0
         self.last_post = set()
         self.airtime = 0.0
         self.rollover_time = 0.0
@@ -130,17 +132,20 @@ class Run:
         self.airtime = 0.0
 
     def _update_post(self):
+        if not self.package_health:
+            return
         car = self.vehicle
         for x in self.nearby_posts(car.x - 36, car.x + 36):
             if x in self.last_post or abs(self.terrain.height_at(x) - car.y) > 86:
                 continue
             self.last_post.add(x)
-            if self.package_health > 0:
-                self.deliveries += 1
-                self.coins += POST_BONUS
-            self.package_health = 2
+            self.deliveries += 1
+            self.coins += POST_BONUS
+            self.package_health = GIFT_CAPACITY
             if self.cargo:
                 self.cargo.reset()
+            if self.on_feedback:
+                self.on_feedback("coin", x, self.terrain.height_at(x) - 68, POST_BONUS)
 
     def step(self, dt, keys):
         if self.reason:
@@ -163,6 +168,8 @@ class Run:
         self.rollover_time = self.rollover_time + dt if overturned else max(0, self.rollover_time - dt)
         if car.head_contact:
             self.reason = HEAD_CRASH
+        elif self.mode == "post" and not self.package_health:
+            self.reason = GIFTS_LOST
         elif self.rollover_time >= 0.75:
             self.reason = "Bilen veltet"
         elif self.fuel <= 0:

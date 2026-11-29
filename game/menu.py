@@ -295,7 +295,7 @@ class MainMenu:
                          detail=detail, active=selected and owned, enabled=owned or progress.balance >= price)
         _label(self.layer, "Spillmodus", (x, 400), 32, heading=True)
         descriptions = {"free": "Kjør så langt du kan.",
-                        "post": "Brems og land mykt for å skåne pakken.",
+                        "post": "Lever gaver ved husene. Du får 10 mynter per hus.",
                         "escape": "Hold avstand til skjelettene som jager deg."}
         for index, (mode, label) in enumerate(MODES.items()):
             self._button(ui, "mode:" + mode, (x, 424 + 55 * index, width, 54), label,

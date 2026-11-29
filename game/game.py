@@ -56,7 +56,7 @@ class Game:
         for key, filename, size in (
             ("coin", "Coin5.png", (40, 40)),
             ("fuel", "fuel-canister.png", (48, 48)),
-            ("parcel", "package.png", (30, 30)),
+            ("parcel", "package.png", (21, 21)),
             ("depot", "workshop-out.png", (116, 116)),
         ):
             image = pg.image.load(ASSETS / "pickups" / filename).convert_alpha()
@@ -333,8 +333,9 @@ class Game:
                 tilt = cargo.tilt if cargo else 0
                 slide = cargo.offset if cargo else 0
                 sprite = pg.transform.rotate(art, -degrees(car.angle + tilt))
-                offset = pg.Vector2(-31 + slide, -36).rotate_rad(car.angle)
-                screen.blit(sprite, sprite.get_rect(center=(round(car.x + offset.x - camera_x),
-                                                            round(car.y + offset.y))))
+                for gift_index in range(self.run.package_health):
+                    offset = pg.Vector2(-36 + 17 * gift_index + slide, -34).rotate_rad(car.angle)
+                    center = (round(car.x + offset.x - camera_x), round(car.y + offset.y))
+                    screen.blit(sprite, sprite.get_rect(center=center))
             self.feedback.draw(screen, camera_x)
         self.ui.draw(screen, self)
