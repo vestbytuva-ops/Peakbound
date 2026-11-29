@@ -16,6 +16,8 @@ CHUNK_WIDTH = 640
 PLANK_WIDTH = 64
 BRIDGE_APPROACH = 160
 EDGE_STEPS = 24
+START_WORLD = "fjellveien"
+WORLD_PRICES = {START_WORLD: 0, "kilimanjaro": 100, "everest": 250, "k2": 500}
 
 # Originale teksturer fra spritearkivet. Tallet plasserer kanten ved hjulenes kontaktlinje.
 GROUND_ART = {

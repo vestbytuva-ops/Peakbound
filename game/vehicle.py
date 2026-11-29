@@ -8,6 +8,11 @@ import pygame as pg
 from game import CURRENT_COURSE_VERSION
 
 
+HEAD_POSITION = (84, -18)
+# Punkter langs den synlige kanten av driver-head.png, før bildet halveres.
+HEAD_OUTLINE = ((4, 32), (12, 12), (25, 1), (43, 0), (49, 5), (56, 20), (57, 24))
+
+
 @dataclass(frozen=True)
 class VehicleSpec:
     name: str
@@ -20,6 +25,9 @@ class VehicleSpec:
     speed: float
     grip: float
     fuel_use: float
+    half_wheelbase: float = 40
+    driver_offset: tuple[int, int] = (0, 0)
+    outline_contacts: tuple[tuple[float, float, float], ...] = ()
 
 
 VEHICLES = {
@@ -27,6 +35,16 @@ VEHICLES = {
                          "Lett bil med høy toppfart.", 470, 510, 1.0, 1.0),
     "tinde": VehicleSpec("Tinde", "car-monster.png", "car-monster-tire.png", (130, 99), 20,
                          "Sterk i bakker. Bruker mer drivstoff.", 565, 465, 1.20, 1.16),
+    "rally": VehicleSpec("Rally", "car-rallycar.png", "car_gravel_tire.png", (129, 92), 14,
+                         "Godt grep og rask akselerasjon.", 525, 495, 1.24, 1.04,
+                         half_wheelbase=39, driver_offset=(-2, 2),
+                         outline_contacts=((-60, -4, 0), (57, -5, 0), (-61, -42, 2),
+                                           (-12, -44, 9), (17, -33, 1))),
+    "formel": VehicleSpec("Formel", "car-racecar.png", "car_formula_tire.png", (126, 86), 14,
+                          "Høy toppfart. Mindre grep i bratte bakker.", 495, 590, 0.88, 1.10,
+                          half_wheelbase=37, driver_offset=(23, 14),
+                          outline_contacts=((-58, -26, 0), (50, -1, 0), (-61, -35, 1),
+                                            (3, -36, 8), (22, -11, 1))),
 }
 
 
@@ -38,11 +56,13 @@ def _sprite(filename):
 
 @lru_cache(maxsize=None)
 def _vehicle_sprites(spec, wheel_radius):
-    # Akslingen havner i (128, 146) for begge bilene før visning i halv størrelse.
+    # Alle karosserier får samme rotasjonspunkt i bildet, midt mellom hjulene.
     assembled = pg.Surface((256, 172), pg.SRCALPHA)
     left, top = 128 - spec.axle[0], 146 - spec.axle[1]
-    assembled.blit(_sprite("driver-body.png"), (left + 45, top + 22))
-    assembled.blit(_sprite("driver-head.png"), (left + 84, top - 18))
+    seat_x, seat_y = spec.driver_offset
+    assembled.blit(_sprite("driver-body.png"), (left + 45 + seat_x, top + 22 + seat_y))
+    head_x, head_y = HEAD_POSITION
+    assembled.blit(_sprite("driver-head.png"), (left + head_x + seat_x, top + head_y + seat_y))
     assembled.blit(_sprite(spec.image), (left, top))
     body = pg.transform.scale(assembled, (128, 86))
     diameter = wheel_radius * 2
@@ -81,14 +101,23 @@ class Vehicle:
         self.grounded = False
         self.landing_impact = 0.0
         self.body_contact = False
+        self.head_contact = False
         self.pedal_physics = course_version >= 3
         self.wheel_support = pg.Vector2()
-        self.wheel_radius = 13 if course_version == 1 else self.spec.wheel_radius
+        legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "tinde")
+        self.wheel_radius = 13 if legacy_wheels else self.spec.wheel_radius
         # Gamle opptak må ha samme hjulradius og kollisjonspunkter som da de ble kjørt.
         head_top = -(self.spec.axle[1] + 18) / 2
-        self.roof_contacts = ((-30, -38, 0), (30, -38, 0)) if course_version == 1 else (
+        roof = ((-30, -38, 0), (30, -38, 0)) if legacy_wheels else (
             (-12, head_top + 9, 8), (21, (25 - self.spec.axle[1]) / 2, 1))
-        self.half_wheelbase = 40
+        self.body_points = self.spec.outline_contacts or ((-53, -8, 0), (57, -8, 0), *roof)
+        head_x, head_y = HEAD_POSITION
+        seat_x, seat_y = self.spec.driver_offset
+        axle_x, axle_y = self.spec.axle
+        self.head_points = tuple(pg.Vector2((head_x + seat_x + x - axle_x) / 2,
+                                           (head_y + seat_y + y - axle_y) / 2)
+                                 for x, y in HEAD_OUTLINE)
+        self.half_wheelbase = self.spec.half_wheelbase
         self.wheels = [(x - self.half_wheelbase, y), (x + self.half_wheelbase, y)]
 
         self.body, self.tire, self.ghost_body, self.ghost_tire = _vehicle_sprites(self.spec, self.wheel_radius)
@@ -109,6 +138,7 @@ class Vehicle:
         self.y = (left + right) / 2 - self.wheel_radius
         self.velocity.update(0, 0)
         self.angular_velocity = 0.0
+        self.head_contact = False
         self.grounded = self._resolve_contacts(terrain)
         self._update_wheel_positions()
 
@@ -135,13 +165,19 @@ class Vehicle:
             return None
         return offset, normal, penetration
 
+    def _head_touches_ground(self, terrain):
+        for point in self.head_points:
+            offset = point.rotate_rad(self.angle)
+            if self.y + offset.y >= terrain.height_at(self.x + offset.x):
+                return True
+        return False
+
     def _resolve_contacts(self, terrain):
         self.wheel_support.update(0, 0)
         wheelbase = self.half_wheelbase
         radius = self.wheel_radius
         # Støtfangere, frontrute og sjåfør kan treffe underlaget ved velt.
-        points = [(-wheelbase, 0, radius), (wheelbase, 0, radius),
-                  (-53, -8, 0), (57, -8, 0), *self.roof_contacts]
+        points = [(-wheelbase, 0, radius), (wheelbase, 0, radius), *self.body_points]
         grounded = False
         for _ in range(4):
             found_contact = False
@@ -217,6 +253,8 @@ class Vehicle:
         self.x += self.velocity.x * dt
         self.y += self.velocity.y * dt
         self.angle += self.angular_velocity * dt
+        # Sjekk før hjul og karosseri flyttes ut av underlaget.
+        self.head_contact = self._head_touches_ground(terrain)
         self.grounded = self._resolve_contacts(terrain)
 
         if self.grounded:
@@ -235,10 +273,11 @@ class Vehicle:
             tilt = -throttle
         self.landing_impact = 0.0
         self.body_contact = False
+        self.head_contact = False
 
         # Små tidssteg gjør landingene stabile også ved lav bildefrekvens.
         remaining = max(0.0, min(dt, 0.05))
-        while remaining > 1e-9:
+        while remaining > 1e-9 and not self.head_contact:
             step = min(remaining, self.MAX_STEP)
             self._step(step, throttle, tilt, terrain)
             remaining -= step

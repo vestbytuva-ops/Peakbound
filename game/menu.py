@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pygame as pg
 
-from game.terrain import WORLDS
+from game.progress import UPGRADE_COSTS
+from game.terrain import WORLD_PRICES, WORLDS
 from game.vehicle import VEHICLES, Vehicle
 
 
@@ -90,6 +91,14 @@ class MainMenu:
         gear = pg.image.load(ASSETS / "menu" / "button-settings.png").convert_alpha()
         self.icons["settings"] = pg.transform.smoothscale(gear, (64, 64))
         self.cars = {key: Vehicle(0, 0, key) for key in VEHICLES}
+        self.garage_portraits = {}
+        for key, car in self.cars.items():
+            canvas = pg.Surface((320, 180), pg.SRCALPHA)
+            car.draw_pose(canvas, 0, (160, 125, 0, 0))
+            portrait = canvas.subsurface(canvas.get_bounding_rect())
+            self.garage_portraits[key] = pg.transform.scale_by(portrait, 2)
+        coin = pg.image.load(ASSETS / "instruments" / "coin-icon.png").convert_alpha()
+        self.wallet_coin = pg.transform.smoothscale(coin, (29, 29))
 
     @property
     def camera_x(self):
@@ -177,7 +186,8 @@ class MainMenu:
 
     def draw(self, screen, game, ui):
         self.enter(game.state)
-        self._parked_car(screen, game)
+        if game.state != "garage":
+            self._parked_car(screen, game)
         screen.blit(self.veil, (0, 0))
         if self.side_amount > 0.002:
             self.side_shade.set_alpha(round(255 * self.side_amount))
@@ -279,42 +289,80 @@ class MainMenu:
 
     def _route(self, game, ui):
         x, width = 630, 548
-        _label(self.layer, "Fjell", (x, 107), 32, heading=True)
-        for index, key in enumerate(("fjellveien", "kilimanjaro", "everest", "k2")):
+        progress = game.progress
+        _label(self.layer, "Fjell", (x, 78), 32, heading=True)
+        self._wallet(x + width, 78, progress.balance)
+        for index, (key, price) in enumerate(WORLD_PRICES.items()):
             spec = WORLDS[key]
-            self._button(ui, "world:" + key, (x, 132 + 48 * index, width, 46), spec.name,
-                         detail=spec.difficulty, active=game.world_id == key)
-        _label(self.layer, "Spillmodus", (x, 369), 32, heading=True)
-        self._button(ui, "mode:free", (x, 393, width, 56), "Fri kjøring",
+            owned = progress.is_world_unlocked(key)
+            selected = key == game.world_id
+            label, sub = spec.name, spec.difficulty
+            if owned:
+                detail = "Valgt" if selected else "Åpen"
+            elif price > progress.balance:
+                detail = f"Låst · {price} mynter"
+                sub += f" · Mangler {price - progress.balance} mynter"
+            else:
+                label = f"Lås opp {spec.name}"
+                detail = f"{price} mynter"
+            action = ("world:" if owned else "unlock:") + key
+            self._button(ui, action, (x, 107 + 64 * index, width, 62), label, sub=sub,
+                         detail=detail, active=selected and owned, enabled=owned or progress.balance >= price)
+        _label(self.layer, "Spillmodus", (x, 400), 32, heading=True)
+        self._button(ui, "mode:free", (x, 429, width, 56), "Fri kjøring",
                      sub="Kjør så langt du kan.", active=game.mode == "free")
-        self._button(ui, "mode:post", (x, 465, width, 56), "Fjellpost",
+        self._button(ui, "mode:post", (x, 493, width, 56), "Fjellpost",
                      sub="Frakt pakker og land forsiktig.", active=game.mode == "post")
-        self._button(ui, "start", (x, 577, width, 58), "Start kjøring", size=32)
+        self._button(ui, "start", (x, 577, width, 58), "Start kjøring", size=32,
+                     enabled=progress.is_world_unlocked(game.world_id))
         world = WORLDS[game.world_id]
         self._page_title(game, ui, "VELG FJELL", world.description)
 
+    def _wallet(self, right, y, balance):
+        value = _text(f"{balance} mynter", 20, GOLD, False)
+        rect = value.get_rect(midright=(right, y))
+        self.layer.blit(self.wallet_coin, self.wallet_coin.get_rect(midright=(rect.left - 8, y)))
+        self.layer.blit(value, rect)
+
     def _garage(self, game, ui):
         x, width = 630, 548
-        _label(self.layer, "Kjøretøy", (x, 96), 32, heading=True)
+        progress = game.progress
+        vehicle_id = game.vehicle_id
+        spec = VEHICLES[vehicle_id]
+        _label(self.layer, "GARASJE", (84, 112), 58, heading=True)
+        portrait = self.garage_portraits[vehicle_id]
+        self.layer.blit(portrait, portrait.get_rect(midbottom=(282, 404)))
+        _label(self.layer, spec.name, (82, 467), 74, heading=True)
+        _label(self.layer, spec.description, (87, 522), 20, PAPER)
+        _label(self.layer, "Kjøretøy", (x, 91), 32, heading=True)
+        self._wallet(x + width, 91, progress.balance)
+        column_width = (width - 46) // 2
         for index, (key, spec) in enumerate(VEHICLES.items()):
-            self._button(ui, "vehicle:" + key, (x, 118 + index * 44, width, 42), spec.name,
-                         detail=spec.description, active=game.vehicle_id == key, enabled=not game.editing_name)
-        _label(self.layer, "Oppgraderinger", (x, 255), 32, heading=True)
-        _label(self.layer, f"{game.progress.balance} mynter", (x + width, 255), 20, GOLD, anchor="midright")
+            row, column = divmod(index, 2)
+            selected = key == vehicle_id
+            rect = (x + column * (column_width + 46), 127 + row * 54, column_width, 50)
+            self._button(ui, "vehicle:" + key, rect, spec.name, detail="Valgt" if selected else "",
+                         active=selected, enabled=not game.editing_name)
+        top = 127 + ((len(VEHICLES) + 1) // 2) * 54 + 50
+        _label(self.layer, f"Oppgrader {VEHICLES[vehicle_id].name}", (x, top), 32, heading=True)
+        levels = progress.upgrades_for(vehicle_id)
         for index, (key, label) in enumerate(UPGRADES.items()):
-            cost = game.progress.upgrade_cost(key)
-            level = game.progress.upgrades[key]
+            cost = progress.upgrade_cost(vehicle_id, key)
+            affordable = cost is not None and progress.balance >= cost
             detail = "Maksnivå" if cost is None else f"{cost} mynter"
-            self._button(ui, "upgrade:" + key, (x, 285 + index * 58, width, 56), label,
-                         sub=f"Nivå {level} av 5", detail=detail,
-                         enabled=not game.editing_name and cost is not None and game.progress.balance >= cost)
-        _label(self.layer, "Spiller", (x, 507), 32, heading=True)
+            sub = f"Nivå {levels[key]} av {len(UPGRADE_COSTS)}"
+            if affordable:
+                detail = "Kjøp · " + detail
+            elif cost is not None:
+                sub += f" · Mangler {cost - progress.balance} mynter"
+            self._button(ui, "upgrade:" + key, (x, top + 29 + index * 72, width, 66), label,
+                         sub=sub, detail=detail, enabled=affordable and not game.editing_name)
         if game.editing_name:
-            _label(self.layer, game.name_input + "│", (x, 555), 25, GOLD)
-            self._button(ui, "name_save", (x, 592, width, 44), "Lagre navn", size=23)
+            _label(self.layer, game.name_input + "│", (87, 572), 23, GOLD)
+            self._button(ui, "name_save", (87, 601, 300, 43), "Lagre navn", size=23)
         else:
-            self._button(ui, "name", (x, 533, width, 51), game.progress.name, detail="Endre navn")
-        self._page_title(game, ui, "GARASJE", "Oppgraderingene gjelder begge kjøretøy.")
+            self._button(ui, "name", (87, 560, 362, 48), progress.name, detail="Endre navn", size=23)
+            self._button(ui, "back", (87, 621, 220, 43), "Tilbake", size=23)
 
     def _history(self, game, ui):
         x, width = 630, 548

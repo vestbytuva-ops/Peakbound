@@ -19,10 +19,10 @@ class EffectPreferenceTests(unittest.TestCase):
                 self.assertEqual(profile.effects.shake_strength, strength)
             self.assertTrue(profile.toggle_motion())
             self.assertTrue(profile.toggle_sound())
-            self.assertTrue(profile.buy_upgrade("engine"))
+            self.assertTrue(profile.buy_upgrade("ridge", "engine"))
 
             restored = ProgressStore(path)
-            self.assertEqual((restored.name, restored.balance, restored.upgrades["engine"]),
+            self.assertEqual((restored.name, restored.balance, restored.upgrades_for("ridge")["engine"]),
                              ("Tuva", 50, 1))
             self.assertEqual(restored.effects, profile.effects)
             self.assertTrue(restored.effects.reduced_motion)

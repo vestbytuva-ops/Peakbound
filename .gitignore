@@ -1,2 +1,4 @@
 __pycache__/
 *.py[c]
+saves/*.lock
+saves/*.bak

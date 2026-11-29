@@ -9,7 +9,9 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame as pg
 
+from game import CURRENT_COURSE_VERSION
 from game.game import Game
+from game.terrain import START_WORLD
 from game.vehicle import Vehicle
 
 
@@ -65,7 +67,7 @@ class DrivingTests(unittest.TestCase):
             game = Game(1280, 720, path)
             for version in (1, 2, 3):
                 with self.subTest(course=version):
-                    run = game.progress.save_run("everest", "free", "ridge", 0, 0, 0, 1,
+                    run = game.progress.save_run(START_WORLD, "free", "ridge", 0, 0, 0, 1,
                                                  "Avsluttet", [[0, 150, 492, 0, 0]], course_version=version)
                     game = Game(1280, 720, path)
                     game.action("select:" + run.id)
@@ -74,5 +76,5 @@ class DrivingTests(unittest.TestCase):
                     self.assertIsNotNone(game.ghost)
             game.action("ghost_off")
             game.start_run()
-            self.assertEqual(game.terrain.course_version, 3)
+            self.assertEqual(game.terrain.course_version, CURRENT_COURSE_VERSION)
             self.assertIsNone(game.ghost)

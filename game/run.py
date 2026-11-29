@@ -15,6 +15,7 @@ POST_BONUS = 10
 HARD_LANDING = 195
 MIN_LANDING_AIRTIME = 0.12
 MIN_LANDING_IMPACT = 70  # Innkommende fart mot bakken i piksler per sekund.
+HEAD_CRASH = "Føreren traff bakken med hodet"
 
 
 @dataclass(frozen=True)
@@ -149,7 +150,9 @@ class Run:
         car = self.vehicle
         overturned = cos(car.angle) < -0.5 and car.body_contact
         self.rollover_time = self.rollover_time + dt if overturned else max(0, self.rollover_time - dt)
-        if self.rollover_time >= 0.75:
+        if car.head_contact:
+            self.reason = HEAD_CRASH
+        elif self.rollover_time >= 0.75:
             self.reason = "Bilen veltet"
         elif self.fuel <= 0:
             self.reason = "Tom for drivstoff"

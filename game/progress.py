@@ -4,16 +4,24 @@ import hashlib
 import json
 import os
 import tempfile
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
 
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
 from game import CURRENT_COURSE_VERSION
 from game.replay import validate_frames
+from game.terrain import START_WORLD, WORLD_PRICES
+from game.vehicle import VEHICLES
 
 
-SAVE_VERSION = 1
+SAVE_VERSION = 2
 RECENT_RUNS = 5
 UPGRADE_KINDS = ("engine", "tank", "grip")
 UPGRADE_COSTS = (40, 80, 145, 230, 350)
@@ -105,13 +113,27 @@ def _retain_runs(records):
     return [record for record in records if record.id in kept_ids]
 
 
+@contextmanager
+def _profile_lock(path):
+    # Lock a stable sibling because the save itself is replaced on every write.
+    # Closing the handle releases the OS lock, even if the game exits unexpectedly.
+    with path.with_name(path.name + ".lock").open("a+b") as handle:
+        if os.name == "nt":
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
 class ProgressStore:
     def __init__(self, path=None):
         default_path = Path(__file__).resolve().parents[1] / "saves" / "saves.json"
         self.path = Path(path) if path is not None else default_path
         self.name = "Spiller"
         self.balance = 0
-        self.upgrades = dict.fromkeys(UPGRADE_KINDS, 0)
+        self._vehicle_upgrades = {vehicle: dict.fromkeys(UPGRADE_KINDS, 0) for vehicle in VEHICLES}
+        self._unlocked_worlds = {START_WORLD}
         self.effects = EffectPreferences()
         self.error = None
         self._runs = []
@@ -149,8 +171,8 @@ class ProgressStore:
             self._needs_backup = True
             self.error = "Lagringsfilen har et ukjent format. En kopi beholdes ved neste lagring."
             return
-        version = data.get("version", SAVE_VERSION)
-        if type(version) is not int or version != SAVE_VERSION:
+        version = data.get("version", 1)
+        if type(version) is not int or version not in (1, SAVE_VERSION):
             self._blocked = self.error = "Denne lagringsfilen bruker en annen spillversjon."
             return
 
@@ -162,16 +184,6 @@ class ProgressStore:
         balance = data.get("balance", self.balance)
         if _valid_integer(balance, 1_000_000_000):
             self.balance = balance
-        else:
-            self._needs_backup = True
-        upgrades = data.get("upgrades", {})
-        if isinstance(upgrades, dict):
-            for kind in UPGRADE_KINDS:
-                level = upgrades.get(kind, 0)
-                if _valid_integer(level, len(UPGRADE_COSTS)):
-                    self.upgrades[kind] = level
-                else:
-                    self._needs_backup = True
         else:
             self._needs_backup = True
         effects = data.get("effects", {})
@@ -200,8 +212,48 @@ class ProgressStore:
             self._runs = _retain_runs(self._runs)
         else:
             self._needs_backup = True
+        if version == 1:
+            # Both original cars already benefited from each purchase in v1.
+            levels = self._read_levels(data.get("upgrades", {}))
+            for vehicle in ("ridge", "tinde"):
+                self._vehicle_upgrades[vehicle] = levels.copy()
+            self._unlocked_worlds.update(r.world for r in self._runs if r.world in WORLD_PRICES)
+        else:
+            garages = data.get("vehicle_upgrades", {})
+            if isinstance(garages, dict):
+                for vehicle, values in garages.items():
+                    if vehicle in VEHICLES:
+                        self._vehicle_upgrades[vehicle] = self._read_levels(values)
+                    else:
+                        self._needs_backup = True
+            else:
+                self._needs_backup = True
+            worlds = data.get("unlocked_worlds", [])
+            if isinstance(worlds, list):
+                for world in worlds:
+                    if isinstance(world, str) and world in WORLD_PRICES:
+                        self._unlocked_worlds.add(world)
+                    else:
+                        self._needs_backup = True
+            else:
+                self._needs_backup = True
         if self._needs_backup:
             self.error = "Ugyldige lagringsdata ble hoppet over. En kopi beholdes ved neste lagring."
+        if version == 1:
+            self._needs_backup = True
+
+    def _read_levels(self, values):
+        levels = dict.fromkeys(UPGRADE_KINDS, 0)
+        if not isinstance(values, dict):
+            self._needs_backup = True
+            return levels
+        for kind in UPGRADE_KINDS:
+            level = values.get(kind, 0)
+            if _valid_integer(level, len(UPGRADE_COSTS)):
+                levels[kind] = level
+            else:
+                self._needs_backup = True
+        return levels
 
     def records(self, world, mode):
         return [record for record in self._runs if record.world == world and record.mode == mode]
@@ -209,8 +261,11 @@ class ProgressStore:
     def best(self, world, mode):
         return max(self.records(world, mode), key=_ranking, default=None)
 
-    def upgrade_cost(self, kind):
-        level = self.upgrades.get(kind)
+    def upgrades_for(self, vehicle_id):
+        return self._vehicle_upgrades[vehicle_id].copy()
+
+    def upgrade_cost(self, vehicle_id, kind):
+        level = self._vehicle_upgrades.get(vehicle_id, {}).get(kind)
         if level is None or level >= len(UPGRADE_COSTS):
             return None
         return UPGRADE_COSTS[level]
@@ -221,23 +276,42 @@ class ProgressStore:
         if not _valid_text(name, 24):
             self.error = "Skriv et navn med 1–24 tegn."
             return False
-        return self._commit(name, self.balance, self.upgrades, self._runs)
+        return self._commit(name=name)
 
-    def buy_upgrade(self, kind):
-        cost = self.upgrade_cost(kind)
+    def buy_upgrade(self, vehicle_id, kind):
+        if vehicle_id not in VEHICLES or kind not in UPGRADE_KINDS:
+            self.error = "Velg et kjøretøy og en gyldig oppgradering."
+            return False
+        cost = self.upgrade_cost(vehicle_id, kind)
         if cost is None:
             self.error = "Oppgraderingen er allerede på maks nivå."
             return False
         if self.balance < cost:
             self.error = "Du trenger flere mynter til denne oppgraderingen."
             return False
-        upgrades = self.upgrades.copy()
-        upgrades[kind] += 1
-        return self._commit(self.name, self.balance - cost, upgrades, self._runs)
+        levels = self.upgrades_for(vehicle_id)
+        levels[kind] += 1
+        return self._commit(balance=self.balance - cost,
+                            vehicle_upgrades={**self._vehicle_upgrades, vehicle_id: levels})
+
+    def is_world_unlocked(self, world_id):
+        return world_id in self._unlocked_worlds
+
+    def unlock_world(self, world_id):
+        if world_id not in WORLD_PRICES:
+            self.error = "Ukjent fjell."
+            return False
+        if self.is_world_unlocked(world_id):
+            self.error = "Fjellet er allerede åpent."
+            return False
+        cost = WORLD_PRICES[world_id]
+        if self.balance < cost:
+            self.error = f"Du mangler {cost - self.balance} mynter for å åpne fjellet."
+            return False
+        return self._commit(balance=self.balance - cost, unlocked_worlds=self._unlocked_worlds | {world_id})
 
     def _save_effects(self, **changes):
-        return self._commit(self.name, self.balance, self.upgrades, self._runs,
-                            effects=replace(self.effects, **changes))
+        return self._commit(effects=replace(self.effects, **changes))
 
     def cycle_shake(self):
         next_strength = (self.effects.shake_strength // 25 + 1) * 25
@@ -263,22 +337,28 @@ class ProgressStore:
             return None
         runs = _retain_runs([record, *self._runs])
         balance = min(1_000_000_000, self.balance + record.coins)
-        if self._commit(self.name, balance, self.upgrades, runs):
+        if self._commit(balance=balance, records=runs):
             return record
         return None
 
-    def _commit(self, name, balance, upgrades, records, *, effects=None):
+    def _commit(self, *, name=None, balance=None, vehicle_upgrades=None,
+                records=None, effects=None, unlocked_worlds=None):
         if self._blocked:
             self.error = self._blocked
             return False
 
-        if effects is None:
-            effects = self.effects
+        name = self.name if name is None else name
+        balance = self.balance if balance is None else balance
+        vehicle_upgrades = self._vehicle_upgrades if vehicle_upgrades is None else vehicle_upgrades
+        records = self._runs if records is None else records
+        effects = self.effects if effects is None else effects
+        unlocked_worlds = self._unlocked_worlds if unlocked_worlds is None else unlocked_worlds
         data = {
             "version": SAVE_VERSION,
             "name": name,
             "balance": balance,
-            "upgrades": upgrades,
+            "vehicle_upgrades": vehicle_upgrades,
+            "unlocked_worlds": sorted(unlocked_worlds),
             "effects": vars(effects),
             "runs": [vars(record) for record in records],
         }
@@ -286,26 +366,27 @@ class ProgressStore:
         payload = (serialized + "\n").encode("utf-8")
         temporary = None
         try:
-            current = self._read_bytes()
-            if self._digest(current) != self._revision:
-                self.error = "Lagringsfilen har endret seg. Åpne spillet på nytt før du lagrer."
-                return False
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            if self._needs_backup and current is not None:
-                backup = self.path.with_name(f"{self.path.name}.{uuid4().hex[:8]}.bak")
-                with backup.open("xb") as file:
-                    file.write(current)
-                self._needs_backup = False
-            with tempfile.NamedTemporaryFile(dir=self.path.parent, prefix=self.path.name + ".",
-                                             suffix=".tmp", delete=False) as file:
-                temporary = Path(file.name)
-                file.write(payload)
-                file.flush()
-                os.fsync(file.fileno())
-            if self._digest(self._read_bytes()) != self._revision:
-                self.error = "Lagringsfilen har endret seg. Åpne spillet på nytt før du lagrer."
-                return False
-            os.replace(temporary, self.path)
+            with _profile_lock(self.path):
+                current = self._read_bytes()
+                if self._digest(current) != self._revision:
+                    self.error = "Lagringsfilen har endret seg. Åpne spillet på nytt før du lagrer."
+                    return False
+                if self._needs_backup and current is not None:
+                    backup = self.path.with_name(f"{self.path.name}.{uuid4().hex[:8]}.bak")
+                    with backup.open("xb") as file:
+                        file.write(current)
+                    self._needs_backup = False
+                with tempfile.NamedTemporaryFile(dir=self.path.parent, prefix=self.path.name + ".",
+                                                 suffix=".tmp", delete=False) as file:
+                    temporary = Path(file.name)
+                    file.write(payload)
+                    file.flush()
+                    os.fsync(file.fileno())
+                if self._digest(self._read_bytes()) != self._revision:
+                    self.error = "Lagringsfilen har endret seg. Åpne spillet på nytt før du lagrer."
+                    return False
+                os.replace(temporary, self.path)
         except OSError:
             self.error = "Kunne ikke skrive lagringsfilen."
             return False
@@ -319,7 +400,8 @@ class ProgressStore:
         self._revision = self._digest(payload)
         self.name = name
         self.balance = balance
-        self.upgrades = upgrades
+        self._vehicle_upgrades = vehicle_upgrades
+        self._unlocked_worlds = unlocked_worlds
         self.effects = effects
         self._runs = records
         self.error = None
