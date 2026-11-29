@@ -4,7 +4,7 @@
   "assets": [
     {
       "id": "Ridge",
-      "path": "assets/vehicles/Ridge.png",
+      "path": "assets/prototypes/vehicles/Ridge.png",
       "role": "bilkarosseri",
       "status": "tidligere utgave",
       "technical": {
@@ -30,7 +30,7 @@
     },
     {
       "id": "Tinde",
-      "path": "assets/vehicles/Tinde.png",
+      "path": "assets/prototypes/vehicles/Tinde.png",
       "role": "bilkarosseri",
       "status": "tidligere utgave",
       "technical": {
@@ -56,7 +56,7 @@
     },
     {
       "id": "Fjellhjul",
-      "path": "assets/vehicles/Fjellhjul.png",
+      "path": "assets/prototypes/vehicles/Fjellhjul.png",
       "role": "hjul",
       "status": "tidligere utgave",
       "technical": {
@@ -82,7 +82,7 @@
     },
     {
       "id": "Mynt",
-      "path": "assets/pickups/mynt.png",
+      "path": "assets/prototypes/pickups/mynt.png",
       "role": "belønning",
       "status": "tidligere utgave",
       "technical": {
@@ -108,7 +108,7 @@
     },
     {
       "id": "Drivstoffkanne",
-      "path": "assets/pickups/drivstoff.png",
+      "path": "assets/prototypes/pickups/drivstoff.png",
       "role": "påfyll",
       "status": "tidligere utgave",
       "technical": {
@@ -134,7 +134,7 @@
     },
     {
       "id": "Pakke",
-      "path": "assets/pickups/pakke.png",
+      "path": "assets/prototypes/pickups/pakke.png",
       "role": "last",
       "status": "tidligere utgave",
       "technical": {
@@ -160,7 +160,7 @@
     },
     {
       "id": "Skadet pakke",
-      "path": "assets/pickups/pakke-skadet.png",
+      "path": "assets/prototypes/pickups/pakke-skadet.png",
       "role": "last med ett gjenværende treff",
       "status": "tidligere utgave",
       "technical": {
@@ -186,7 +186,7 @@
     },
     {
       "id": "Posthytte",
-      "path": "assets/pickups/posthytte.png",
+      "path": "assets/prototypes/pickups/posthytte.png",
       "role": "leveringssted",
       "status": "tidligere utgave",
       "technical": {
