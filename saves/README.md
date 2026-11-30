@@ -1,2 +1,0 @@
-# Lokal spillerprofil
-
