@@ -57,7 +57,7 @@ def _fit(value, size, width):
 
 
 def _veil(width, height):
-    # Keep the sky clear and darken the landscape behind the lower menu labels.
+    # La himmelen være lys og mørkne landskapet bak menyteksten nederst.
     strip = pg.Surface((1, height), pg.SRCALPHA)
     for y in range(height):
         amount = _ease(max(0.0, min(1.0, (y / height - 0.25) / 0.64)))

@@ -1,4 +1,4 @@
-"""Movement of a parcel on the car in Fjellpost."""
+"""Bevegelsen til gavene på bilen i Fjellpost."""
 
 from math import sin
 

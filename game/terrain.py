@@ -165,7 +165,7 @@ def _profile_point(world_id, index):
     if index == 0:
         return start_x, 505, 0
 
-    # Hvert punkt har sin egen seed. Rekkefølgen spillet besøker dem påvirker ikke banen.
+    # Hvert punkt har en egen startverdi for tilfeldige tall. Rekkefølgen påvirker ikke banen.
     rng = random.Random(world.seed + 1009 * index)
     x = start_x + index * world.spacing + rng.randint(-34, 34)
     if index % 2:

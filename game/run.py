@@ -94,7 +94,7 @@ class Run:
 
     def nearby_posts(self, left, right):
         if self.mode == "post":
-            # A hut beside a bridge can be moved into this range from either side.
+            # En hytte ved en bro kan flyttes inn i dette området fra begge sider.
             first = max(1, int(left // POST_SPACING) - 1)
             last = int(right // POST_SPACING) + 1
             for number in range(first, last + 1):

@@ -1,4 +1,4 @@
-"""Local player profile, mountain records and replay history."""
+"""Lokal spillerprofil, fjellrekorder og lagrede turer."""
 
 import hashlib
 import json
@@ -131,7 +131,7 @@ def _ranking(record):
 
 
 def _retain_runs(records):
-    """Keep the newest runs and the record holder for each world and mode."""
+    """Behold de nyeste turene og rekordturen for hvert fjell og hver spillmodus."""
     groups = {}
     for record in records:
         groups.setdefault((record.world, record.mode), []).append(record)
@@ -144,8 +144,8 @@ def _retain_runs(records):
 
 @contextmanager
 def _profile_lock(path):
-    # Lock a stable sibling because the save itself is replaced on every write.
-    # Closing the handle releases the OS lock, even if the game exits unexpectedly.
+    # Lås en egen fil i samme mappe, siden lagringsfilen erstattes ved hver skriving.
+    # Operativsystemet frigjør låsen når filen lukkes, også hvis spillet avsluttes uventet.
     with path.with_name(path.name + ".lock").open("a+b") as handle:
         if os.name == "nt":
             handle.seek(0)
@@ -245,7 +245,7 @@ class ProgressStore:
         self._load_totals(data)
         self._runs = _retain_runs(self._runs)
         if version == 1:
-            # Both original cars already benefited from each purchase in v1.
+            # I versjon 1 gjaldt hver kjøpte oppgradering for begge de opprinnelige bilene.
             levels = self._read_levels(data.get("upgrades", {}))
             for vehicle in ("ridge", "tinde"):
                 self._vehicle_upgrades[vehicle] = levels.copy()
@@ -281,8 +281,8 @@ class ProgressStore:
             return
         if "totals" in data:
             self._needs_backup = True
-        # Older saves only kept a few runs per route. Count every valid run
-        # still present before reducing the replay list to its display limit.
+        # Eldre lagringsfiler beholdt bare noen få turer per løype. Tell alle gyldige turer
+        # som fortsatt er lagret, før listen over tidligere turer forkortes.
         self.totals = RunTotals(
             len(self._runs),
             sum(record.distance for record in self._runs),

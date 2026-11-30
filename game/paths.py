@@ -1,4 +1,4 @@
-"""Paths shared by the game, independent of where the player starts Python."""
+"""Felles filstier for spillet, uansett hvilken mappe Python startes fra."""
 
 from pathlib import Path
 

@@ -1,4 +1,4 @@
-"""The escape pursuit and its skeleton sprites."""
+"""Skjelettjakten og animasjonene i Flukt."""
 
 from math import sin, tau
 from plistlib import load
