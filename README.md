@@ -29,7 +29,7 @@ På nye turer kan du bruke de samme to pedalene hele veien. Slipp gassen rett f�
 
 Turen lagres ved game over eller når du avslutter den. Etterpå kan du velge **Slå denne turen**, eller velge et opptak under **Tidligere turer** for samme fjell og modus. Spøkelsesbilen gjentar den lagrede bevegelsen på banen. Mynter fra alle spillmodusene går til samme saldo, og rekorder er delt opp etter fjell og modus.
 
-Trykk på en tast eller klikk på tittelskjermen. Velg **Velg fjell og modus** for å bytte bane og **Garasje** for å velge kjøretøy. Den originale instrumentskiven ligger midt nederst under kjøring. Farten i km/t står under skiven, med turdata til venstre og tank og gavestatus til høyre. Når du fyller tanken, vises mengden som ble fylt på ved tankmåleren.
+Trykk på en tast eller klikk på **Åpne hovedmenyen** på tittelskjermen. Velg **Velg fjell og modus** for å bytte bane og **Garasje** for å velge kjøretøy. Den originale instrumentskiven ligger midt nederst under kjøring. Farten i km/t står under skiven, med turdata til venstre og tank og gavestatus til høyre. Når du fyller tanken, vises mengden som ble fylt på ved tankmåleren.
 
 Motorlyden følger fart og pedal. Den fortsetter når du slipper gassen og bilen triller, også ved lav fart. Når du tar en mynt eller fyller tanken, får du et kort lydsignal og ser et ikon over bilen. Etter et hopp virvler det opp støv ved hjulet som lander, og ved harde landinger hører du et dunk. Under **Innstillinger** kan du justere kameraristingen, velge **Reduser bevegelse** eller slå av **Effektlyd**.
 

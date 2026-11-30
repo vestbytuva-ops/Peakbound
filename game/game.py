@@ -248,7 +248,7 @@ class Game:
         if self.state == "title":
             if event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE:
                 self.request_quit()
-            elif event.type == pg.KEYDOWN or (event.type == pg.MOUSEBUTTONUP and event.button == 1):
+            elif event.type == pg.KEYDOWN or self.ui.handle(event) == "open_menu":
                 self.transition("menu")
                 self.ui.play_confirm(self.progress.effects.sound_enabled)
             return
@@ -313,9 +313,14 @@ class Game:
             camera_x = self.camera.x + self.feedback.camera_offset(self.progress.effects.shake_strength)
         else:
             camera_x = self.ui.menu.camera_x
-        self.scenery.draw_background(screen, camera_x)
-        self.scenery.draw_props(screen, camera_x)
-        self.terrain.draw(screen, camera_x)
+        menu = self.ui.menu
+        showing_menu = self.state in MENU_STATES
+        world = menu.preview if showing_menu and menu.zoom > 1.0 else screen
+        self.scenery.draw_background(world, camera_x)
+        self.scenery.draw_props(world, camera_x)
+        self.terrain.draw(world, camera_x)
+        if showing_menu:
+            menu.draw_preview(screen, world, self)
         if showing_run:
             self._draw_pickups(screen, camera_x)
             if self.run.chase:
