@@ -13,7 +13,7 @@ def animation_frames(path, start_size, end_size, opacity=255):
         progress = index / 15
         side = round(start_size + (end_size - start_size) * progress)
         image = pg.transform.smoothscale(source, (side, side))
-        # Behold den opprinnelige fargen et øyeblikk før effekten tones ut.
+        #behold den opprinnelige fargen et øyeblikk før effekten tones ut.
         image.set_alpha(round(opacity * min(1, (1 - progress) / 0.75)))
         frames.append(image)
     return frames
@@ -80,7 +80,7 @@ class DriveFeedback:
         if not self.sound_enabled or (rolling_speed < 3 and not pedal_down):
             self.stop_engine()
             return
-        # La motoren høres i lav fart, også når bilen triller uten gass.
+        #lar motoren høres i lav fart, også når bilen triller uten gass.
         speed_ratio = min(rolling_speed / 480, 1.0)
         self.engine.set_volume(0.075 + 0.055 * speed_ratio + 0.025 * pedal_down)
         if not self.engine.get_num_channels():

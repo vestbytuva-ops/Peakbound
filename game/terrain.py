@@ -79,7 +79,7 @@ WORLDS = {
     ),
 }
 
-# Den håndlagde Fjellveien ligger først. Deretter fortsetter genererte bakker.
+# dette har jeg ikek hard kodet, men gjort sånn at jeg kan bestemme bakkene for 300 meter så generes resten automatisk
 MOUNTAIN_ROAD_PROFILE = (
     (0, 505, 0), (360, 505, 0), (795, 396, 1 / 205), (1245, 513, -1 / 295),
     (1750, 366, 1 / 180), (2240, 531, -1 / 300), (2675, 406, 1 / 177),
@@ -114,7 +114,7 @@ PROGRESSION_HEIGHT = {
     "k2": (0.94, 1.11, 3900),
 }
 
-# Åtte terrengpunkter per mønster: underlag, avstand fra punktet og lengde.
+
 WEATHER_SECTIONS = {
     "everest": {
         1: ("ice", -90, 145), 4: ("mud", -70, 170),
@@ -134,7 +134,7 @@ def _curve(start, end):
     change = y2 - y1
     q1 = curvature1 * width ** 2
     q2 = curvature2 * width ** 2
-    # Nabostykker har samme høyde, stigning og krumming i skjøtene.
+    
     return (
         x1, width, y1, q1 / 2,
         10 * change - 1.5 * q1 + 0.5 * q2,
