@@ -12,8 +12,7 @@ from game.vehicle import VEHICLES, Vehicle
 
 
 PREVIEW_CAMERA_X = 210
-TITLE_ZOOM = 1.20
-CAMERA_STOPS = {"title": 315, "menu": PREVIEW_CAMERA_X, "route": 725, "garage": 948, "history": 635,
+CAMERA_STOPS = {"menu": PREVIEW_CAMERA_X, "route": 725, "garage": 948, "history": 635,
                 "profile": 905, "settings": 800}
 MENU_STATES = frozenset(CAMERA_STOPS)
 UPGRADES = {"engine": "Motor", "tank": "Drivstofftank", "grip": "Dekk"}
@@ -65,26 +64,15 @@ def _veil(width, height):
     return pg.transform.scale(strip, (width, height))
 
 
-def _title_shade(width, height):
-    strip = pg.Surface((width, 1), pg.SRCALPHA)
-    for x in range(width):
-        fade = _ease(max(0.0, min(1.0, (x / width - 0.36) / 0.52)))
-        strip.set_at((x, 0), (10, 23, 30, round(207 * (1 - fade))))
-    return pg.transform.scale(strip, (width, height))
-
-
 class MainMenu:
     def __init__(self, width, height):
         self.width, self.height = width, height
-        self.state = "title"
+        self.state = "menu"
         self.clock = 0.0
-        self.elapsed = 0.0
+        self.elapsed = 1.0
         self.step = 1 / 60
         self.reduced_motion = False
-        self.camera_from = self.camera_base = float(CAMERA_STOPS["title"] - 66)
-        self.zoom_from = self.zoom = TITLE_ZOOM
-        self.preview = pg.Surface((width, height)).convert()
-        self.title_shade = _title_shade(width, height)
+        self.camera_from = self.camera_base = float(PREVIEW_CAMERA_X)
         self.layer = pg.Surface((width, height), pg.SRCALPHA)
         self.weights = {}
         self.rows = []
@@ -127,7 +115,6 @@ class MainMenu:
         if state == self.state:
             return
         self.camera_from = self.camera_base
-        self.zoom_from = self.zoom
         self.state = state
         self.elapsed = 0.0
         self.weights.clear()
@@ -139,25 +126,14 @@ class MainMenu:
         self.step = max(0.0, min(dt, 0.1))
         if state == "paused":
             return
-        target_zoom = TITLE_ZOOM if state == "title" else 1.0
         if reduced_motion:
             self.elapsed = 1.0
             self.camera_base = float(CAMERA_STOPS[state])
-            self.zoom = target_zoom
             return
         self.clock += self.step
         self.elapsed += self.step
         pan = _ease(min(1.0, self.elapsed / 0.40))
         self.camera_base = self.camera_from + (CAMERA_STOPS[state] - self.camera_from) * pan
-        self.zoom = self.zoom_from + (target_zoom - self.zoom_from) * pan
-
-    def draw_preview(self, screen, world, game):
-        if game.state != "garage":
-            self._parked_car(world, game)
-        if world is not screen:
-            crop = pg.Rect(0, 0, round(self.width / self.zoom), round(self.height / self.zoom))
-            crop.center = world.get_rect().center
-            pg.transform.smoothscale(world.subsurface(crop), screen.get_size(), screen)
 
     def _parked_car(self, screen, game):
         car = self.cars[game.vehicle_id]
@@ -210,9 +186,8 @@ class MainMenu:
 
     def draw(self, screen, game, ui):
         self.enter(game.state)
-        if game.state == "title":
-            self._draw_title(screen, ui)
-            return
+        if game.state != "garage":
+            self._parked_car(screen, game)
         screen.blit(self.veil, (0, 0))
         if game.state != "menu":
             screen.blit(self.side_shade, (0, 0))
@@ -226,34 +201,6 @@ class MainMenu:
              "profile": self._profile, "settings": self._settings}[game.state](game, ui)
         self._buttons(self.layer, ui)
         screen.blit(self.layer, (0, 0))
-
-    def _draw_title(self, screen, ui):
-        screen.blit(self.title_shade, (0, 0))
-        left = self.width * 7 // 100
-        center_y = self.height * 37 // 100
-        reveal = _ease(min(1.0, self.elapsed / 0.38))
-        y = center_y + round(12 * (1 - reveal))
-        self.layer.fill((0, 0, 0, 0))
-        _label(self.layer, "PEAKBOUND", (left + 2, y + 4), 132, (9, 18, 21), heading=True)
-        _label(self.layer, "PEAKBOUND", (left, y), 132, PAPER, heading=True)
-        self.layer.set_alpha(round(168 + 87 * reveal))
-        screen.blit(self.layer, (0, 0))
-        self.layer.set_alpha(255)
-
-        button = pg.Rect(left + 3, center_y + 92, 338, 57)
-        ui.add("open_menu", button, "Åpne hovedmenyen")
-        hovered = button.collidepoint(ui.pointer)
-        pressed = hovered and ui.pressed_action == "open_menu"
-        draw_rect = button.move(0, 2 if pressed and not self.reduced_motion else 0)
-        if ui.keyboard:
-            pg.draw.rect(screen, PAPER, button.inflate(8, 8), width=2, border_radius=9)
-        pg.draw.rect(screen, (12, 23, 27), draw_rect.move(0, 3), border_radius=6)
-        pg.draw.rect(screen, (255, 225, 170) if hovered else GOLD, draw_rect, border_radius=6)
-        ui.text(screen, ui.buttons[-1].label, (draw_rect.left + 19, draw_rect.centery),
-                23, (30, 32, 31), bold=True, anchor="midleft")
-        key = pg.Rect(draw_rect.right - 73, draw_rect.centery - 15, 58, 30)
-        pg.draw.rect(screen, (84, 64, 42), key, width=1, border_radius=4)
-        _label(screen, "Enter", key.center, 17, (43, 38, 29), anchor="center")
 
     def draw_pause(self, screen, game, ui):
         screen.blit(self.veil, (0, 0))

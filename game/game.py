@@ -25,12 +25,13 @@ class Game:
     def __init__(self, width, height, save_path=None):
         self.width = width
         self.height = height
+        self.state = "menu"
         self.progress = ProgressStore(save_path)
         self.ui = UI(width, height)
         self.feedback = DriveFeedback()
         self.feedback.reduced_motion = self.progress.effects.reduced_motion
         self.feedback.sound_enabled = self.progress.effects.sound_enabled
-        self.ui.menu.update(0, "title", self.progress.effects.reduced_motion)
+        self.ui.menu.update(0, self.state, self.progress.effects.reduced_motion)
         self.camera = Camera(width)
         last = self.progress.last_run
         self.world_id, self.mode, self.vehicle_id = (
@@ -46,7 +47,6 @@ class Game:
         self.editing_name = False
         self.name_input = ""
         self.notice = self.progress.error or ""
-        self.state = "title"
         self.running = True
         self.accumulator = 0.0
         self.terrain = Terrain(self.world_id)
@@ -245,13 +245,6 @@ class Game:
         if event.type == getattr(pg, "WINDOWFOCUSLOST", -1) and self.state == "playing":
             self.transition("paused")
             return
-        if self.state == "title":
-            if event.type == pg.KEYDOWN and event.key == pg.K_ESCAPE:
-                self.request_quit()
-            elif event.type == pg.KEYDOWN or self.ui.handle(event) == "open_menu":
-                self.transition("menu")
-                self.ui.play_confirm(self.progress.effects.sound_enabled)
-            return
         if self.editing_name:
             if event.type == pg.TEXTINPUT:
                 self.name_input = (self.name_input + event.text)[:24]
@@ -313,14 +306,9 @@ class Game:
             camera_x = self.camera.x + self.feedback.camera_offset(self.progress.effects.shake_strength)
         else:
             camera_x = self.ui.menu.camera_x
-        menu = self.ui.menu
-        showing_menu = self.state in MENU_STATES
-        world = menu.preview if showing_menu and menu.zoom > 1.0 else screen
-        self.scenery.draw_background(world, camera_x)
-        self.scenery.draw_props(world, camera_x)
-        self.terrain.draw(world, camera_x)
-        if showing_menu:
-            menu.draw_preview(screen, world, self)
+        self.scenery.draw_background(screen, camera_x)
+        self.scenery.draw_props(screen, camera_x)
+        self.terrain.draw(screen, camera_x)
         if showing_run:
             self._draw_pickups(screen, camera_x)
             if self.run.chase:
