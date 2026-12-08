@@ -173,9 +173,15 @@ class MainMenu:
         self.layer.fill((0, 0, 0, 0))
         x = self.width * 7 // 100
         baseline = self.height - 134
-        _label(screen, "PAUSE", (x - 5, baseline - 30), 90, heading=True)
+        _label(screen, "PAUSE", (x - 5, baseline - 65), 90, heading=True)
         context = f"{WORLDS[game.run.world_id].name}  ·  {int(game.run.distance)} m"
-        _label(screen, context, (x, baseline + 39), 24, MUTED)
+        _label(screen, context, (x, baseline + 1), 24, MUTED)
+        controls = (
+            "D/→ gass · A/← brems og rygg",
+            "Q/↑ løft fronten · E/↓ senk fronten",
+        )
+        for i, text in enumerate(controls):
+            _label(screen, text, (x, baseline + 33 + 28 * i), 19, MUTED)
 
         self.rows.clear()
         left = self.width * 59 // 100
