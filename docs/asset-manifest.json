@@ -21,11 +21,7 @@
         "created_at": "2026-11-27",
         "license": "Originalt prosjektbidrag. Vilkår følger prosjektets videre lisensvalg."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "native_scale_reviewed": true, "in_engine_reviewed": true}
     },
     {
       "id": "Tinde",
@@ -47,11 +43,7 @@
         "created_at": "2026-11-27",
         "license": "Originalt prosjektbidrag. Vilkår følger prosjektets videre lisensvalg."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "native_scale_reviewed": true, "in_engine_reviewed": true}
     },
     {
       "id": "Fjellhjul",
@@ -73,11 +65,7 @@
         "created_at": "2026-11-27",
         "license": "Originalt prosjektbidrag. Vilkår følger prosjektets videre lisensvalg."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "native_scale_reviewed": true, "in_engine_reviewed": true}
     },
     {
       "id": "Mynt",
@@ -99,11 +87,7 @@
         "created_at": "2026-11-27",
         "license": "Originalt prosjektbidrag. Vilkår følger prosjektets videre lisensvalg."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "native_scale_reviewed": true, "in_engine_reviewed": true}
     },
     {
       "id": "Drivstoffkanne",
@@ -125,11 +109,7 @@
         "created_at": "2026-11-27",
         "license": "Originalt prosjektbidrag. Vilkår følger prosjektets videre lisensvalg."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "native_scale_reviewed": true, "in_engine_reviewed": true}
     },
     {
       "id": "Pakke",
@@ -151,11 +131,7 @@
         "created_at": "2026-11-27",
         "license": "Originalt prosjektbidrag. Vilkår følger prosjektets videre lisensvalg."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "native_scale_reviewed": true, "in_engine_reviewed": true}
     },
     {
       "id": "Skadet pakke",
@@ -177,11 +153,7 @@
         "created_at": "2026-11-27",
         "license": "Originalt prosjektbidrag. Vilkår følger prosjektets videre lisensvalg."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "native_scale_reviewed": true, "in_engine_reviewed": true}
     },
     {
       "id": "Posthytte",
@@ -203,221 +175,147 @@
         "created_at": "2026-11-27",
         "license": "Originalt prosjektbidrag. Vilkår følger prosjektets videre lisensvalg."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "native_scale_reviewed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "native_scale_reviewed": true, "in_engine_reviewed": true}
     },
     {
       "id": "terrain-ground",
       "path": "assets/stages/terrain-ground.png",
       "role": "Fjellveien-miljø",
       "status": "eksisterende lokal ressurs",
-      "technical": {
-        "dimensions": "512x512",
-        "alpha": false,
-        "frames": 1
-      },
+      "technical": {"dimensions": "512x512", "alpha": false, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "brukerens Peakbound/assets/stages",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "terrain-surface",
       "path": "assets/stages/terrain-surface.png",
       "role": "Fjellveien-miljø",
       "status": "eksisterende lokal ressurs",
-      "technical": {
-        "dimensions": "512x32",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "512x32", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "brukerens Peakbound/assets/stages",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "sky-cloud",
       "path": "assets/scenery/sky-cloud.png",
       "role": "Fjellveien-miljø",
       "status": "eksisterende lokal ressurs",
-      "technical": {
-        "dimensions": "200x133",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "200x133", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "OLD.zip / Everything/sky-cloud.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "tree-part1",
       "path": "assets/scenery/tree-part1.png",
       "role": "Fjellveien-miljø",
       "status": "eksisterende lokal ressurs",
-      "technical": {
-        "dimensions": "128x64",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "128x64", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "OLD.zip / Everything/tree-part1.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "tree-part2",
       "path": "assets/scenery/tree-part2.png",
       "role": "Fjellveien-miljø",
       "status": "eksisterende lokal ressurs",
-      "technical": {
-        "dimensions": "128x64",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "128x64", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "OLD.zip / Everything/tree-part2.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "rock-small",
       "path": "assets/scenery/rock-small.png",
       "role": "Fjellveien-miljø",
       "status": "eksisterende lokal ressurs",
-      "technical": {
-        "dimensions": "128x74",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "128x74", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/stages/jungle/rock-small.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "action-bush",
       "path": "assets/scenery/action-bush.png",
       "role": "Fjellveien-miljø",
       "status": "eksisterende lokal ressurs",
-      "technical": {
-        "dimensions": "278x128",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "278x128", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/stages/actionhero/action-bush.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "super-countryside-day-sky",
       "path": "assets/scenery/super-countryside-day-sky.png",
       "role": "Fjellveien-miljø",
       "status": "eksisterende lokal ressurs",
-      "technical": {
-        "dimensions": "1024x512",
-        "alpha": false,
-        "frames": 1
-      },
+      "technical": {"dimensions": "1024x512", "alpha": false, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/stages/super_countryside/super-countryside-day-sky.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "super-countryside-day-parallax",
       "path": "assets/scenery/super-countryside-day-parallax.png",
       "role": "Fjellveien-miljø",
       "status": "eksisterende lokal ressurs",
-      "technical": {
-        "dimensions": "1024x512",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "1024x512", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/stages/super_countryside/super-countryside-day-parallax.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "super-countryside-day-parallax2",
       "path": "assets/scenery/super-countryside-day-parallax2.png",
       "role": "Fjellveien-miljø",
       "status": "eksisterende lokal ressurs",
-      "technical": {
-        "dimensions": "1024x512",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "1024x512", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/stages/super_countryside/super-countryside-day-parallax2.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "scenery-runtime-art",
@@ -431,10 +329,7 @@
         "created_at": "2026-11-27",
         "license": "Originalt prosjektbidrag. Vilkår følger prosjektets videre lisensvalg."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "terrain-runtime-art",
@@ -448,208 +343,140 @@
         "created_at": "2026-11-27",
         "license": "Originalt prosjektbidrag. Vilkår følger prosjektets videre lisensvalg."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "instruments-meter-rpm",
       "path": "assets/instruments/meter-rpm.png",
       "role": "skive for speedometer",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "256x256",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "256x256", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/meter-rpm.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "instruments-meter-needle",
       "path": "assets/instruments/meter-needle.png",
       "role": "viser",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "32x128",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "32x128", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/meter-needle.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "instruments-distance-icon",
       "path": "assets/instruments/distance-icon.png",
       "role": "distanseikon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x64",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "64x64", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/distance-icon.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "instruments-coin-icon",
       "path": "assets/instruments/coin-icon.png",
       "role": "myntikon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x64",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "64x64", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/coin-icon.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "instruments-fuel-icon",
       "path": "assets/instruments/fuel-icon.png",
       "role": "tankikon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x64",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "64x64", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/fuel-icon.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "instruments-progressbar-bg",
       "path": "assets/instruments/progressbar-bg.png",
       "role": "ramme til tankmåler",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "128x32",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "128x32", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/progressbar-bg.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "menu-start-flag",
       "path": "assets/menu/start-flag.png",
       "role": "startknapp",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "63x46",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "63x46", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/icon-start.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "menu-replay-camera",
       "path": "assets/menu/replay-camera.png",
       "role": "turhistorikk",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x64",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "64x64", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/icon-replay.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "menu-garage-toolbox",
       "path": "assets/menu/garage-toolbox.png",
       "role": "garasjeknapp",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x45",
-        "alpha": true,
-        "frames": 1
-      },
+      "technical": {"dimensions": "64x45", "alpha": true, "frames": 1},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
         "from": "assets.zip / assets/garage/icon_toolbox_silver.png",
         "license": "Vilkår for videre distribusjon ikke dokumentert i vedleggene."
       },
-      "verification": {
-        "technical_checks_passed": true,
-        "in_engine_reviewed": true
-      }
+      "verification": {"technical_checks_passed": true, "in_engine_reviewed": true}
     },
     {
       "id": "Coin5",
       "path": "assets/pickups/Coin5.png",
       "role": "Spillgjenstand eller leveringssted",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x64"
-      },
+      "technical": {"dimensions": "64x64"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -662,9 +489,7 @@
       "path": "assets/pickups/fuel-canister.png",
       "role": "Spillgjenstand eller leveringssted",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x64"
-      },
+      "technical": {"dimensions": "64x64"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -677,9 +502,7 @@
       "path": "assets/pickups/package.png",
       "role": "Spillgjenstand eller leveringssted",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x64"
-      },
+      "technical": {"dimensions": "64x64"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -692,9 +515,7 @@
       "path": "assets/pickups/workshop-out.png",
       "role": "Spillgjenstand eller leveringssted",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "256x256"
-      },
+      "technical": {"dimensions": "256x256"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -707,9 +528,7 @@
       "path": "assets/scenery/action-rock.png",
       "role": "Landskapslag eller dekorasjon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "512x281"
-      },
+      "technical": {"dimensions": "512x281"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -722,9 +541,7 @@
       "path": "assets/scenery/cloud.png",
       "role": "Landskapslag eller dekorasjon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "512x256"
-      },
+      "technical": {"dimensions": "512x256"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -737,9 +554,7 @@
       "path": "assets/scenery/moon-northpole.png",
       "role": "Landskapslag eller dekorasjon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "256x256"
-      },
+      "technical": {"dimensions": "256x256"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -752,9 +567,7 @@
       "path": "assets/scenery/northpole-bg.png",
       "role": "Landskapslag eller dekorasjon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "512x256"
-      },
+      "technical": {"dimensions": "512x256"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -767,9 +580,7 @@
       "path": "assets/scenery/seasons-autumn-bg_HD.png",
       "role": "Landskapslag eller dekorasjon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "2048x512"
-      },
+      "technical": {"dimensions": "2048x512"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -782,9 +593,7 @@
       "path": "assets/scenery/seasons-autumn-tree.png",
       "role": "Landskapslag eller dekorasjon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "512x512"
-      },
+      "technical": {"dimensions": "512x512"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -797,9 +606,7 @@
       "path": "assets/scenery/seasons-winter-bg_HD.png",
       "role": "Landskapslag eller dekorasjon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "2048x512"
-      },
+      "technical": {"dimensions": "2048x512"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -812,9 +619,7 @@
       "path": "assets/scenery/seasons-winter-sky.png",
       "role": "Landskapslag eller dekorasjon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "128x128"
-      },
+      "technical": {"dimensions": "128x128"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -827,9 +632,7 @@
       "path": "assets/scenery/seasons-winter-tree.png",
       "role": "Landskapslag eller dekorasjon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "512x512"
-      },
+      "technical": {"dimensions": "512x512"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -842,9 +645,7 @@
       "path": "assets/scenery/sky-bg-construction.png",
       "role": "Landskapslag eller dekorasjon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "16x64"
-      },
+      "technical": {"dimensions": "16x64"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -857,9 +658,7 @@
       "path": "assets/scenery/sky-bg-northpole.png",
       "role": "Landskapslag eller dekorasjon",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "32x128"
-      },
+      "technical": {"dimensions": "32x128"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -872,9 +671,7 @@
       "path": "assets/stages/arctic-surface.png",
       "role": "Veidekke eller bakke",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "512x32"
-      },
+      "technical": {"dimensions": "512x32"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -887,9 +684,7 @@
       "path": "assets/stages/BridgeWoodBlock.png",
       "role": "Kjørbart brodekke",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x32"
-      },
+      "technical": {"dimensions": "64x32"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -902,9 +697,7 @@
       "path": "assets/stages/terrain-cave-surface.png",
       "role": "Veidekke eller bakke",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "512x32"
-      },
+      "technical": {"dimensions": "512x32"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -917,9 +710,7 @@
       "path": "assets/stages/terrain-cliffs-ground.jpg",
       "role": "Veidekke eller bakke",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "512x512"
-      },
+      "technical": {"dimensions": "512x512"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -932,9 +723,7 @@
       "path": "assets/stages/terrain-seasons-spring-surface.png",
       "role": "Veidekke eller bakke",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "1024x64"
-      },
+      "technical": {"dimensions": "1024x64"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -947,9 +736,7 @@
       "path": "assets/stages/terrain-seasons-summer.png",
       "role": "Veidekke eller bakke",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "512x512"
-      },
+      "technical": {"dimensions": "512x512"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -962,9 +749,7 @@
       "path": "assets/stages/terrain-wintersports-ground.png",
       "role": "Veidekke eller bakke",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "512x512"
-      },
+      "technical": {"dimensions": "512x512"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -977,9 +762,7 @@
       "path": "assets/stages/terrain-wintersports-surface.png",
       "role": "Veidekke eller bakke",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "512x64"
-      },
+      "technical": {"dimensions": "512x64"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -992,9 +775,7 @@
       "path": "assets/vehicles/car-monster-tire.png",
       "role": "Kjøretøy og sjåfør",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x64"
-      },
+      "technical": {"dimensions": "64x64"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -1007,9 +788,7 @@
       "path": "assets/vehicles/car-monster.png",
       "role": "Kjøretøy og sjåfør",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "256x128"
-      },
+      "technical": {"dimensions": "256x128"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -1022,9 +801,7 @@
       "path": "assets/vehicles/driver-body.png",
       "role": "Kjøretøy og sjåfør",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "128x64"
-      },
+      "technical": {"dimensions": "128x64"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -1037,9 +814,7 @@
       "path": "assets/vehicles/driver-head.png",
       "role": "Kjøretøy og sjåfør",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x64"
-      },
+      "technical": {"dimensions": "64x64"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -1052,9 +827,7 @@
       "path": "assets/vehicles/Car.png",
       "role": "Kjøretøy og sjåfør",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "256x128"
-      },
+      "technical": {"dimensions": "256x128"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -1067,9 +840,7 @@
       "path": "assets/vehicles/Tire.png",
       "role": "Kjøretøy og sjåfør",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "64x64"
-      },
+      "technical": {"dimensions": "64x64"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -1142,9 +913,7 @@
       "path": "assets/vehicles/car-rallycar.png",
       "role": "Karosseri",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "256x128"
-      },
+      "technical": {"dimensions": "256x128"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -1157,9 +926,7 @@
       "path": "assets/vehicles/car-racecar.png",
       "role": "Karosseri",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "256x128"
-      },
+      "technical": {"dimensions": "256x128"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -1172,9 +939,7 @@
       "path": "assets/vehicles/car_gravel_tire.png",
       "role": "Hjul",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "256x256"
-      },
+      "technical": {"dimensions": "256x256"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -1187,9 +952,7 @@
       "path": "assets/vehicles/car_formula_tire.png",
       "role": "Hjul",
       "status": "integrert lokalt",
-      "technical": {
-        "dimensions": "256x256"
-      },
+      "technical": {"dimensions": "256x256"},
       "source": {
         "kind": "vedlagt-spillressurs",
         "creator": "Fingersoft",
@@ -1201,9 +964,7 @@
       "id": "result-medal",
       "path": "assets/menu/result-medal.png",
       "role": "Gullmedalje ved ny rekord",
-      "technical": {
-        "dimensions": "256x256"
-      },
+      "technical": {"dimensions": "256x256"},
       "status": "integrert lokalt",
       "source": {
         "kind": "vedlagt-spillressurs",
@@ -1216,9 +977,7 @@
       "id": "ragnarok-star",
       "path": "assets/scenery/ragnarok-star.png",
       "role": "Små stjerner over K2",
-      "technical": {
-        "dimensions": "512x512"
-      },
+      "technical": {"dimensions": "512x512"},
       "status": "integrert lokalt",
       "source": {
         "kind": "vedlagt-spillressurs",
@@ -1267,9 +1026,7 @@
       "id": "escape-skeleton-sprite",
       "path": "assets/chase/skeleton.png",
       "role": "Spriteark for skjelettene i Flukt",
-      "technical": {
-        "dimensions": "128x256"
-      },
+      "technical": {"dimensions": "128x256"},
       "status": "integrert lokalt",
       "source": {
         "kind": "vedlagt-spillressurs",
