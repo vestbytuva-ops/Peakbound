@@ -176,7 +176,8 @@ class MainMenu:
         _label(screen, context, (x, baseline + 1), 24, MUTED)
         controls = (
             "D/→ gass · A/← brems og rygg",
-            "Q/↑ løft fronten · E/↓ senk fronten",
+            "I lufta løfter gass fronten. Brems senker den.",
+            "Flip: slipp og hold pedalen på nytt, eller bruk Q/↑ og E/↓.",
         )
         for i, text in enumerate(controls):
             _label(screen, text, (x, baseline + 33 + 28 * i), 19, MUTED)
