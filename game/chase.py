@@ -92,13 +92,13 @@ class ChaseView:
         parts = _skeleton_parts()
         self.frames = [_skeleton_frame(parts, frame * tau / FRAME_COUNT) for frame in range(FRAME_COUNT)]
 
-    def draw(self, screen, chase, terrain, camera_x, elapsed, reduced_motion=False):
+    def draw(self, screen, chase, terrain, camera_x, elapsed):
         for index in reversed(range(chase.size)):
             position = chase.front_x - index * 33
             x = round(position - camera_x)
             if not -45 <= x <= screen.get_width() + 45:
                 continue
-            frame = (int(elapsed * 26) + index * 4) % FRAME_COUNT if not reduced_motion else 2
+            frame = (int(elapsed * 26) + index * 4) % FRAME_COUNT
             sprite = self.frames[frame]
             y = round(terrain.height_at(position)) + 2
             screen.blit(sprite, sprite.get_rect(midbottom=(x, y)))

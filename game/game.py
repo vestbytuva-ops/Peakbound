@@ -6,7 +6,7 @@ from game import CURRENT_COURSE_VERSION, MODES
 from game.camera import Camera
 from game.chase import ChaseView
 from game.feedback import DriveFeedback
-from game.menu import MENU_STATES
+from game.menu import CAMERA_STOPS
 from game.paths import ASSETS
 from game.progress import ProgressStore
 from game.replay import GhostReplay
@@ -29,9 +29,7 @@ class Game:
         self.progress = ProgressStore(save_path)
         self.ui = UI(width, height)
         self.feedback = DriveFeedback()
-        self.feedback.reduced_motion = self.progress.effects.reduced_motion
         self.feedback.sound_enabled = self.progress.effects.sound_enabled
-        self.ui.menu.update(0, self.state, self.progress.effects.reduced_motion)
         self.camera = Camera(width)
         last = self.progress.last_run
         self.world_id, self.mode, self.vehicle_id = (
@@ -44,8 +42,6 @@ class Game:
         self.last_record = None
         self.new_best = False
         self.pending_save = False
-        self.editing_name = False
-        self.name_input = ""
         self.notice = self.progress.error or ""
         self.running = True
         self.accumulator = 0.0
@@ -68,7 +64,6 @@ class Game:
         self.state = state
         self.accumulator = 0
         self.ui.reset()
-        self.ui.menu.enter(state)
 
     def _choose_world(self, world_id):
         if not self.progress.is_world_unlocked(world_id):
@@ -149,26 +144,12 @@ class Game:
             return
         self.running = False
 
-    def _finish_name(self, save):
-        if save and not self.progress.set_name(self.name_input):
-            self.notice = self.progress.error or "Skriv et gyldig navn."
-            return
-        self.editing_name = False
-        pg.key.stop_text_input()
-        self.notice = ""
-
     def action(self, action):
         if action == "quit":
             self.request_quit()
-        elif action in ("route", "garage", "settings", "profile"):
+        elif action in ("route", "garage", "settings"):
             self.notice = ""
             self.transition(action)
-        elif action == "name_save":
-            self._finish_name(True)
-        elif action == "name":
-            self.editing_name = True
-            self.name_input = self.progress.name
-            pg.key.start_text_input()
         elif action in ("start", "retry"):
             self.start_run()
         elif action == "race":
@@ -186,8 +167,6 @@ class Game:
         elif action == "retry_save":
             self.save_result()
         elif action in ("back", "home", "menu"):
-            if self.editing_name:
-                self._finish_name(False)
             if self.pending_save and not self.save_result():
                 return
             self.notice = ""
@@ -200,10 +179,6 @@ class Game:
             self.transition("history")
         elif action == "cycle_shake":
             self.progress.cycle_shake()
-            self.notice = self.progress.error or ""
-        elif action == "toggle_motion":
-            self.progress.toggle_motion()
-            self.feedback.reduced_motion = self.progress.effects.reduced_motion
             self.notice = self.progress.error or ""
         elif action == "toggle_sound":
             self.progress.toggle_sound()
@@ -245,18 +220,6 @@ class Game:
         if event.type == getattr(pg, "WINDOWFOCUSLOST", -1) and self.state == "playing":
             self.transition("paused")
             return
-        if self.editing_name:
-            if event.type == pg.TEXTINPUT:
-                self.name_input = (self.name_input + event.text)[:24]
-                return
-            if event.type == pg.KEYDOWN:
-                if event.key == pg.K_BACKSPACE:
-                    self.name_input = self.name_input[:-1]
-                elif event.key == pg.K_ESCAPE:
-                    self._finish_name(False)
-                elif event.key == pg.K_RETURN:
-                    self._finish_name(True)
-                return
         if event.type == pg.KEYDOWN:
             if event.key == pg.K_ESCAPE:
                 self.action(ESCAPE_ACTIONS.get(self.state, "back"))
@@ -272,8 +235,6 @@ class Game:
                 self.ui.play_confirm(self.progress.effects.sound_enabled)
 
     def update(self, dt, keys):
-        if self.state in MENU_STATES or self.state == "paused":
-            self.ui.menu.update(dt, self.state, self.progress.effects.reduced_motion)
         if self.state != "playing":
             return
         dt = max(0, min(dt, 0.05))
@@ -305,15 +266,17 @@ class Game:
         if showing_run:
             camera_x = self.camera.x + self.feedback.camera_offset(self.progress.effects.shake_strength)
         else:
-            camera_x = self.ui.menu.camera_x
+            camera_x = CAMERA_STOPS[self.state]
         self.scenery.draw_background(screen, camera_x)
         self.scenery.draw_props(screen, camera_x)
         self.terrain.draw(screen, camera_x)
         if showing_run:
             self._draw_pickups(screen, camera_x)
             if self.run.chase:
-                self.chase_view.draw(screen, self.run.chase, self.terrain, camera_x, self.run.elapsed,
-                                     reduced_motion=self.progress.effects.reduced_motion)
+                self.chase_view.draw(
+                    screen, self.run.chase, self.terrain, camera_x,
+                    self.run.elapsed,
+                )
             if self.ghost:
                 pose = self.ghost.pose_at(self.run.elapsed)
                 if pose is not None:

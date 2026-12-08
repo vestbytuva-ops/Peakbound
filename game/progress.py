@@ -1,4 +1,4 @@
-"""Lokal spillerprofil, fjellrekorder og lagrede turer."""
+"""Lagre mynter, oppgraderinger, fjellrekorder og turer lokalt."""
 
 import hashlib
 import json
@@ -33,7 +33,6 @@ POST_MODES = ("post", "fjellpost", "delivery", "mail")
 @dataclass(frozen=True)
 class EffectPreferences:
     shake_strength: int = 75
-    reduced_motion: bool = False
     sound_enabled: bool = True
 
 
@@ -143,7 +142,7 @@ def _retain_runs(records):
 
 
 @contextmanager
-def _profile_lock(path):
+def _save_lock(path):
     # Lås en egen fil i samme mappe, siden lagringsfilen erstattes ved hver skriving.
     # Operativsystemet frigjør låsen når filen lukkes, også hvis spillet avsluttes uventet.
     with path.with_name(path.name + ".lock").open("a+b") as handle:
@@ -158,7 +157,6 @@ def _profile_lock(path):
 class ProgressStore:
     def __init__(self, path=None):
         self.path = Path(path) if path is not None else SAVE_PATH
-        self.name = "Spiller"
         self.balance = 0
         self._vehicle_upgrades = {vehicle: dict.fromkeys(UPGRADE_KINDS, 0) for vehicle in VEHICLES}
         self._unlocked_worlds = {START_WORLD}
@@ -207,11 +205,6 @@ class ProgressStore:
             self._blocked = self.error = "Denne lagringsfilen bruker en annen spillversjon."
             return
 
-        name = data.get("name", self.name)
-        if _valid_text(name, 24):
-            self.name = name
-        else:
-            self._needs_backup = True
         balance = data.get("balance", self.balance)
         if _valid_integer(balance, 1_000_000_000):
             self.balance = balance
@@ -219,15 +212,18 @@ class ProgressStore:
             self._needs_backup = True
         effects = data.get("effects", {})
         if isinstance(effects, dict):
-            valid = {}
-            for key, default in vars(self.effects).items():
-                value = effects.get(key, default)
-                if (key == "shake_strength" and _valid_integer(value, 100)
-                        or key != "shake_strength" and type(value) is bool):
-                    valid[key] = value
-                else:
-                    self._needs_backup = True
-            self.effects = EffectPreferences(**valid)
+            shake = effects.get("shake_strength", self.effects.shake_strength)
+            sound = effects.get("sound_enabled", self.effects.sound_enabled)
+            if not _valid_integer(shake, 100):
+                shake = self.effects.shake_strength
+                self._needs_backup = True
+            if type(sound) is not bool:
+                sound = self.effects.sound_enabled
+                self._needs_backup = True
+            # Behold skjermen rolig for spillere med det gamle valget slått på.
+            if effects.get("reduced_motion") is True:
+                shake = 0
+            self.effects = EffectPreferences(shake, sound)
         else:
             self._needs_backup = True
         records = data.get("runs", [])
@@ -323,14 +319,6 @@ class ProgressStore:
             return None
         return UPGRADE_COSTS[level]
 
-    def set_name(self, name):
-        if isinstance(name, str):
-            name = " ".join(name.split())
-        if not _valid_text(name, 24):
-            self.error = "Skriv et navn med 1–24 tegn."
-            return False
-        return self._commit(name=name)
-
     def buy_upgrade(self, vehicle_id, kind):
         if vehicle_id not in VEHICLES or kind not in UPGRADE_KINDS:
             self.error = "Velg et kjøretøy og en gyldig oppgradering."
@@ -370,9 +358,6 @@ class ProgressStore:
         next_strength = (self.effects.shake_strength // 25 + 1) * 25
         return self._save_effects(shake_strength=0 if next_strength > 100 else next_strength)
 
-    def toggle_motion(self):
-        return self._save_effects(reduced_motion=not self.effects.reduced_motion)
-
     def toggle_sound(self):
         return self._save_effects(sound_enabled=not self.effects.sound_enabled)
 
@@ -395,13 +380,12 @@ class ProgressStore:
             return record
         return None
 
-    def _commit(self, *, name=None, balance=None, vehicle_upgrades=None,
+    def _commit(self, *, balance=None, vehicle_upgrades=None,
                 records=None, effects=None, unlocked_worlds=None, totals=None):
         if self._blocked:
             self.error = self._blocked
             return False
 
-        name = self.name if name is None else name
         balance = self.balance if balance is None else balance
         vehicle_upgrades = self._vehicle_upgrades if vehicle_upgrades is None else vehicle_upgrades
         records = self._runs if records is None else records
@@ -410,7 +394,6 @@ class ProgressStore:
         totals = self.totals if totals is None else totals
         data = {
             "version": SAVE_VERSION,
-            "name": name,
             "balance": balance,
             "vehicle_upgrades": vehicle_upgrades,
             "unlocked_worlds": sorted(unlocked_worlds),
@@ -423,7 +406,7 @@ class ProgressStore:
         temporary = None
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            with _profile_lock(self.path):
+            with _save_lock(self.path):
                 current = self._read_bytes()
                 if self._digest(current) != self._revision:
                     self.error = "Lagringsfilen har endret seg. Åpne spillet på nytt før du lagrer."
@@ -454,7 +437,6 @@ class ProgressStore:
                     pass
 
         self._revision = self._digest(payload)
-        self.name = name
         self.balance = balance
         self._vehicle_upgrades = vehicle_upgrades
         self._unlocked_worlds = unlocked_worlds

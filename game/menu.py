@@ -1,6 +1,6 @@
-"""Hovedmeny, fjellvalg, garasje, spillerprofil og turhistorikk."""
+"""Tegn hovedmenyen og sidene spilleren kan åpne fra den."""
 from functools import lru_cache
-from math import atan2, exp, sin
+from math import atan2
 
 import pygame as pg
 
@@ -11,9 +11,13 @@ from game.terrain import WORLD_PRICES, WORLDS
 from game.vehicle import VEHICLES, Vehicle
 
 
-PREVIEW_CAMERA_X = 210
-CAMERA_STOPS = {"menu": PREVIEW_CAMERA_X, "route": 725, "garage": 948, "history": 635,
-                "profile": 905, "settings": 800}
+CAMERA_STOPS = {
+    "menu": 210,
+    "route": 725,
+    "garage": 948,
+    "history": 635,
+    "settings": 800,
+}
 MENU_STATES = frozenset(CAMERA_STOPS)
 UPGRADES = {"engine": "Motor", "tank": "Drivstofftank", "grip": "Dekk"}
 PAPER = (255, 251, 241)
@@ -67,14 +71,7 @@ def _veil(width, height):
 class MainMenu:
     def __init__(self, width, height):
         self.width, self.height = width, height
-        self.state = "menu"
-        self.clock = 0.0
-        self.elapsed = 1.0
-        self.step = 1 / 60
-        self.reduced_motion = False
-        self.camera_from = self.camera_base = float(PREVIEW_CAMERA_X)
         self.layer = pg.Surface((width, height), pg.SRCALPHA)
-        self.weights = {}
         self.rows = []
         self.veil = _veil(width, height)
         self.side_shade = pg.Surface((width, height), pg.SRCALPHA)
@@ -105,36 +102,6 @@ class MainMenu:
         coin = pg.image.load(ASSETS / "instruments" / "coin-icon.png").convert_alpha()
         self.wallet_coin = pg.transform.smoothscale(coin, (29, 29))
 
-    @property
-    def camera_x(self):
-        if self.reduced_motion:
-            return self.camera_base
-        return self.camera_base + 44 * sin(self.clock * 0.11)
-
-    def enter(self, state):
-        if state == self.state:
-            return
-        self.camera_from = self.camera_base
-        self.state = state
-        self.elapsed = 0.0
-        self.weights.clear()
-        self.layer.fill((0, 0, 0, 0))
-
-    def update(self, dt, state, reduced_motion=False):
-        self.reduced_motion = reduced_motion
-        self.enter(state)
-        self.step = max(0.0, min(dt, 0.1))
-        if state == "paused":
-            return
-        if reduced_motion:
-            self.elapsed = 1.0
-            self.camera_base = float(CAMERA_STOPS[state])
-            return
-        self.clock += self.step
-        self.elapsed += self.step
-        pan = _ease(min(1.0, self.elapsed / 0.40))
-        self.camera_base = self.camera_from + (CAMERA_STOPS[state] - self.camera_from) * pan
-
     def _parked_car(self, screen, game):
         car = self.cars[game.vehicle_id]
         x = 1210
@@ -142,22 +109,19 @@ class MainMenu:
         left = game.terrain.height_at(x - half)
         right = game.terrain.height_at(x + half)
         angle = atan2(right - left, 2 * half)
-        car.draw_pose(screen, self.camera_x, (x, (left + right) / 2 - car.wheel_radius, angle, 0))
+        y = (left + right) / 2 - car.wheel_radius
+        car.draw_pose(screen, CAMERA_STOPS[game.state], (x, y, angle, 0))
 
     def _button(self, ui, action, rect, label, *, detail="", sub="", size=25, active=False, enabled=True):
         ui.add(action, rect, label, active=active, enabled=enabled)
         self.rows.append((ui.buttons[-1], detail, sub, size))
 
-    def _buttons(self, layer, ui):
+    def _buttons(self, layer, ui, show_icons=False):
         focused = ui.focused_button()
-        blend = 1.0 if self.reduced_motion else 1 - exp(-28 * self.step)
         for button, detail, sub, size in self.rows:
             pressed = button.action == ui.pressed_action and button.rect.collidepoint(ui.pointer)
             r = button.rect.inflate(0, -6).move(0, 2 if pressed else 0)
             selected = button is focused
-            weight = self.weights.get(button.action, float(selected))
-            weight += (float(selected) - weight) * blend
-            self.weights[button.action] = weight
             fill = BUTTON_FOCUS if selected else BUTTON_FILL
             edge = GOLD if selected or button.active else BUTTON_EDGE
             pg.draw.rect(layer, (4, 10, 16, 180), r.move(0, 3), border_radius=4)
@@ -170,22 +134,21 @@ class MainMenu:
             color = GOLD if selected or button.active else PAPER
             if not button.enabled:
                 color = DISABLED
-            icon = self.button_icons.get(button.action) if self.state == "menu" else None
+            icon = self.button_icons.get(button.action) if show_icons else None
             if icon:
                 layer.blit(icon, icon.get_rect(center=(x + 14, r.centery)))
                 x += 39
-            offset = 0 if self.reduced_motion else round(4 * weight)
             detail = _fit(detail, 18, round(r.width * 0.63))
             space = r.right - x - 20 - (_font(18).size(detail)[0] + 14 if detail else 0)
-            _label(layer, _fit(button.label, size, space), (x + offset, y), size, color)
+            _label(layer, _fit(button.label, size, space), (x, y), size, color)
             if sub:
-                _label(layer, _fit(sub, 16, r.right - x - 20), (x + offset, y + 24), 16, MUTED)
+                subtitle = _fit(sub, 16, r.right - x - 20)
+                _label(layer, subtitle, (x, y + 24), 16, MUTED)
             if detail:
                 _label(layer, detail, (r.right - 14, y), 18, color if button.active else MUTED,
                        anchor="midright")
 
     def draw(self, screen, game, ui):
-        self.enter(game.state)
         if game.state != "garage":
             self._parked_car(screen, game)
         screen.blit(self.veil, (0, 0))
@@ -194,12 +157,15 @@ class MainMenu:
 
         self.rows.clear()
         self.layer.fill((0, 0, 0, 0))
-        if game.state == "menu":
-            self._home(game, ui)
-        else:
-            {"route": self._route, "garage": self._garage, "history": self._history,
-             "profile": self._profile, "settings": self._settings}[game.state](game, ui)
-        self._buttons(self.layer, ui)
+        pages = {
+            "menu": self._home,
+            "route": self._route,
+            "garage": self._garage,
+            "history": self._history,
+            "settings": self._settings,
+        }
+        pages[game.state](game, ui)
+        self._buttons(self.layer, ui, show_icons=game.state == "menu")
         screen.blit(self.layer, (0, 0))
 
     def draw_pause(self, screen, game, ui):
@@ -228,19 +194,26 @@ class MainMenu:
         _label(self.layer, "PEAKBOUND", (82, 519), 105, heading=True)
         _label(self.layer, world, (88, 586), 27)
         _label(self.layer, f"{MODES[game.mode]}  ·  {vehicle}", (89, 625), 19, MUTED)
-        profile = f"{game.progress.name}  ·  {game.progress.balance} mynter"
-        _label(self.layer, profile, (1199, 657), 18, MUTED, anchor="midright")
+        self._wallet(1199, 657, game.progress.balance)
         best = game.progress.best(game.world_id, game.mode)
         if best:
-            score = f"{best.distance:.0f} m" if game.mode == "free" else f"{best.deliveries} levert"
+            score = f"{best.distance:.0f} m"
+            if game.mode == "post":
+                score = f"{best.deliveries} levert"
             _label(self.layer, "Rekord  ·  " + score, (89, 658), 18, GOLD)
         selected = game._selected_record()
         start = "Kjør mot spøkelsesbilen" if selected else "Start kjøring"
-        for index, (action, label) in enumerate((("start", start), ("route", "Velg fjell og modus"),
-                                                 ("garage", "Garasje"), ("history", "Tidligere turer"),
-                                                 ("profile", "Spillerprofil"), ("settings", "Innstillinger"),
-                                                 ("quit", "Avslutt spillet"))):
-            self._button(ui, action, (589, 310 + 50 * index, 435, 48), label, size=31)
+        buttons = (
+            ("start", start),
+            ("route", "Velg fjell og modus"),
+            ("garage", "Garasje"),
+            ("history", "Tidligere turer"),
+            ("settings", "Innstillinger"),
+            ("quit", "Avslutt spillet"),
+        )
+        for index, (action, label) in enumerate(buttons):
+            rect = (589, 340 + 50 * index, 435, 48)
+            self._button(ui, action, rect, label, size=31)
 
     def _page_title(self, game, ui, title, subtitle):
         icon = self.icons.get(game.state)
@@ -254,17 +227,10 @@ class MainMenu:
     def _settings(self, game, ui):
         x, width = 630, 548
         prefs = game.progress.effects
-        _label(self.layer, "Bevegelse", (x, 229), 32, heading=True)
-        self._button(ui, "toggle_motion", (x, 260, width, 62), "Reduser bevegelse",
-                     detail="På" if prefs.reduced_motion else "Av",
-                     sub="Roer ned effektene og holder menyene i ro.")
-        self._button(ui, "cycle_shake", (x, 340, width, 62), "Kameraristing",
-                     detail="Av" if prefs.reduced_motion else f"{prefs.shake_strength} %",
-                     sub=("Slå av «Reduser bevegelse» for å justere."
-                          if prefs.reduced_motion else "Velg styrken på ristingen ved harde landinger."),
-                     enabled=not prefs.reduced_motion)
-        _label(self.layer, "Lyd", (x, 471), 32, heading=True)
-        self._button(ui, "toggle_sound", (x, 501, width, 58), "Effektlyd",
+        shake = f"{prefs.shake_strength} %" if prefs.shake_strength else "Av"
+        self._button(ui, "cycle_shake", (x, 410, width, 58), "Kameraristing",
+                     detail=shake)
+        self._button(ui, "toggle_sound", (x, 482, width, 58), "Spilllyd",
                      detail="På" if prefs.sound_enabled else "Av")
         self._page_title(game, ui, "INNSTILLINGER", "")
 
@@ -307,43 +273,6 @@ class MainMenu:
         self.layer.blit(self.wallet_coin, self.wallet_coin.get_rect(midright=(rect.left - 8, y)))
         self.layer.blit(value, rect)
 
-    def _profile(self, game, ui):
-        x, width = 630, 548
-        progress = game.progress
-        totals = progress.totals
-        _label(self.layer, "Spillstatistikk", (x, 104), 32, heading=True)
-        self._wallet(x + width, 104, progress.balance)
-
-        rows = (("Registrerte turer", totals.runs, ""), ("Kjørelengde", totals.distance, " m"),
-                ("Opptjente mynter", totals.coins, ""))
-        for index, (label, value, unit) in enumerate(rows):
-            row = pg.Rect(x, 139 + index * 82, width, 72)
-            pg.draw.rect(self.layer, BUTTON_FILL, row, border_radius=4)
-            pg.draw.rect(self.layer, BUTTON_EDGE, row, width=1, border_radius=4)
-            _label(self.layer, label, (row.left + 19, row.centery), 25)
-            amount = f"{round(value):,}".replace(",", " ") + unit
-            value_room = row.width - _font(25).size(label)[0] - 60
-            value_width = _font(34, True).size(amount)[0]
-            size = min(34, round(34 * value_room / value_width))
-            _label(self.layer, amount, (row.right - 18, row.centery), size,
-                   GOLD, heading=True, anchor="midright")
-
-        _label(self.layer, "Kjørelengden summerer den lengste distansen på hver tur.", (x, 394),
-               19, MUTED)
-        if totals.partial_history:
-            _label(self.layer, "Tidligere tall bygger på turene som fantes i lagringen.", (x, 423),
-                   19, MUTED)
-
-        record = progress.last_run
-        if record is not None:
-            world = WORLDS[record.world].name
-            mode = MODES[record.mode]
-            vehicle = VEHICLES[record.vehicle].name
-            _label(self.layer, "Sist kjørt", (x, 487), 28, heading=True)
-            _label(self.layer, f"{world}  ·  {mode}  ·  {vehicle}", (x, 522), 21, MUTED)
-
-        self._page_title(game, ui, "SPILLERPROFIL", _fit(progress.name, 19, 470))
-
     def _garage(self, game, ui):
         x, width = 630, 548
         progress = game.progress
@@ -362,7 +291,7 @@ class MainMenu:
             selected = key == vehicle_id
             rect = (x + column * (column_width + 46), 127 + row * 54, column_width, 50)
             self._button(ui, "vehicle:" + key, rect, spec.name, detail="Valgt" if selected else "",
-                         active=selected, enabled=not game.editing_name)
+                         active=selected)
         top = 127 + ((len(VEHICLES) + 1) // 2) * 54 + 50
         _label(self.layer, f"Oppgrader {VEHICLES[vehicle_id].name}", (x, top), 32, heading=True)
         levels = progress.upgrades_for(vehicle_id)
@@ -376,13 +305,8 @@ class MainMenu:
             elif cost is not None:
                 sub += f" · Mangler {cost - progress.balance} mynter"
             self._button(ui, "upgrade:" + key, (x, top + 29 + index * 72, width, 66), label,
-                         sub=sub, detail=detail, enabled=affordable and not game.editing_name)
-        if game.editing_name:
-            _label(self.layer, game.name_input + "│", (87, 572), 23, GOLD)
-            self._button(ui, "name_save", (87, 601, 300, 43), "Lagre navn", size=23)
-        else:
-            self._button(ui, "name", (87, 560, 362, 48), progress.name, detail="Endre navn", size=23)
-            self._button(ui, "back", (87, 621, 220, 43), "Tilbake", size=23)
+                         sub=sub, detail=detail, enabled=affordable)
+        self._button(ui, "back", (87, 621, 220, 43), "Tilbake", size=23)
 
     def _history(self, game, ui):
         x, width = 630, 548

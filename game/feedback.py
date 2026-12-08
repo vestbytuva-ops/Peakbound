@@ -13,7 +13,7 @@ def animation_frames(path, start_size, end_size, opacity=255):
         progress = index / 15
         side = round(start_size + (end_size - start_size) * progress)
         image = pg.transform.smoothscale(source, (side, side))
-        #behold den opprinnelige fargen et øyeblikk før effekten tones ut.
+        # Behold den opprinnelige fargen et øyeblikk før effekten tones ut.
         image.set_alpha(round(opacity * min(1, (1 - progress) / 0.75)))
         frames.append(image)
     return frames
@@ -55,7 +55,6 @@ class DriveFeedback:
                 sound.set_volume(volume)
                 self.sounds[kind] = sound
             self.engine = pg.mixer.Sound(art / "engine.ogg")
-        self.reduced_motion = False
         self.sound_enabled = True
         self.particles = []
         self.trauma = 0.0
@@ -80,7 +79,7 @@ class DriveFeedback:
         if not self.sound_enabled or (rolling_speed < 3 and not pedal_down):
             self.stop_engine()
             return
-        #lar motoren høres i lav fart, også når bilen triller uten gass.
+        # La motoren høres i lav fart, også når bilen triller uten gass.
         speed_ratio = min(rolling_speed / 480, 1.0)
         self.engine.set_volume(0.075 + 0.055 * speed_ratio + 0.025 * pedal_down)
         if not self.engine.get_num_channels():
@@ -93,8 +92,6 @@ class DriveFeedback:
                 channel = self.sounds[kind].play()
                 if channel:
                     channel.set_volume(force)
-            if self.reduced_motion:
-                return
             reach = 14 + 22 * force
             for direction in (-1, 1):
                 self.particles.append(Particle(self.dust, x, y - 5, direction * reach,
@@ -108,9 +105,10 @@ class DriveFeedback:
         elif kind in self.icons:
             if self.sound_enabled and kind in self.sounds:
                 self.sounds[kind].play()
-            rise = 0 if self.reduced_motion else -24
-            self.particles.append(Particle(self.icons[kind], x, y - 27, 0, rise, 0.40))
-            if kind == "coin" and not self.reduced_motion:
+            self.particles.append(
+                Particle(self.icons[kind], x, y - 27, 0, -24, 0.40)
+            )
+            if kind == "coin":
                 for direction in (-1, 1):
                     self.particles.append(Particle(self.spark, x + direction * 5, y - 14,
                                                    direction * 15, -16, 0.22))
@@ -124,7 +122,7 @@ class DriveFeedback:
             self.trauma = max(0.0, self.trauma - 2.8 * dt)
 
     def camera_offset(self, strength):
-        if self.reduced_motion or self.trauma == 0.0:
+        if strength == 0 or self.trauma == 0.0:
             return 0.0
         wave = sin(48 * self.shake_age)
         return 5 * self.trauma ** 2 * wave * max(0, min(strength, 100)) / 100
