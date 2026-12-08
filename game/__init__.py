@@ -1,5 +1,5 @@
 """Spillpakken til Peakbound."""
 
-# Spøkelsesløp bruker samme terreng og kjørefysikk som da turen ble spilt inn.
-CURRENT_COURSE_VERSION = 6
+# Opptak beholder terrenget de ble kjørt på.
+CURRENT_COURSE_VERSION = 7
 MODES = {"free": "Fri kjøring", "post": "Fjellpost", "escape": "Flukt"}
