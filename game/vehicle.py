@@ -413,18 +413,28 @@ class Vehicle:
         x, y, angle, wheel_angle = pose
         wheel_art = self.ghost_tire if ghost else self.tire
         body_art = self.ghost_body if ghost else self.body
+        if wheels is None:
+            span_x = self.half_wheelbase * math.cos(angle)
+            span_y = self.half_wheelbase * math.sin(angle)
+            wheels = ((x - span_x, y - span_y), (x + span_x, y + span_y))
+        wheel_centers = [
+            (round(wx - camera_x), round(wy)) for wx, wy in wheels
+        ]
+        if not ghost:
+            # Festet ligger innenfor karosseriet og følger vinkelen på bilen.
+            mount_x = self.half_wheelbase - 20
+            for side, hub in zip((-1, 1), wheel_centers):
+                mount = pg.Vector2(side * mount_x, -12).rotate_rad(angle)
+                start = (round(x + mount.x - camera_x), round(y + mount.y))
+                pg.draw.line(screen, (43, 47, 51), start, hub, width=5)
+
         # Akslingen ligger 30 piksler under midten av karosseribildet.
         body_x = x + 30 * math.sin(angle) - camera_x
         body_y = y - 30 * math.cos(angle)
         body = pg.transform.rotate(body_art, -math.degrees(angle))
         screen.blit(body, body.get_rect(center=(round(body_x), round(body_y))))
         wheel = pg.transform.rotate(wheel_art, wheel_angle)
-        if wheels is None:
-            span_x = self.half_wheelbase * math.cos(angle)
-            span_y = self.half_wheelbase * math.sin(angle)
-            wheels = ((x - span_x, y - span_y), (x + span_x, y + span_y))
-        for wheel_x, wheel_y in wheels:
-            center = (round(wheel_x - camera_x), round(wheel_y))
+        for center in wheel_centers:
             screen.blit(wheel, wheel.get_rect(center=center))
 
     def draw(self, screen, camera_x=0):
