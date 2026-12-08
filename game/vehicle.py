@@ -98,12 +98,8 @@ def _vehicle_sprites(spec, wheel_radius):
 
 class Vehicle:
     # Piksler og sekunder. Juster disse verdiene for å endre kjørefølelsen.
-    GRAVITY = 620.0
-    SUSPENSION_GRAVITY = 470.0
+    GRAVITY = 470.0
     SUSPENSION_DAMPING = 5.0
-    PEDAL_TILT = 0.25
-    PEDAL_ANGLE = 0.55
-    PEDAL_TRICK_HOLD = 0.10
     BRAKE_ACCELERATION = 670.0
     REVERSE_ACCELERATION = 350.0
     REVERSE_SPEED = 190.0
@@ -114,16 +110,15 @@ class Vehicle:
     MUD_POWER_FACTOR = 0.91
     MUD_SPEED_FACTOR = 0.74
     AIR_DRAG = 0.025
-    AIR_TILT = 2.8
-    AIR_TURN_SPEED = 15.0
-    AIR_TURN_RESPONSE = 16.0
+    AIR_TORQUE = 16.0
+    MAX_SPIN = 6.9
+    SPIN_DRAG = 1.45
     INVERSE_INERTIA = 1 / 1700
     MAX_STEP = 1 / 240
 
     def __init__(
         self, x, y, vehicle_id="ridge", upgrades=None,
         course_version=CURRENT_COURSE_VERSION,
-        *, physics_version=None,
     ):
         # Bilens midtpunkt ligger i samme høyde som hjulakslingene.
         self.spec = VEHICLES[vehicle_id]
@@ -142,14 +137,6 @@ class Vehicle:
         self.landing_impact = 0.0
         self.body_contact = False
         self.head_contact = False
-        self.last_throttle = 0
-        self.air_pedal_time = None
-        version = (course_version if physics_version is None
-                   else physics_version)
-        self.pedal_physics = version >= 3
-        self.surface_physics = version >= 5
-        self.stunt_physics = version >= 6
-        self.suspension_physics = version >= 7
         self.wheel_support = pg.Vector2()
         legacy_wheels = (
             course_version == 1 and vehicle_id in ("ridge", "tinde")
@@ -168,10 +155,9 @@ class Vehicle:
         travel = self.spec.suspension_travel
         self.suspension_droop = travel * 0.44
         # I hvile bærer hver fjær halve vekten ved normal hjulhøyde.
-        self.spring_rate = (self.SUSPENSION_GRAVITY
-                            / (2 * self.suspension_droop))
+        self.spring_rate = self.GRAVITY / (2 * self.suspension_droop)
         # Den harde hjulkollisjonen stopper hjulet ved full kompresjon.
-        stop = self.suspension_droop - travel if self.suspension_physics else 0
+        stop = self.suspension_droop - travel
         self.contact_points = ((-span, stop, radius), (span, stop, radius),
                                *body_points)
         head_x, head_y = HEAD_POSITION
@@ -182,7 +168,7 @@ class Vehicle:
                        (head_y + seat_y + y - axle_y) / 2)
             for x, y in HEAD_OUTLINE
         )
-        self._update_wheel_positions()
+        self.wheels = [(self.x - span, self.y), (self.x + span, self.y)]
 
         sprites = _vehicle_sprites(self.spec, self.wheel_radius)
         self.body, self.tire, self.ghost_body, self.ghost_tire = sprites
@@ -205,25 +191,14 @@ class Vehicle:
         self.angular_velocity = 0.0
         self.head_contact = False
         self.grounded = self._resolve_contacts(terrain)
-        if self.suspension_physics:
-            supported = self._update_suspension(0, terrain)
-            self.grounded |= supported
-        else:
-            self._update_wheel_positions()
-
-    def _update_wheel_positions(self):
-        half_x = self.half_wheelbase * math.cos(self.angle)
-        half_y = self.half_wheelbase * math.sin(self.angle)
-        self.wheels = [(self.x - half_x, self.y - half_y),
-                       (self.x + half_x, self.y + half_y)]
+        self.grounded |= self._update_suspension(0, terrain)
 
     def _ground_contact(self, terrain, local_x, local_y, radius):
         # Roter kontaktpunktet med karosseriet, og finn den lokale flaten.
         offset = pg.Vector2(local_x, local_y).rotate_rad(self.angle)
         x, y = self.x + offset.x, self.y + offset.y
         gap = terrain.height_at(x) - y
-        margin = 14 if self.suspension_physics else 8
-        if gap > radius + margin:
+        if gap > radius + 14:
             return None
 
         slope = terrain.slope_at(x)
@@ -272,7 +247,7 @@ class Vehicle:
                     impulse = max(0, force) * dt
                     support += normal * impulse
                     angular_impulse += lever * impulse
-                    grounded = True
+                    grounded |= force > 0
                     self.landing_impact = max(
                         self.landing_impact, -normal_speed,
                     )
@@ -285,6 +260,7 @@ class Vehicle:
 
     def _resolve_contacts(self, terrain):
         self.wheel_support.update(0, 0)
+        self.body_contact = False
         grounded = False
         for _ in range(4):
             found_contact = False
@@ -307,12 +283,25 @@ class Vehicle:
                             self.landing_impact, -normal_speed,
                         )
                     impulse = -normal_speed / effective_mass
-                    if self.pedal_physics and index < 2:
+                    if index < 2:
                         self.wheel_support += normal * impulse
                     self.velocity += impulse * normal
                     self.angular_velocity += (
                         impulse * lever * self.INVERSE_INERTIA
                     )
+                    if index >= 2:
+                        # Friksjon bremser karosseriet når det skraper i bakken.
+                        tangent = pg.Vector2(-normal.y, normal.x)
+                        arm = offset.cross(tangent)
+                        slip = (self.velocity.dot(tangent)
+                                + arm * self.angular_velocity)
+                        mass_factor = 1 + arm * arm * self.INVERSE_INERTIA
+                        grip = 0.7 * impulse
+                        friction = max(-grip, min(grip, -slip / mass_factor))
+                        self.velocity += tangent * friction
+                        self.angular_velocity += (
+                            arm * friction * self.INVERSE_INERTIA
+                        )
                 correction = max(0, penetration - 0.18) * 0.65 / effective_mass
                 self.x += normal.x * correction
                 self.y += normal.y * correction
@@ -321,16 +310,12 @@ class Vehicle:
                 break
         return grounded
 
-    def _drive(self, dt, throttle, terrain, surface):
-        if self.pedal_physics:
-            # Trykket på hjulene fra forrige delsteg bestemmer veigrepet.
-            load = self.wheel_support.length()
-            if load <= 0:
-                return
-            tangent = pg.Vector2(-self.wheel_support.y, self.wheel_support.x)
-            tangent /= load
-        else:
-            tangent = pg.Vector2(1, terrain.slope_at(self.x)).normalize()
+    def _drive(self, dt, throttle, surface):
+        # Trykket på hjulene fra forrige delsteg bestemmer veigrepet.
+        load = self.wheel_support.length()
+        if load <= 0:
+            return
+        tangent = pg.Vector2(-self.wheel_support.y, self.wheel_support.x) / load
         speed_in_direction = self.velocity.dot(tangent) * throttle
         if speed_in_direction < -8:
             acceleration = self.BRAKE_ACCELERATION
@@ -343,64 +328,42 @@ class Vehicle:
                 strength *= self.MUD_POWER_FACTOR
             power = max(0.0, min(1.0, (limit - speed_in_direction) / 70))
             acceleration = strength * power
-            if self.pedal_physics:
-                speed_ratio = min(1.0, max(0.0, speed_in_direction / limit))
-                acceleration *= 1 - 0.20 * speed_ratio ** 2
-        if self.pedal_physics:
-            traction = load * 0.94 * self.grip
-            if surface == "ice":
-                traction *= self.ICE_GRIP_FACTOR
-            if self.stunt_physics and surface in ("ice", "mud"):
-                traction *= self.spec.loose_grip
-                if surface == "mud":
-                    traction *= self.MUD_GRIP_FACTOR
-            push = throttle * min(acceleration * dt, traction)
-            self.velocity += tangent * push
-            # Drivkraft under akslingen løfter fronten; bremsing senker den.
-            self.angular_velocity -= (
-                self.wheel_radius * push * self.INVERSE_INERTIA
-            )
-        else:
-            push = acceleration * self.grip * throttle * dt
-            self.velocity += tangent * push
+            speed_ratio = min(1.0, max(0.0, speed_in_direction / limit))
+            acceleration *= 1 - 0.20 * speed_ratio ** 2
+        traction = load * 0.94 * self.grip
+        if surface == "ice":
+            traction *= self.ICE_GRIP_FACTOR * self.spec.loose_grip
+        elif surface == "mud":
+            traction *= self.MUD_GRIP_FACTOR * self.spec.loose_grip
+        push = throttle * min(acceleration * dt, traction)
+        self.velocity += tangent * push
+        self.angular_velocity -= (
+            self.wheel_radius * push * self.INVERSE_INERTIA
+        )
 
     def _step(self, dt, throttle, tilt, terrain):
-        gravity = (self.SUSPENSION_GRAVITY if self.suspension_physics
-                   else self.GRAVITY)
-        self.velocity.y += gravity * dt
-        if self.grounded:
-            if self.stunt_physics and self.spec.downforce:
+        self.velocity.y += self.GRAVITY * dt
+        if self.grounded or self.body_contact:
+            if self.grounded and self.spec.downforce:
                 # Marktrykket øker med kvadratet av farten.
                 ratio = min(1.0, abs(self.speed) / self.spec.speed)
                 self.velocity.y += self.spec.downforce * ratio ** 2 * dt
-            surface_at = getattr(terrain, "surface_at", None)
-            surface = (
-                surface_at(self.x)
-                if surface_at and self.surface_physics else "normal"
-            )
-            if throttle:
-                self._drive(dt, throttle, terrain, surface)
+            surface = terrain.surface_at(self.x)
+            if self.grounded and throttle:
+                self._drive(dt, throttle, surface)
             rolling_drag = self.SURFACE_DRAG.get(surface, self.ROLLING_DRAG)
             self.velocity *= math.exp(-rolling_drag * dt)
-            rotation_drag = 0.8 if self.suspension_physics else 3.6
-            self.angular_velocity *= math.exp(-rotation_drag * dt)
+            self.angular_velocity *= math.exp(-0.8 * dt)
         else:
             self.velocity *= math.exp(-self.AIR_DRAG * dt)
-            if self.stunt_physics:
-                # Rotasjonen bremser når spilleren slipper tasten.
-                target = tilt * self.AIR_TURN_SPEED
-                if abs(tilt) == self.PEDAL_TILT and tilt * self.angle > 0:
-                    # Et kort pedaltrykk justerer balansen.
-                    target *= max(0, 1 - abs(self.angle) / self.PEDAL_ANGLE)
-                response = 1 - math.exp(-self.AIR_TURN_RESPONSE * dt)
-                self.angular_velocity += (
-                    target - self.angular_velocity
-                ) * response
-            else:
-                self.angular_velocity += tilt * self.AIR_TILT * dt
-                self.angular_velocity *= math.exp(-0.55 * dt)
-        if self.grounded or not self.stunt_physics:
-            self.angular_velocity = max(-4.0, min(4.0, self.angular_velocity))
+            # Pedalen endrer rotasjonsfarten. Motsatt pedal bremser spinnet.
+            torque = self.AIR_TORQUE
+            if tilt * self.angular_velocity < 0:
+                torque *= 1.8
+            spin = self.angular_velocity + tilt * torque * dt
+            spin *= math.exp(-self.SPIN_DRAG * dt)
+            self.angular_velocity = max(-self.MAX_SPIN,
+                                        min(self.MAX_SPIN, spin))
 
         self.x += self.velocity.x * dt
         self.y += self.velocity.y * dt
@@ -408,31 +371,20 @@ class Vehicle:
         # Sjekk før hjul og karosseri flyttes ut av underlaget.
         self.head_contact = self._head_touches_ground(terrain)
         self.grounded = self._resolve_contacts(terrain)
-        if self.suspension_physics:
-            supported = self._update_suspension(dt, terrain)
-            self.grounded |= supported
+        self.grounded |= self._update_suspension(dt, terrain)
 
         if self.grounded:
             tangent = pg.Vector2(1, terrain.slope_at(self.x)).normalize()
             self.wheel_speed = self.velocity.dot(tangent)
+        elif throttle:
+            target = self.drive_speed if throttle > 0 else -self.REVERSE_SPEED
+            change = self.BRAKE_ACCELERATION * dt
+            self.wheel_speed += max(-change,
+                                    min(change, target - self.wheel_speed))
         else:
             self.wheel_speed *= math.exp(-0.15 * dt)
         wheel_turn = math.degrees(self.wheel_speed * dt / self.wheel_radius)
         self.wheel_angle = (self.wheel_angle - wheel_turn) % 360
-
-    def _pedal_pitch(self, throttle, dt):
-        # Slipp og trykk i lufta for å styre en hel salto med pedalene.
-        if self.grounded or throttle == 0:
-            self.air_pedal_time = None
-        elif throttle != self.last_throttle:
-            self.air_pedal_time = 0.0
-        self.last_throttle = throttle
-
-        if self.air_pedal_time is not None:
-            self.air_pedal_time += dt
-            if self.air_pedal_time >= self.PEDAL_TRICK_HOLD:
-                return -throttle
-        return -throttle * self.PEDAL_TILT
 
     def update(self, dt, keys, terrain):
         gas = keys[pg.K_d] or keys[pg.K_RIGHT]
@@ -441,14 +393,9 @@ class Vehicle:
         nose_down = keys[pg.K_e] or keys[pg.K_DOWN]
         nose_up = keys[pg.K_q] or keys[pg.K_UP]
         tilt = int(nose_down) - int(nose_up)
-        if self.suspension_physics:
-            pedal_tilt = self._pedal_pitch(throttle, dt)
-            if not (nose_up or nose_down):
-                tilt = pedal_tilt
-        elif self.pedal_physics and not self.stunt_physics and tilt == 0:
+        if not (nose_up or nose_down):
             tilt = -throttle
         self.landing_impact = 0.0
-        self.body_contact = False
         self.head_contact = False
 
         # Små tidssteg gjør landingene stabile også ved lav bildefrekvens.
@@ -458,8 +405,6 @@ class Vehicle:
             self._step(step, throttle, tilt, terrain)
             remaining -= step
         self.angle = (self.angle + math.pi) % math.tau - math.pi
-        if not self.suspension_physics:
-            self._update_wheel_positions()
 
     def pose(self):
         return self.x, self.y, self.angle, self.wheel_angle

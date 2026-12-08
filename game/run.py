@@ -3,7 +3,6 @@ from math import cos
 
 import pygame as pg
 
-from game import CURRENT_COURSE_VERSION
 from game.cargo import Cargo
 from game.chase import Chase
 from game.progress import UPGRADE_COSTS
@@ -42,7 +41,6 @@ class Run:
         self.vehicle = Vehicle(
             START_X, terrain.height_at(START_X), vehicle_id, upgrades,
             course_version=terrain.course_version,
-            physics_version=CURRENT_COURSE_VERSION,
         )
         self.vehicle.snap_to_ground(terrain)
         self.capacity = 60 + 12 * upgrades.get("tank", 0)
