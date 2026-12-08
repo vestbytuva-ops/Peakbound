@@ -86,9 +86,7 @@ class MainMenu:
         gear = pg.image.load(ASSETS / "menu" / "button-settings.png").convert_alpha()
         self.icons["settings"] = pg.transform.smoothscale(gear, (64, 64))
         self.button_icons = {}
-        for action, page in (("route", "route"), ("garage", "garage"), ("history", "history"),
-                             ("settings", "settings")):
-            art = self.icons[page]
+        for action, art in self.icons.items():
             bounds = art.get_bounding_rect()
             size = bounds.fit(pg.Rect(0, 0, 29, 29)).size
             self.button_icons[action] = pg.transform.smoothscale(art.subsurface(bounds), size)
