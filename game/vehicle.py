@@ -105,8 +105,7 @@ class Vehicle:
     REVERSE_SPEED = 190.0
     ROLLING_DRAG = 0.08
     SURFACE_DRAG = {"ice": 0.025, "mud": 0.30}
-    ICE_GRIP_FACTOR = 0.43
-    MUD_GRIP_FACTOR = 0.63
+    SURFACE_GRIP = {"ice": 0.43, "mud": 0.63}
     MUD_POWER_FACTOR = 0.91
     MUD_SPEED_FACTOR = 0.74
     AIR_DRAG = 0.025
@@ -138,6 +137,7 @@ class Vehicle:
         self.body_contact = False
         self.head_contact = False
         self.wheel_support = pg.Vector2()
+        self.wheel_loads = [0.0, 0.0]
         legacy_wheels = (
             course_version == 1 and vehicle_id in ("ridge", "tinde")
         )
@@ -225,7 +225,8 @@ class Vehicle:
         support = pg.Vector2()
         angular_impulse = 0.0
         grounded = False
-        for base_x in (-self.half_wheelbase, self.half_wheelbase):
+        for index, base_x in enumerate((-self.half_wheelbase,
+                                        self.half_wheelbase)):
             contact = self._ground_contact(
                 terrain, base_x, self.suspension_droop, self.wheel_radius,
             )
@@ -245,6 +246,7 @@ class Vehicle:
                     force = (self.spring_rate * compression
                              - self.SUSPENSION_DAMPING * normal_speed)
                     impulse = max(0, force) * dt
+                    self.wheel_loads[index] += impulse
                     support += normal * impulse
                     angular_impulse += lever * impulse
                     grounded |= force > 0
@@ -260,6 +262,7 @@ class Vehicle:
 
     def _resolve_contacts(self, terrain):
         self.wheel_support.update(0, 0)
+        self.wheel_loads = [0.0, 0.0]
         self.body_contact = False
         grounded = False
         for _ in range(4):
@@ -285,6 +288,7 @@ class Vehicle:
                     impulse = -normal_speed / effective_mass
                     if index < 2:
                         self.wheel_support += normal * impulse
+                        self.wheel_loads[index] += impulse
                     self.velocity += impulse * normal
                     self.angular_velocity += (
                         impulse * lever * self.INVERSE_INERTIA
@@ -310,7 +314,7 @@ class Vehicle:
                 break
         return grounded
 
-    def _drive(self, dt, throttle, surface):
+    def _drive(self, dt, throttle, terrain, surface):
         # Trykket på hjulene fra forrige delsteg bestemmer veigrepet.
         load = self.wheel_support.length()
         if load <= 0:
@@ -330,11 +334,14 @@ class Vehicle:
             acceleration = strength * power
             speed_ratio = min(1.0, max(0.0, speed_in_direction / limit))
             acceleration *= 1 - 0.20 * speed_ratio ** 2
-        traction = load * 0.94 * self.grip
-        if surface == "ice":
-            traction *= self.ICE_GRIP_FACTOR * self.spec.loose_grip
-        elif surface == "mud":
-            traction *= self.MUD_GRIP_FACTOR * self.spec.loose_grip
+        # Forhjulet kan være på is mens bakhjulet fortsatt står på grus.
+        traction = 0.0
+        for (x, _), wheel_load in zip(self.wheels, self.wheel_loads):
+            material = terrain.surface_at(x)
+            grip = self.grip
+            if material in self.SURFACE_GRIP:
+                grip *= self.SURFACE_GRIP[material] * self.spec.loose_grip
+            traction += 0.94 * wheel_load * grip
         push = throttle * min(acceleration * dt, traction)
         self.velocity += tangent * push
         self.angular_velocity -= (
@@ -350,7 +357,7 @@ class Vehicle:
                 self.velocity.y += self.spec.downforce * ratio ** 2 * dt
             surface = terrain.surface_at(self.x)
             if self.grounded and throttle:
-                self._drive(dt, throttle, surface)
+                self._drive(dt, throttle, terrain, surface)
             rolling_drag = self.SURFACE_DRAG.get(surface, self.ROLLING_DRAG)
             self.velocity *= math.exp(-rolling_drag * dt)
             self.angular_velocity *= math.exp(-0.8 * dt)
