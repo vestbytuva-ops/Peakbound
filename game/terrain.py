@@ -107,6 +107,13 @@ PROGRESSION_ROAD_PROFILE = (
     (4780, 367, 1 / 210), (5260, 526, -1 / 290), (5690, 418, 1 / 207), (6020, 505, 0),
 )
 PROGRESSION_ROAD_X = tuple(point[0] for point in PROGRESSION_ROAD_PROFILE)
+# Et tidlig hopp lar spilleren øve på å balansere bilen.
+STARTER_ROAD_PROFILE = (
+    *PROGRESSION_ROAD_PROFILE[:2],
+    (925, 393, 1 / 120), (1380, 535, -1 / 300),
+    *PROGRESSION_ROAD_PROFILE[4:],
+)
+STARTER_ROAD_X = tuple(point[0] for point in STARTER_ROAD_PROFILE)
 PROGRESSION_HEIGHT = {
     START_WORLD: (0.64, 0.70, 5500),
     "kilimanjaro": (1.00, 1.05, 4500),
@@ -143,15 +150,14 @@ def _curve(start, end):
     )
 
 
-MOUNTAIN_ROAD_CURVES = tuple(
-    _curve(a, b) for a, b in zip(MOUNTAIN_ROAD_PROFILE, MOUNTAIN_ROAD_PROFILE[1:])
-)
-CHALLENGE_ROAD_CURVES = tuple(
-    _curve(a, b) for a, b in zip(CHALLENGE_ROAD_PROFILE, CHALLENGE_ROAD_PROFILE[1:])
-)
-PROGRESSION_ROAD_CURVES = tuple(
-    _curve(a, b) for a, b in zip(PROGRESSION_ROAD_PROFILE, PROGRESSION_ROAD_PROFILE[1:])
-)
+def _road_curves(points):
+    return tuple(_curve(a, b) for a, b in zip(points, points[1:]))
+
+
+MOUNTAIN_ROAD_CURVES = _road_curves(MOUNTAIN_ROAD_PROFILE)
+CHALLENGE_ROAD_CURVES = _road_curves(CHALLENGE_ROAD_PROFILE)
+PROGRESSION_ROAD_CURVES = _road_curves(PROGRESSION_ROAD_PROFILE)
+STARTER_ROAD_CURVES = _road_curves(STARTER_ROAD_PROFILE)
 
 
 def _start_x(world_id):
@@ -180,6 +186,8 @@ def _generated_curve(world_id, index):
 
 def _curve_at(world_id, x, course_version):
     if world_id == START_WORLD and x < MOUNTAIN_ROAD_X[-1]:
+        if course_version >= 7:
+            return STARTER_ROAD_CURVES[bisect_right(STARTER_ROAD_X, x) - 1]
         if course_version >= 5:
             return PROGRESSION_ROAD_CURVES[bisect_right(PROGRESSION_ROAD_X, x) - 1]
         if course_version >= 4:
