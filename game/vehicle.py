@@ -30,6 +30,8 @@ class VehicleSpec:
     half_wheelbase: float = 40
     driver_offset: tuple[int, int] = (0, 0)
     outline_contacts: tuple[tuple[float, float, float], ...] = ()
+    loose_grip: float = 1.0
+    downforce: float = 0.0
 
     def speed_for_engine(self, level):
         return self.speed + 18 * level
@@ -38,23 +40,25 @@ class VehicleSpec:
 VEHICLES = {
     "ridge": VehicleSpec(
         "Ridge", "Car.png", "Tire.png", (128, 112), 13,
-        "Lett bil med høy toppfart.", 470, 510, 1.0, 1.0,
+        "Lavt forbruk og jevne kjøreegenskaper.", 470, 510, 1.0, 1.0,
     ),
     "tinde": VehicleSpec(
         "Tinde", "car-monster.png", "car-monster-tire.png", (130, 99), 20,
-        "Sterk i bakker. Bruker mer drivstoff.", 565, 465, 1.20, 1.16,
+        "Sterk i bakker, men bruker mer drivstoff.", 565, 465, 1.20, 1.16,
+        loose_grip=1.10,
     ),
     "rally": VehicleSpec(
         "Rally", "car-rallycar.png", "car_gravel_tire.png", (129, 92), 14,
-        "Godt grep og rask akselerasjon.", 525, 495, 1.24, 1.04,
-        half_wheelbase=39, driver_offset=(-2, 2),
+        "Best grep på is og gjørme.", 525, 495, 1.24, 1.04,
+        half_wheelbase=39, driver_offset=(-2, 2), loose_grip=1.40,
         outline_contacts=((-60, -4, 0), (57, -5, 0), (-61, -42, 2),
                           (-12, -44, 9), (17, -33, 1)),
     ),
     "formel": VehicleSpec(
         "Formel", "car-racecar.png", "car_formula_tire.png", (126, 86), 14,
-        "Høy toppfart. Mindre grep i bratte bakker.", 495, 590, 0.88, 1.10,
-        half_wheelbase=37, driver_offset=(23, 14),
+        "Høy fart og mer marktrykk når farten øker.", 495, 590, 0.88, 1.10,
+        half_wheelbase=37, driver_offset=(23, 14), loose_grip=0.90,
+        downforce=300,
         outline_contacts=((-58, -26, 0), (50, -1, 0), (-61, -35, 1),
                           (3, -36, 8), (22, -11, 1)),
     ),
@@ -99,6 +103,7 @@ class Vehicle:
     ROLLING_DRAG = 0.08
     SURFACE_DRAG = {"ice": 0.025, "mud": 0.30}
     ICE_GRIP_FACTOR = 0.43
+    MUD_GRIP_FACTOR = 0.63
     MUD_POWER_FACTOR = 0.91
     MUD_SPEED_FACTOR = 0.74
     AIR_DRAG = 0.025
@@ -280,6 +285,10 @@ class Vehicle:
             traction = load * 0.94 * self.grip
             if surface == "ice":
                 traction *= self.ICE_GRIP_FACTOR
+            if self.stunt_physics and surface in ("ice", "mud"):
+                traction *= self.spec.loose_grip
+                if surface == "mud":
+                    traction *= self.MUD_GRIP_FACTOR
             push = throttle * min(acceleration * dt, traction)
             self.velocity += tangent * push
             # Drivkraft under akslingen løfter fronten; bremsing senker den.
@@ -293,6 +302,10 @@ class Vehicle:
     def _step(self, dt, throttle, tilt, terrain):
         self.velocity.y += self.GRAVITY * dt
         if self.grounded:
+            if self.stunt_physics and self.spec.downforce:
+                # Marktrykket øker med kvadratet av farten.
+                ratio = min(1.0, abs(self.speed) / self.spec.speed)
+                self.velocity.y += self.spec.downforce * ratio ** 2 * dt
             surface_at = getattr(terrain, "surface_at", None)
             surface = (
                 surface_at(self.x)
