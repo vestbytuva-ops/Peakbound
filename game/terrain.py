@@ -158,6 +158,11 @@ MOUNTAIN_ROAD_CURVES = _road_curves(MOUNTAIN_ROAD_PROFILE)
 CHALLENGE_ROAD_CURVES = _road_curves(CHALLENGE_ROAD_PROFILE)
 PROGRESSION_ROAD_CURVES = _road_curves(PROGRESSION_ROAD_PROFILE)
 STARTER_ROAD_CURVES = _road_curves(STARTER_ROAD_PROFILE)
+# Et lengre svev på første rygg gir tid til å rette opp eller ta en salto.
+JUMP_ROAD_CURVES = _road_curves((
+    *STARTER_ROAD_PROFILE[:2], (925, 285, 1 / 85), (1380, 545, -1 / 330),
+    *STARTER_ROAD_PROFILE[4:],
+))
 
 
 def _start_x(world_id):
@@ -187,7 +192,9 @@ def _generated_curve(world_id, index):
 def _curve_at(world_id, x, course_version):
     if world_id == START_WORLD and x < MOUNTAIN_ROAD_X[-1]:
         if course_version >= 7:
-            return STARTER_ROAD_CURVES[bisect_right(STARTER_ROAD_X, x) - 1]
+            curves = (JUMP_ROAD_CURVES if course_version >= 8
+                      else STARTER_ROAD_CURVES)
+            return curves[bisect_right(STARTER_ROAD_X, x) - 1]
         if course_version >= 5:
             return PROGRESSION_ROAD_CURVES[bisect_right(PROGRESSION_ROAD_X, x) - 1]
         if course_version >= 4:
