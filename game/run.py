@@ -65,6 +65,10 @@ class Run:
         self.recorder = ReplayRecorder()
         self.recorder.capture(0, self.vehicle.pose())
 
+    @property
+    def current_distance(self):
+        return (self.vehicle.x - START_X) / PIXELS_PER_METRE
+
     def _spawn_sector(self, sector):
         base = sector * SECTOR_WIDTH
         items = []
@@ -157,8 +161,7 @@ class Run:
         car = self.vehicle
         car.update(dt, keys, self.terrain)
         self.elapsed += dt
-        distance = (car.x - START_X) / PIXELS_PER_METRE
-        self.distance = max(self.distance, distance)
+        self.distance = max(self.distance, self.current_distance)
         # Mål vinkelen mot bakken, slik at en bratt bakke kan kjøres normalt.
         on_roof = car.body_contact and (
             cos(car.angle - atan(self.terrain.slope_at(car.x))) < -0.5

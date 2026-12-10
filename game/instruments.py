@@ -56,7 +56,8 @@ class Instruments:
         distance_y = floor - 120
         coins_y = floor - 49
         screen.blit(self.distance_icon, self.distance_icon.get_rect(midleft=(info_x, distance_y)))
-        self._readout(screen, text, f"{int(run.distance)} m", (info_x + 73, distance_y), 25)
+        self._readout(screen, text, f"{int(run.current_distance)} m",
+                      (info_x + 73, distance_y), 25)
         amount = self._readout(screen, text, format_currency(run.coins),
                                (left - 12, coins_y), 23, GOLD, "midright")
         icon = self.coin_icon.get_rect(midright=(amount.left - 8, coins_y))
