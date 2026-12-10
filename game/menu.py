@@ -61,19 +61,13 @@ class MainMenu:
             ui.text(screen, heading, (x, 175), 24, bold=True, anchor="center")
         for index, (key, price) in enumerate(WORLD_PRICES.items()):
             owned = progress.is_world_unlocked(key)
-            world = WORLDS[key]
-            label = f"{world.name} · {world.difficulty}"
-            if not owned:
-                label = f"Lås opp {label} · {format_currency(price)}"
             action = ("world:" if owned else "unlock:") + key
-            self._add(ui, action, label, 204 + 53 * index, x=left,
-                      width=480, height=44, active=key == game.world_id,
+            self._add(ui, action, WORLDS[key].name, 204 + 53 * index, x=left,
+                      height=44, active=key == game.world_id,
                       enabled=owned or price <= progress.balance)
         for index, (mode, label) in enumerate(MODES.items()):
             self._add(ui, "mode:" + mode, label, 204 + 53 * index, x=right,
                       height=44, active=game.mode == mode)
-        ui.text(screen, format_currency(progress.balance), (left, 451),
-                20, MUTED, anchor="center")
         car = VEHICLES[game.vehicle_id].name
         self._add(ui, "garage", f"Garasje · {car}", 378, x=right)
         self._add(ui, "history", "Tidligere turer", 442, x=right)
