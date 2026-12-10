@@ -12,15 +12,6 @@ def fit_viewport(size):
     return pg.Rect(0, 0, WIDTH, HEIGHT).fit(pg.Rect((0, 0), size))
 
 
-def game_event(event, viewport):
-    if event.type not in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP):
-        return event
-    x, y = event.pos
-    position = ((x - viewport.x) * WIDTH // max(1, viewport.width),
-                (y - viewport.y) * HEIGHT // max(1, viewport.height))
-    return pg.event.Event(event.type, {**event.dict, "pos": position})
-
-
 def main():
     pg.init()
     try:
@@ -33,7 +24,7 @@ def main():
             dt = clock.tick(FPS) / 1000
             viewport = fit_viewport(window.get_size())
             for event in pg.event.get():
-                game.handle_event(game_event(event, viewport))
+                game.handle_event(event)
                 if not game.running:
                     break
             if not game.running:
