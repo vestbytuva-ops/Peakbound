@@ -6,7 +6,6 @@ from game.run import GIFT_CAPACITY, PIXELS_PER_METRE
 
 MAX_SPEED = 120
 PAPER = (246, 241, 222)
-MUTED = (191, 206, 201)
 GREEN = (181, 226, 146)
 GOLD = (241, 197, 103)
 RED = (247, 126, 109)
@@ -58,8 +57,7 @@ class Instruments:
         screen.blit(self.distance_icon, self.distance_icon.get_rect(midleft=(info_x, distance_y)))
         self._readout(screen, text, f"{int(run.distance)} m", (info_x + 73, distance_y), 25)
         screen.blit(self.coin_icon, self.coin_icon.get_rect(midleft=(info_x, coins_y)))
-        self._readout(screen, text, f"{run.coins}", (info_x + 73, coins_y - 12), 23, GOLD)
-        self._readout(screen, text, f"{run.score} poeng", (info_x + 73, coins_y + 15), 16, MUTED)
+        self._readout(screen, text, f"{run.coins}", (info_x + 73, coins_y), 23, GOLD)
 
         tank_x = left + self.face.get_width() + 7
         tank_y = floor - 120

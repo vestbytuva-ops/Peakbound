@@ -67,10 +67,6 @@ class Run:
         self.recorder = ReplayRecorder()
         self.recorder.capture(0, self.vehicle.pose())
 
-    @property
-    def score(self):
-        return int(self.distance) + self.coins * 5
-
     def _spawn_sector(self, sector):
         base = sector * SECTOR_WIDTH
         items = []

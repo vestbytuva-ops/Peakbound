@@ -51,10 +51,6 @@ class RunRecord:
     created: str
     course_version: int = 1
 
-    @property
-    def score(self):
-        return int(self.distance) + self.coins * 5
-
 
 @dataclass(frozen=True)
 class RunTotals:
@@ -124,9 +120,13 @@ def _read_record(raw):
 
 
 def _ranking(record):
-    if record.mode.casefold() in POST_MODES:
-        return (record.deliveries, record.distance, record.score)
-    return (record.distance, record.score)
+    deliveries = record.deliveries if record.mode.casefold() in POST_MODES else 0
+    return deliveries, record.distance
+
+
+def _best_run(records):
+    # Turene ligger nyest først. Sjekk den eldste først ved likt resultat.
+    return max(reversed(records), key=_ranking, default=None)
 
 
 def _retain_runs(records):
@@ -137,7 +137,7 @@ def _retain_runs(records):
     kept_ids = set()
     for group in groups.values():
         kept_ids.update(record.id for record in group[:RECENT_RUNS])
-        kept_ids.add(max(group, key=_ranking).id)
+        kept_ids.add(_best_run(group).id)
     return [record for record in records if record.id in kept_ids]
 
 
@@ -303,7 +303,7 @@ class ProgressStore:
         return [record for record in self._runs if record.world == world and record.mode == mode]
 
     def best(self, world, mode):
-        return max(self.records(world, mode), key=_ranking, default=None)
+        return _best_run(self.records(world, mode))
 
     @property
     def last_run(self):

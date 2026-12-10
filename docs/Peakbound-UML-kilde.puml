@@ -58,7 +58,6 @@ class RunRecord #FFF3DE {
   +seconds: float
   +coins: int
   +deliveries: int
-  +score: int {readOnly}
 }
 class ReplayRecorder #FFF3DE {
   +interval: float

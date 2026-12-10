@@ -146,10 +146,10 @@ class UI:
         x = self.center_x
         self.text(screen, "Resultat", (x, 70), 48, bold=True, anchor="midtop")
         self.text(screen, f"{run.distance:.0f} m", (x, 196), 66, bold=True, anchor="center")
-        score = f"{run.score} poeng · +{run.coins} mynter"
+        earnings = f"+{run.coins} mynter"
         if run.mode == "post":
-            score += f" · {run.deliveries} levert"
-        self.text(screen, score, (x, 253), 23, MUTED, anchor="center")
+            earnings += f" · {run.deliveries} levert"
+        self.text(screen, earnings, (x, 253), 23, MUTED, anchor="center")
         if game.pending_save:
             self.text(screen, "Turen kunne ikke lagres", (x, 296), 20, anchor="center")
             actions = [("retry_save", "Prøv å lagre igjen"), ("discard_run", "Gå til meny uten å lagre")]
