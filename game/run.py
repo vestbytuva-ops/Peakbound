@@ -7,7 +7,7 @@ from game.cargo import Cargo
 from game.chase import Chase
 from game.progress import UPGRADE_COSTS
 from game.replay import ReplayRecorder
-from game.vehicle import Vehicle
+from game.vehicle import HEAD_CRASH, Vehicle
 
 
 START_X = 150
@@ -19,7 +19,6 @@ GIFT_CAPACITY = 2
 HARD_LANDING = 195
 MIN_LANDING_AIRTIME = 0.12
 MIN_LANDING_IMPACT = 70  # Innkommende fart mot bakken i piksler per sekund.
-HEAD_CRASH = "Føreren traff bakken med hodet"
 CHASE_CAUGHT = "Skjelettene tok deg"
 GIFTS_LOST = "Du mistet alle gavene"
 
@@ -149,15 +148,24 @@ class Run:
     def step(self, dt, keys):
         if self.reason:
             return
-        self.vehicle.update(dt, keys, self.terrain)
+        car = self.vehicle
+        car.update(dt, keys, self.terrain)
         self.elapsed += dt
-        self.distance = max(self.distance, (self.vehicle.x - START_X) / PIXELS_PER_METRE)
-        self.pedal_down = keys[pg.K_d] or keys[pg.K_RIGHT] or keys[pg.K_a] or keys[pg.K_LEFT]
-        burn = (0.8 + 1.8 * self.pedal_down) * self.vehicle.spec.fuel_use
+        distance = (car.x - START_X) / PIXELS_PER_METRE
+        self.distance = max(self.distance, distance)
+        self.recorder.capture(self.elapsed, car.pose())
+        if car.crash_reason:
+            self.reason = car.crash_reason
+            return
+
+        self.pedal_down = (
+            keys[pg.K_d] or keys[pg.K_RIGHT]
+            or keys[pg.K_a] or keys[pg.K_LEFT]
+        )
+        burn = (0.8 + 1.8 * self.pedal_down) * car.spec.fuel_use
         self.fuel = max(0, self.fuel - burn * dt)
         self._collect()
         self._update_landing(dt)
-        car = self.vehicle
         if self.mode == "post":
             if self.cargo and self.package_health and self.cargo.update(dt, car):
                 self.package_health -= 1
@@ -175,4 +183,3 @@ class Run:
             self.reason = "Tom for drivstoff"
         elif caught:
             self.reason = CHASE_CAUGHT
-        self.recorder.capture(self.elapsed, car.pose())

@@ -11,6 +11,9 @@ from game.paths import ASSETS
 HEAD_POSITION = (84, -18)
 # Punkter langs den synlige kanten av driver-head.png, før bildet halveres.
 HEAD_OUTLINE = ((4, 32), (12, 12), (25, 1), (43, 0), (49, 5), (56, 20), (57, 24))
+HEAD_CRASH = "Føreren traff bakken med hodet"
+CHASSIS_CRASH = "Karosseriet traff bakken for hardt"
+LANDING_CRASH = "Bilen traff bakken for hardt"
 
 
 @dataclass(frozen=True)
@@ -91,6 +94,14 @@ class Vehicle:
     PEDAL_TILT_ACCELERATION = 2.8
     FLIP_ACCELERATION = 43.0
     MAX_FLIP_SPEED = 12.5
+    AIR_TURN_ACCELERATION = 50.0
+    AIR_TURN_SPEED = 15.0
+    AIR_TURN_DRAG = 1.2
+    TIRE_REBOUND = 0.07
+    CHASSIS_CRASH_SPEED = 225.0
+    BAD_LANDING_SPEED = 235.0
+    HARD_IMPACT_SPEED = 510.0
+    MIN_LANDING_ALIGNMENT = math.cos(math.radians(62))
     SURFACE_GRIP = {"ice": ICE_GRIP_FACTOR, "mud": 0.78}
     INVERSE_INERTIA = 1 / 1700
     MAX_STEP = 1 / 240
@@ -113,9 +124,11 @@ class Vehicle:
         self.landing_impact = 0.0
         self.body_contact = False
         self.head_contact = False
+        self.crash_reason = None
         self.pedal_physics = course_version >= 3
         self.surface_physics = course_version >= 5
         self.improved_physics = course_version >= 9
+        self.landing_physics = course_version >= 11
         self.wheel_support = pg.Vector2()
         self.wheel_impulses = [0.0, 0.0]
         legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "tinde")
@@ -153,6 +166,7 @@ class Vehicle:
         self.velocity.update(0, 0)
         self.angular_velocity = 0.0
         self.head_contact = False
+        self.crash_reason = None
         self.grounded = self._resolve_contacts(terrain)
         self._update_wheel_positions()
 
@@ -186,6 +200,24 @@ class Vehicle:
                 return True
         return False
 
+    def _check_impact(self, wheel_contact, normal, speed):
+        if self.crash_reason:
+            return
+        if not wheel_contact:
+            if speed >= self.CHASSIS_CRASH_SPEED:
+                self.crash_reason = CHASSIS_CRASH
+            return
+        # Det andre hjulet kan treffe hardt etter at det første har landet.
+        if speed >= self.HARD_IMPACT_SPEED:
+            self.crash_reason = LANDING_CRASH
+            return
+        if self.grounded or speed < self.BAD_LANDING_SPEED:
+            return
+        # Vinkelen måles mot bakken der hjulet treffer, også i bakker.
+        roof_direction = pg.Vector2(0, -1).rotate_rad(self.angle)
+        if roof_direction.dot(normal) < self.MIN_LANDING_ALIGNMENT:
+            self.crash_reason = LANDING_CRASH
+
     def _resolve_contacts(self, terrain):
         self.wheel_support.update(0, 0)
         self.wheel_impulses[:] = (0.0, 0.0)
@@ -201,18 +233,25 @@ class Vehicle:
                 if contact is None:
                     continue
                 found_contact = True
-                grounded |= index < 2
-                self.body_contact |= index >= 2
+                wheel_contact = index < 2
+                grounded |= wheel_contact
+                self.body_contact |= not wheel_contact
                 offset, normal, penetration = contact
                 lever = offset.cross(normal)
                 effective_mass = 1 + lever * lever * self.INVERSE_INERTIA
                 # Bakken skyver bilen ut ved treff, men kan ikke dra den ned.
                 normal_speed = self.velocity.dot(normal) + lever * self.angular_velocity
                 if normal_speed < 0:
-                    if index < 2:
+                    if wheel_contact:
                         self.landing_impact = max(self.landing_impact, -normal_speed)
                     impulse = -normal_speed / effective_mass
-                    if self.pedal_physics and index < 2:
+                    if self.landing_physics:
+                        self._check_impact(
+                            wheel_contact, normal, -normal_speed,
+                        )
+                        if wheel_contact and not self.grounded:
+                            impulse *= 1 + self.TIRE_REBOUND
+                    if self.pedal_physics and wheel_contact:
                         self.wheel_support += normal * impulse
                         if self.improved_physics:
                             self.wheel_impulses[index] += impulse
@@ -284,12 +323,22 @@ class Vehicle:
                 self._drive(dt, throttle, terrain, surface)
             rolling_drag = self.SURFACE_DRAG.get(surface, self.ROLLING_DRAG)
             self.velocity *= math.exp(-rolling_drag * dt)
-            self.angular_velocity *= math.exp(-3.6 * dt)
+            angular_drag = 3.6
+            if self.landing_physics and not all(self.wheel_impulses):
+                # Med bare ett hjul på bakken kan bilen lettere vippe.
+                angular_drag = 1.8
+            self.angular_velocity *= math.exp(-angular_drag * dt)
         else:
             self.velocity *= math.exp(-self.AIR_DRAG * dt)
             self.angular_velocity += tilt_acceleration * dt
-            self.angular_velocity *= math.exp(-0.55 * dt)
-        limit = self.MAX_FLIP_SPEED if self.improved_physics else 4.0
+            angular_drag = (
+                self.AIR_TURN_DRAG if self.landing_physics else 0.55
+            )
+            self.angular_velocity *= math.exp(-angular_drag * dt)
+        if self.landing_physics:
+            limit = self.AIR_TURN_SPEED
+        else:
+            limit = self.MAX_FLIP_SPEED if self.improved_physics else 4.0
         self.angular_velocity = max(-limit, min(limit, self.angular_velocity))
 
         self.x += self.velocity.x * dt
@@ -297,6 +346,8 @@ class Vehicle:
         self.angle += self.angular_velocity * dt
         # Sjekk før hjul og karosseri flyttes ut av underlaget.
         self.head_contact = self._head_touches_ground(terrain)
+        if self.landing_physics and self.head_contact:
+            self.crash_reason = HEAD_CRASH
         self.grounded = self._resolve_contacts(terrain)
 
         if self.grounded:
@@ -307,12 +358,18 @@ class Vehicle:
         self.wheel_angle = (self.wheel_angle - math.degrees(self.wheel_speed * dt / self.wheel_radius)) % 360
 
     def update(self, dt, keys, terrain):
+        if self.crash_reason:
+            return
         gas = keys[pg.K_d] or keys[pg.K_RIGHT]
         reverse = keys[pg.K_a] or keys[pg.K_LEFT]
         throttle = int(gas) - int(reverse)
-        tilt = int(keys[pg.K_e] or keys[pg.K_DOWN]) - int(keys[pg.K_q] or keys[pg.K_UP])
+        frontflip = keys[pg.K_e] or keys[pg.K_DOWN]
+        backflip = keys[pg.K_q] or keys[pg.K_UP]
+        tilt = int(frontflip) - int(backflip)
         if self.pedal_physics and tilt == 0:
             tilt_acceleration = -throttle * self.PEDAL_TILT_ACCELERATION
+        elif self.landing_physics:
+            tilt_acceleration = tilt * self.AIR_TURN_ACCELERATION
         elif self.improved_physics:
             tilt_acceleration = tilt * self.FLIP_ACCELERATION
         else:
@@ -323,7 +380,11 @@ class Vehicle:
 
         # Små tidssteg gjør landingene stabile også ved lav bildefrekvens.
         remaining = max(0.0, min(dt, 0.05))
-        while remaining > 1e-9 and not self.head_contact:
+        while (
+            remaining > 1e-9
+            and not self.head_contact
+            and not self.crash_reason
+        ):
             step = min(remaining, self.MAX_STEP)
             self._step(step, throttle, tilt_acceleration, terrain)
             remaining -= step
