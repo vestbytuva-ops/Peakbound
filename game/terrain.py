@@ -17,6 +17,7 @@ PLANK_WIDTH = 64
 BRIDGE_APPROACH = 160
 EDGE_STEPS = 24
 VARIED_ROUTE_VERSION = 10
+WEATHER_ROUTE_VERSION = 12
 START_WORLD = "fjellveien"
 WORLD_PRICES = {START_WORLD: 0, "kilimanjaro": 100, "everest": 250, "k2": 500}
 ROAD_LEVEL = 505
@@ -119,6 +120,30 @@ SECTION_PROFILES = {
     "mud": ((0.18, -23), (0.35, 13), (0.74, 13), (0.85, 0)),
     "ridge": ((0.13, 14), (0.47, -155), (0.62, -147), (0.90, -8)),
     "drop": ((0.16, -7), (0.50, -192), (0.62, -158), (0.82, 27), (0.93, 19)),
+}
+
+# Start og slutt er andeler av veipartiet, slik at isen kan følge bakken.
+ROUTE_WEATHER = {
+    START_WORLD: {
+        "woods": ("mud", 0.23, 0.50),
+        "rolls": ("ice", 0.35, 0.61),
+    },
+    "kilimanjaro": {
+        "clearing": ("mud", 0.39, 0.66),
+        "climb": ("mud", 0.24, 0.48),
+        "ridge": ("ice", 0.62, 0.90),
+    },
+    "everest": {
+        "ice": ("ice", 0.19, 0.55),
+        "clearing": ("mud", 0.40, 0.67),
+        "climb": ("mud", 0.25, 0.52),
+    },
+    "k2": {
+        "mud": ("mud", 0.23, 0.61),
+        "stones": ("mud", 0.32, 0.65),
+        "ice": ("ice", 0.18, 0.56),
+        "ridge": ("ice", 0.57, 0.90),
+    },
 }
 
 # De eldre baneprofilene brukes når spilleren velger et gammelt opptak.
@@ -450,6 +475,16 @@ def _weather_section(world_id, index, course_version):
         if index < 0:
             return None
         section = _varied_section(world_id, index)
+        if course_version >= WEATHER_ROUTE_VERSION:
+            placement = ROUTE_WEATHER[world_id].get(section.kind)
+            if placement is None:
+                return None
+            surface, start, end = placement
+            return WeatherSection(
+                surface,
+                section.start + round(section.width * start),
+                section.start + round(section.width * end),
+            )
         if section.kind not in WEATHER_ART:
             return None
         center = section.start + section.width // 2
@@ -525,7 +560,9 @@ class Terrain:
                                     self.edge_y)
         self.plank = pg.image.load(STAGES / "BridgeWoodBlock.png").convert_alpha()
         self.weather_art = {}
-        if course_version >= 5 and world_id in WEATHER_SECTIONS:
+        if course_version >= WEATHER_ROUTE_VERSION or (
+            course_version >= 5 and world_id in WEATHER_SECTIONS
+        ):
             self.weather_art = {
                 surface: (pg.image.load(STAGES / ground).convert(),
                           pg.image.load(STAGES / edge).convert_alpha(), anchor)
