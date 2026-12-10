@@ -9,8 +9,8 @@ SPEED_PER_ENGINE_LEVEL = 18
 REVERSE_SPEED = 190
 
 # Luftstyring: radianer/s, radianer/s² og demping per sekund.
-AIR_TURN_SPEED = 8.0
-AIR_TURN_ACCELERATION = 24.0
+AIR_TURN_SPEED = 10.0
+AIR_TURN_ACCELERATION = 40.0
 AIR_TURN_DRAG = 2.1
 PEDAL_TILT_ACCELERATION = 2.8
 EARLY_TURN_SPEED = 4.0  # Baneversjon 1–8 har svakere luftstyring.
