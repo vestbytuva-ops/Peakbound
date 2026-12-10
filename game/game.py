@@ -30,7 +30,7 @@ class Game:
         self.ui = UI(width, height)
         self.feedback = DriveFeedback()
         self.feedback.sound_enabled = self.progress.effects.sound_enabled
-        self.camera = Camera(width)
+        self.camera = Camera(width, height)
         last = self.progress.last_run
         self.world_id, self.mode, self.vehicle_id = (
             (last.world, last.mode, last.vehicle) if last else (START_WORLD, "free", "ridge")
@@ -72,7 +72,7 @@ class Game:
             self.ghost_id = None
             self.terrain = Terrain(world_id)
             self.scenery = Scenery(self.width, self.height, self.terrain)
-            self.camera.x = 0.0
+            self.camera.x = self.camera.y = 0.0
 
     def _selected_record(self):
         return next((record for record in self.progress.records(self.world_id, self.mode)
@@ -98,7 +98,7 @@ class Game:
         self.ghost = GhostReplay(record.frames) if record else None
         ghost_id = record.vehicle if record and record.vehicle in VEHICLES else self.vehicle_id
         self.ghost_vehicle = Vehicle(0, 0, ghost_id, course_version=course_version) if record else None
-        self.camera.x = 0.0
+        self.camera.x = self.camera.y = 0.0
         self.last_record = None
         self.new_best = False
         self.transition("playing")
@@ -224,41 +224,45 @@ class Game:
             if self.run.reason:
                 self.finish_run(self.run.reason)
                 break
-        self.camera.update(dt, self.run.vehicle.x)
+        self.camera.update(dt, self.run.vehicle.x, self.run.vehicle.y)
         if self.state == "playing":
             self.feedback.update_engine(self.run.vehicle.speed, self.run.pedal_down)
 
-    def _draw_pickups(self, screen, camera_x):
+    def _draw_pickups(self, screen, camera_x, camera_y):
         shift = round(camera_x)
         run = self.run
         for x in run.nearby_posts(shift - 120, shift + self.width + 120):
             sprite = self.sprites["depot"]
-            y = round(self.terrain.height_at(x)) + 5
+            y = round(self.terrain.height_at(x)) + 5 - camera_y
             screen.blit(sprite, sprite.get_rect(midbottom=(x - shift, y)))
         for item in run.nearby_pickups(shift - 40, shift + self.width + 40):
             sprite = self.sprites[item.kind]
-            screen.blit(sprite, sprite.get_rect(center=(item.x - shift, round(item.y))))
+            center = (item.x - shift, round(item.y) - camera_y)
+            screen.blit(sprite, sprite.get_rect(center=center))
 
     def draw(self, screen):
         if self.state in MENU_STATES or self.state == "result":
             self.ui.draw(screen, self)
             return
         camera_x = self.camera.x + self.feedback.camera_offset(self.progress.effects.shake_strength)
-        self.scenery.draw_background(screen, camera_x)
-        self.scenery.draw_props(screen, camera_x)
-        self.terrain.draw(screen, camera_x)
-        self._draw_pickups(screen, camera_x)
+        camera_y = round(self.camera.y)
+        self.scenery.draw_background(screen, camera_x, camera_y)
+        self.scenery.draw_props(screen, camera_x, camera_y)
+        self.terrain.draw(screen, camera_x, camera_y)
+        self._draw_pickups(screen, camera_x, camera_y)
         if self.run.chase:
             self.chase_view.draw(
                 screen, self.run.chase, self.terrain, camera_x,
-                self.run.elapsed,
+                self.run.elapsed, camera_y,
             )
         if self.ghost:
             pose = self.ghost.pose_at(self.run.elapsed)
             if pose is not None:
-                self.ghost_vehicle.draw_pose(screen, camera_x, pose, ghost=True)
+                self.ghost_vehicle.draw_pose(
+                    screen, camera_x, pose, ghost=True, camera_y=camera_y
+                )
         car = self.run.vehicle
-        car.draw(screen, camera_x)
+        car.draw(screen, camera_x, camera_y)
         if self.run.gifts_left:
             art = self.sprites["parcel"]
             cargo = self.run.cargo
@@ -267,7 +271,8 @@ class Game:
             sprite = pg.transform.rotate(art, -degrees(car.angle + tilt))
             for gift_index in range(self.run.gifts_left):
                 offset = pg.Vector2(-36 + 17 * gift_index + slide, -34).rotate_rad(car.angle)
-                center = (round(car.x + offset.x - camera_x), round(car.y + offset.y))
+                center = (round(car.x + offset.x - camera_x),
+                          round(car.y + offset.y) - camera_y)
                 screen.blit(sprite, sprite.get_rect(center=center))
-        self.feedback.draw(screen, camera_x)
+        self.feedback.draw(screen, camera_x, camera_y)
         self.ui.draw(screen, self)

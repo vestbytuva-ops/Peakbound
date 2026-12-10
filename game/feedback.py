@@ -29,11 +29,12 @@ class Particle:
     lifetime: float
     age: float = 0.0
 
-    def draw(self, screen, camera_x):
+    def draw(self, screen, camera_x, camera_y=0):
         progress = self.age / self.lifetime
         travel = 1 - (1 - progress) ** 2
         image = self.frames[round(progress * (len(self.frames) - 1))]
-        center = (round(self.x + self.dx * travel - camera_x), round(self.y + self.dy * travel))
+        center = (round(self.x + self.dx * travel - camera_x),
+                  round(self.y + self.dy * travel - camera_y))
         screen.blit(image, image.get_rect(center=center))
 
 
@@ -127,6 +128,6 @@ class DriveFeedback:
         wave = sin(48 * self.shake_age)
         return 5 * self.trauma ** 2 * wave * max(0, min(strength, 100)) / 100
 
-    def draw(self, screen, camera_x):
+    def draw(self, screen, camera_x, camera_y=0):
         for particle in self.particles:
-            particle.draw(screen, camera_x)
+            particle.draw(screen, camera_x, camera_y)

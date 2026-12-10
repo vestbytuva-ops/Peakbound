@@ -127,18 +127,20 @@ class Scenery:
         self.props = [_fir(106), _fir(74), load_sprite("rock-small.png", 23),
                       load_sprite("action-bush.png", 28)]
 
-    def draw_background(self, screen, camera_x):
+    def draw_background(self, screen, camera_x, camera_y=0):
         screen.blit(self.sky, (self.sky_left, 0))
         for sprite, x, y, rate in self.clouds:
             offset = (x - camera_x * rate) % self.cloud_span
-            screen.blit(sprite, (round(offset - sprite.get_width()), y))
+            screen.blit(sprite, (round(offset - sprite.get_width()),
+                                 y - round(camera_y * rate)))
         for image, rate, y in self.layers:
             width = image.get_width()
             offset = round(camera_x * rate) % width
             for x in range(-offset, screen.get_width(), width):
-                screen.blit(image, (x, y))
+                screen.blit(image, (x, y - round(camera_y * rate)))
         if self.valley:
             floor_y, color = self.valley
+            floor_y -= round(camera_y * self.layers[-1][1])
             if floor_y < screen.get_height():
                 screen.fill(color, (0, floor_y, screen.get_width(), screen.get_height() - floor_y))
 
@@ -151,7 +153,7 @@ class Scenery:
             return rng.choice(self.props[:2] if use_tree else self.props[2:])
         return rng.choice(self.props)
 
-    def draw_props(self, screen, camera_x):
+    def draw_props(self, screen, camera_x, camera_y=0):
         varied = self.terrain.course_version >= VARIED_ROUTE_VERSION
         spacing = PROP_GRID if varied else self.prop_spacing
         first = int((camera_x - 190) // spacing)
@@ -166,5 +168,5 @@ class Scenery:
                 image = self.props[rng.randrange(len(self.props))]
             if image is None or self.terrain.landmark_x(x, margin=image.get_width() // 2) != x:
                 continue
-            y = round(self.terrain.height_at(x)) + 4
+            y = round(self.terrain.height_at(x)) + 4 - camera_y
             screen.blit(image, image.get_rect(midbottom=(round(x - camera_x), y)))

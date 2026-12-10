@@ -19,6 +19,7 @@ EDGE_STEPS = 24
 VARIED_ROUTE_VERSION = 10
 WEATHER_ROUTE_VERSION = 12
 DIFFICULTY_ROUTE_VERSION = 13
+MOUNTAIN_PASS_VERSION = 14
 START_WORLD = "fjellveien"
 WORLD_PRICES = {START_WORLD: 0, "kilimanjaro": 100, "everest": 250, "k2": 500}
 ROAD_LEVEL = 505
@@ -81,7 +82,7 @@ WORLDS = {
         ((108, 71, 47), (135, 90, 53), (94, 61, 45)), (190, 157, 83),
     ),
     START_WORLD: WorldSpec(
-        START_WORLD, "Fjellveien", "Milde bakker og brede daler.", "Lett",
+        START_WORLD, "Fjellveien", "Brede daler og et høyt fjellpass.", "Lett",
         (165, 207, 124), 3041, 520, 380, 515, 230,
         ((116, 176, 208), (222, 236, 206)), (145, 174, 158), (103, 140, 104),
         ((95, 72, 49), (125, 94, 58), (75, 59, 42)), (145, 174, 72),
@@ -168,6 +169,18 @@ DIFFICULTY_PROFILES = SECTION_PROFILES | {
     "drop": ((0.14, 9), (0.48, -190), (0.61, -193), (0.75, 49), (0.88, -13), (0.96, 5)),
     "jump": ((0.13, 7), (0.39, -88), (0.55, -230, 1 / 94), (0.725, 55),
              (0.88, -45), (0.95, 1)),
+}
+
+# Brede topper gir plass til å rette opp bilen før utforkjøringen.
+# Ved brua ligger begge brofestene på samme platå.
+PASS_PROFILES = DIFFICULTY_PROFILES | {
+    "bridge": ((0.03, 0), (0.39, -800), (0.61, -800), (0.98, 0)),
+    "climb": ((0.04, 8), (0.56, -960), (0.65, -964), (0.98, 0)),
+    "terrace": ((0.04, 12), (0.56, -837), (0.70, -830), (0.96, 5)),
+    "ridge": ((0.04, 5), (0.48, -815), (0.58, -804), (0.98, 0)),
+    "snow_ridge": ((0.04, 10), (0.50, -860), (0.61, -848), (0.96, 8)),
+    "jump": ((0.04, 7), (0.54, -855, 1 / 140), (0.85, 25), (0.94, -15)),
+    "drop": ((0.03, 0), (0.53, -875), (0.61, -867), (0.96, 8)),
 }
 # Flytt feltene dit de ligger naturlig langs de nye profilene.
 DIFFICULTY_WEATHER = {
@@ -355,6 +368,8 @@ def _varied_section(world_id, index, course_version):
     if course_version >= DIFFICULTY_ROUTE_VERSION:
         layout = DIFFICULTY_LAYOUTS[world_id]
         profiles = DIFFICULTY_PROFILES
+    if course_version >= MOUNTAIN_PASS_VERSION:
+        profiles = PASS_PROFILES
     slot, challenge = divmod(index, 2)
     choices = layout.challenge_sections if challenge else layout.easy_sections
     group, position = divmod(slot, len(choices))
@@ -372,7 +387,11 @@ def _varied_section(world_id, index, course_version):
     for fraction, offset, *crest in profiles[kind]:
         fraction += rng.uniform(-0.012, 0.012)
         x = start + round(layout.width * fraction)
-        y = left + (right - left) * fraction + offset * scale
+        height_offset = offset * scale
+        if course_version >= MOUNTAIN_PASS_VERSION and kind == "bridge":
+            # Den korte tilkjøringen setter grensen for høyden på brofestene.
+            height_offset = max(height_offset, -0.36 * layout.width)
+        y = left + (right - left) * fraction + height_offset
         points.append((x, y, crest[0] if crest else 0))
     points.append((start + layout.width, right, 0))
     return RoadSection(kind, start, layout.width, tuple(point[0] for point in points),
@@ -591,7 +610,7 @@ class Terrain:
     def __init__(self, world_id="everest", course_version=CURRENT_COURSE_VERSION):
         self.world = WORLDS[world_id]
         self.course_version = course_version
-        self.top = 100 if course_version >= 4 else 215
+        self.texture_y = 100 if course_version >= 4 else 215
         self._chunks = OrderedDict()
         ground, edge, self.edge_y = GROUND_ART[world_id]
         self.ground = pg.image.load(STAGES / ground).convert()
@@ -655,13 +674,13 @@ class Terrain:
             return span.end + margin + 1
         return x
 
-    def _draw_stream(self, image, span, start):
-        water_y = round(span.deck_y + span.depth * 0.42) - self.top
+    def _draw_stream(self, image, span, start, top):
+        water_y = round(span.deck_y + span.depth * 0.42) - top
         left = max(0, span.start - start)
         right = min(CHUNK_WIDTH, span.end - start)
         bed = []
         for x in range(left, right):
-            y = round(span.ravine_floor(x + start)) - self.top
+            y = round(span.ravine_floor(x + start)) - top
             if y >= water_y:
                 bed.append((x, y))
         if bed:
@@ -669,14 +688,8 @@ class Terrain:
             pg.draw.polygon(image, STREAM_COLOR, [*surface, *reversed(bed)])
             pg.draw.line(image, STREAM_EDGE, *surface, width=2)
 
-    def _build_chunk(self, index, height):
+    def _build_chunk(self, index, bottom):
         start = index * CHUNK_WIDTH
-        image = pg.Surface((CHUNK_WIDTH, height), pg.SRCALPHA)
-        ground_w, ground_h = self.ground.get_size()
-        for x in range(-(start % ground_w), CHUNK_WIDTH, ground_w):
-            for y in range(0, height, ground_h):
-                image.blit(self.ground, (x, y))
-
         spans = set()
         outline = []
         rims = []
@@ -692,8 +705,22 @@ class Terrain:
             else:
                 y, _, rough = _road_sample(self.world.id, self.course_version, world_x)
                 rim = round(EDGE_STEPS * max(0.0, min(1.0, (rough - 0.15) * 1.5)))
-            outline.append((x, round(y - self.top)))
+            outline.append((x, round(y)))
             rims.append(rim)
+
+        # Finn høyeste punkt før bildet opprettes, så også fjelltoppen får plass.
+        highest = min(y for _, y in outline)
+        if spans:
+            highest = min(highest, min(span.deck_y for span in spans))
+        top = highest - max(self.edge_y, 7)
+        outline = [(x, y - top) for x, y in outline]
+        height = max(1, bottom - top)
+        image = pg.Surface((CHUNK_WIDTH, height), pg.SRCALPHA)
+        ground_w, ground_h = self.ground.get_size()
+        tile_y = -((top - self.texture_y) % ground_h)
+        for x in range(-(start % ground_w), CHUNK_WIDTH, ground_w):
+            for y in range(tile_y, height, ground_h):
+                image.blit(self.ground, (x, y))
 
         pg.draw.polygon(image, (0, 0, 0, 0), [(0, 0), (CHUNK_WIDTH - 1, 0)] + outline[::-1])
         for (x, y), rim in zip(outline, rims):
@@ -715,14 +742,14 @@ class Terrain:
             image.blit(edge, (x, y - anchor), column)
         for span in spans:
             if self.world.id == START_WORLD and self.course_version >= VARIED_ROUTE_VERSION:
-                self._draw_stream(image, span, start)
+                self._draw_stream(image, span, start, top)
             for plank_x in range(span.start, span.end, PLANK_WIDTH):
-                image.blit(self.plank, (plank_x - start, span.deck_y - self.top - 7))
-        return image
+                image.blit(self.plank, (plank_x - start, span.deck_y - top - 7))
+        return image, top
 
-    def draw(self, screen, camera_x):
+    def draw(self, screen, camera_x, camera_y=0):
         left = round(camera_x)
-        height = max(1, screen.get_height() - self.top)
+        height = screen.get_height()
         first = left // CHUNK_WIDTH
         last = (left + screen.get_width() - 1) // CHUNK_WIDTH
         for index in range(first, last + 1):
@@ -732,4 +759,5 @@ class Terrain:
                 if len(self._chunks) > 10:
                     self._chunks.popitem(last=False)
             self._chunks.move_to_end(key)
-            screen.blit(self._chunks[key], (index * CHUNK_WIDTH - left, self.top))
+            image, top = self._chunks[key]
+            screen.blit(image, (index * CHUNK_WIDTH - left, top - camera_y))

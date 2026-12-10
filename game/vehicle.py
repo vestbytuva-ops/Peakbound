@@ -111,6 +111,7 @@ class Vehicle:
         self.surface_physics = course_version >= 5
         self.improved_physics = course_version >= 9
         self.landing_physics = course_version >= 11
+        self.steep_slopes = course_version >= 14
         self.wheel_support = pg.Vector2()
         self.wheel_impulses = [0.0, 0.0]
         legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "tinde")
@@ -156,10 +157,12 @@ class Vehicle:
         offset = pg.Vector2(local_x, local_y).rotate_rad(self.angle)
         x, y = self.x + offset.x, self.y + offset.y
         gap = terrain.height_at(x) - y
-        if gap > radius + 8:
+        slope = terrain.slope_at(x)
+        # Avstanden rett ned til en bratt vei er større enn hjulradiusen.
+        reach = radius * math.hypot(1, slope) if self.steep_slopes else radius
+        if gap > reach + 8:
             return None
 
-        slope = terrain.slope_at(x)
         surface_x = x - gap * slope / (1 + slope * slope)
         normal = pg.Vector2(terrain.slope_at(surface_x), -1).normalize()
         separation = pg.Vector2(x - surface_x, y - terrain.height_at(surface_x))
@@ -322,8 +325,9 @@ class Vehicle:
     def pose(self):
         return self.x, self.y, self.angle, self.wheel_angle
 
-    def draw_pose(self, screen, camera_x, pose, ghost=False):
+    def draw_pose(self, screen, camera_x, pose, ghost=False, camera_y=0):
         x, y, angle, wheel_angle = pose
+        y -= camera_y
         wheel_art = self.ghost_tire if ghost else self.tire
         body_art = self.ghost_body if ghost else self.body
         # Det sammensatte karosseribildet har akslingen 30 piksler under midten.
@@ -338,5 +342,5 @@ class Vehicle:
             center = (round(x + direction * span_x - camera_x), round(y + direction * span_y))
             screen.blit(wheel, wheel.get_rect(center=center))
 
-    def draw(self, screen, camera_x=0):
-        self.draw_pose(screen, camera_x, self.pose())
+    def draw(self, screen, camera_x=0, camera_y=0):
+        self.draw_pose(screen, camera_x, self.pose(), camera_y=camera_y)
