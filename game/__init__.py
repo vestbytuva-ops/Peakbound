@@ -1,5 +1,5 @@
 """Spillpakken til Peakbound."""
 
-# Opptak beholder terrenget de ble kjørt på.
-CURRENT_COURSE_VERSION = 8
+# Opptak beholder terrenget og fysikken de ble kjørt med.
+CURRENT_COURSE_VERSION = 9
 MODES = {"free": "Fri kjøring", "post": "Fjellpost", "escape": "Flukt"}

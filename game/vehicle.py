@@ -28,6 +28,7 @@ class VehicleSpec:
     half_wheelbase: float = 40
     driver_offset: tuple[int, int] = (0, 0)
     outline_contacts: tuple[tuple[float, float, float], ...] = ()
+    downforce: float = 0.0
 
     def speed_for_engine(self, level):
         return self.speed + 18 * level
@@ -44,10 +45,11 @@ VEHICLES = {
                          outline_contacts=((-60, -4, 0), (57, -5, 0), (-61, -42, 2),
                                            (-12, -44, 9), (17, -33, 1))),
     "formel": VehicleSpec("Formel", "car-racecar.png", "car_formula_tire.png", (126, 86), 14,
-                          "Høy toppfart. Mindre grep i bratte bakker.", 495, 590, 0.88, 1.10,
+                          "Høy toppfart og mer marktrykk i fart.", 495, 590, 0.88, 1.10,
                           half_wheelbase=37, driver_offset=(23, 14),
                           outline_contacts=((-58, -26, 0), (50, -1, 0), (-61, -35, 1),
-                                            (3, -36, 8), (22, -11, 1))),
+                                            (3, -36, 8), (22, -11, 1)),
+                          downforce=285.0),
 }
 
 
@@ -76,7 +78,6 @@ def _vehicle_sprites(spec, wheel_radius):
 
 
 class Vehicle:
-    #har bare testet ut ulike verdier, men kan gjerne bytte dersom jeg finner noe bedre.
     GRAVITY = 620.0
     BRAKE_ACCELERATION = 670.0
     REVERSE_ACCELERATION = 350.0
@@ -87,7 +88,10 @@ class Vehicle:
     MUD_POWER_FACTOR = 0.91
     MUD_SPEED_FACTOR = 0.74
     AIR_DRAG = 0.025
-    AIR_TILT = 2.8
+    PEDAL_TILT_ACCELERATION = 2.8
+    FLIP_ACCELERATION = 43.0
+    MAX_FLIP_SPEED = 12.5
+    SURFACE_GRIP = {"ice": ICE_GRIP_FACTOR, "mud": 0.78}
     INVERSE_INERTIA = 1 / 1700
     MAX_STEP = 1 / 240
 
@@ -111,7 +115,9 @@ class Vehicle:
         self.head_contact = False
         self.pedal_physics = course_version >= 3
         self.surface_physics = course_version >= 5
+        self.improved_physics = course_version >= 9
         self.wheel_support = pg.Vector2()
+        self.wheel_impulses = [0.0, 0.0]
         legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "tinde")
         self.wheel_radius = 13 if legacy_wheels else self.spec.wheel_radius
         # Gamle opptak må ha samme hjulradius og kollisjonspunkter som da de ble kjørt.
@@ -182,6 +188,7 @@ class Vehicle:
 
     def _resolve_contacts(self, terrain):
         self.wheel_support.update(0, 0)
+        self.wheel_impulses[:] = (0.0, 0.0)
         wheelbase = self.half_wheelbase
         radius = self.wheel_radius
         # Støtfangere, frontrute og sjåfør kan treffe underlaget ved velt.
@@ -207,6 +214,8 @@ class Vehicle:
                     impulse = -normal_speed / effective_mass
                     if self.pedal_physics and index < 2:
                         self.wheel_support += normal * impulse
+                        if self.improved_physics:
+                            self.wheel_impulses[index] += impulse
                     self.velocity += impulse * normal
                     self.angular_velocity += impulse * lever * self.INVERSE_INERTIA
                 correction = max(0, penetration - 0.18) * 0.65 / effective_mass
@@ -216,6 +225,18 @@ class Vehicle:
             if not found_contact:
                 break
         return grounded
+
+    def _traction(self, terrain, load, surface):
+        if self.improved_physics:
+            # Hvert hjul får grep fra underlaget det faktisk står på.
+            half_x = self.half_wheelbase * math.cos(self.angle)
+            rear = terrain.surface_at(self.x - half_x)
+            front = terrain.surface_at(self.x + half_x)
+            load = (self.wheel_impulses[0] * self.SURFACE_GRIP.get(rear, 1.0)
+                    + self.wheel_impulses[1] * self.SURFACE_GRIP.get(front, 1.0))
+        elif surface == "ice":
+            load *= self.ICE_GRIP_FACTOR
+        return load * 0.94 * self.grip
 
     def _drive(self, dt, throttle, terrain, surface):
         if self.pedal_physics:
@@ -241,9 +262,7 @@ class Vehicle:
                 speed_ratio = min(1.0, max(0.0, speed_in_direction / limit))
                 acceleration *= 1 - 0.20 * speed_ratio ** 2
         if self.pedal_physics:
-            traction = load * 0.94 * self.grip
-            if surface == "ice":
-                traction *= self.ICE_GRIP_FACTOR
+            traction = self._traction(terrain, load, surface)
             push = throttle * min(acceleration * dt, traction)
             self.velocity += tangent * push
             # Drivkraft under akslingen løfter fronten; bremsing senker den.
@@ -251,9 +270,14 @@ class Vehicle:
         else:
             self.velocity += tangent * (acceleration * self.grip * throttle * dt)
 
-    def _step(self, dt, throttle, tilt, terrain):
+    def _step(self, dt, throttle, tilt_acceleration, terrain):
         self.velocity.y += self.GRAVITY * dt
         if self.grounded:
+            if self.improved_physics and self.spec.downforce and self.wheel_support:
+                normal = self.wheel_support.normalize()
+                road_speed = abs(self.velocity.cross(normal))
+                speed_ratio = min(1.0, road_speed / self.spec.speed)
+                self.velocity -= normal * (self.spec.downforce * speed_ratio ** 2 * dt)
             surface_at = getattr(terrain, "surface_at", None) if self.surface_physics else None
             surface = surface_at(self.x) if surface_at else "normal"
             if throttle:
@@ -263,9 +287,10 @@ class Vehicle:
             self.angular_velocity *= math.exp(-3.6 * dt)
         else:
             self.velocity *= math.exp(-self.AIR_DRAG * dt)
-            self.angular_velocity += tilt * self.AIR_TILT * dt
+            self.angular_velocity += tilt_acceleration * dt
             self.angular_velocity *= math.exp(-0.55 * dt)
-        self.angular_velocity = max(-4.0, min(4.0, self.angular_velocity))
+        limit = self.MAX_FLIP_SPEED if self.improved_physics else 4.0
+        self.angular_velocity = max(-limit, min(limit, self.angular_velocity))
 
         self.x += self.velocity.x * dt
         self.y += self.velocity.y * dt
@@ -287,7 +312,11 @@ class Vehicle:
         throttle = int(gas) - int(reverse)
         tilt = int(keys[pg.K_e] or keys[pg.K_DOWN]) - int(keys[pg.K_q] or keys[pg.K_UP])
         if self.pedal_physics and tilt == 0:
-            tilt = -throttle
+            tilt_acceleration = -throttle * self.PEDAL_TILT_ACCELERATION
+        elif self.improved_physics:
+            tilt_acceleration = tilt * self.FLIP_ACCELERATION
+        else:
+            tilt_acceleration = tilt * self.PEDAL_TILT_ACCELERATION
         self.landing_impact = 0.0
         self.body_contact = False
         self.head_contact = False
@@ -296,7 +325,7 @@ class Vehicle:
         remaining = max(0.0, min(dt, 0.05))
         while remaining > 1e-9 and not self.head_contact:
             step = min(remaining, self.MAX_STEP)
-            self._step(step, throttle, tilt, terrain)
+            self._step(step, throttle, tilt_acceleration, terrain)
             remaining -= step
         self.angle = (self.angle + math.pi) % math.tau - math.pi
         self._update_wheel_positions()
