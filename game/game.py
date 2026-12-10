@@ -6,13 +6,13 @@ from game import CURRENT_COURSE_VERSION, MODES
 from game.camera import Camera
 from game.chase import ChaseView
 from game.feedback import DriveFeedback
-from game.menu import CAMERA_STOPS
+from game.menu import MENU_STATES
 from game.paths import ASSETS
 from game.progress import ProgressStore
 from game.replay import GhostReplay
 from game.run import Run
 from game.scenery import Scenery
-from game.terrain import START_WORLD, Terrain, WORLDS
+from game.terrain import START_WORLD, Terrain
 from game.ui import UI
 from game.vehicle import Vehicle, VEHICLES
 
@@ -42,7 +42,6 @@ class Game:
         self.last_record = None
         self.new_best = False
         self.pending_save = False
-        self.notice = self.progress.error or ""
         self.running = True
         self.accumulator = 0.0
         self.terrain = Terrain(self.world_id)
@@ -67,9 +66,7 @@ class Game:
 
     def _choose_world(self, world_id):
         if not self.progress.is_world_unlocked(world_id):
-            self.notice = "Lås opp fjellet i fjellvalget først."
             return
-        self.notice = ""
         if self.world_id != world_id:
             self.world_id = world_id
             self.ghost_id = None
@@ -86,7 +83,6 @@ class Game:
             return
         if not self.progress.is_world_unlocked(self.world_id):
             self.transition("route")
-            self.notice = "Velg et åpent fjell for å starte turen."
             return
         record = self._selected_record()
         course_version = record.course_version if record else CURRENT_COURSE_VERSION
@@ -105,7 +101,6 @@ class Game:
         self.camera.x = 0.0
         self.last_record = None
         self.new_best = False
-        self.notice = ""
         self.transition("playing")
 
     def save_result(self):
@@ -120,11 +115,9 @@ class Game:
             course_version=run.terrain.course_version,
         )
         if record is None:
-            self.notice = self.progress.error or "Kunne ikke lagre turen."
             return False
         self.last_record = record
         self.pending_save = False
-        self.notice = ""
         best_now = self.progress.best(run.world_id, run.mode)
         self.new_best = bool(best_now and best_now.id == record.id
                              and (best_before is None or best_before.id != record.id))
@@ -147,8 +140,7 @@ class Game:
     def action(self, action):
         if action == "quit":
             self.request_quit()
-        elif action in ("route", "garage", "settings"):
-            self.notice = ""
+        elif action in MENU_STATES - {"menu"}:
             self.transition(action)
         elif action in ("start", "retry"):
             self.start_run()
@@ -169,24 +161,18 @@ class Game:
         elif action in ("back", "home", "menu"):
             if self.pending_save and not self.save_result():
                 return
-            self.notice = ""
-            self.transition("menu")
+            self.transition("route" if self.state in ("garage", "history") else "menu")
         elif action == "discard_run":
             self.pending_save = False
-            self.notice = ""
             self.transition("menu")
-        elif action in ("history", "ghost"):
-            self.transition("history")
         elif action == "cycle_shake":
             self.progress.cycle_shake()
-            self.notice = self.progress.error or ""
         elif action == "toggle_sound":
             self.progress.toggle_sound()
             self.feedback.sound_enabled = self.progress.effects.sound_enabled
-            self.notice = self.progress.error or ""
         elif action == "ghost_off":
             self.ghost_id = None
-            self.transition("menu")
+            self.transition("route")
         else:
             kind, _, value = action.partition(":")
             if kind == "world":
@@ -194,24 +180,16 @@ class Game:
             elif kind == "unlock":
                 if self.progress.unlock_world(value):
                     self._choose_world(value)
-                    self.notice = f"{WORLDS[value].name} er nå åpent for alle kjøretøy."
-                else:
-                    self.notice = self.progress.error or "Kunne ikke låse opp fjellet."
             elif kind == "mode" and value in MODES and value != self.mode:
                 self.mode = value
                 self.ghost_id = None
-                self.notice = ""
             elif kind == "vehicle" and value in VEHICLES:
                 self.vehicle_id = value
-                self.notice = ""
             elif kind == "select":
                 self.ghost_id = value
-                self.transition("menu")
+                self.transition("route")
             elif kind == "upgrade":
-                if self.progress.buy_upgrade(self.vehicle_id, value):
-                    self.notice = f"{VEHICLES[self.vehicle_id].name} er oppgradert og klar for neste tur."
-                else:
-                    self.notice = self.progress.error or "Oppgraderingen kunne ikke kjøpes."
+                self.progress.buy_upgrade(self.vehicle_id, value)
 
     def handle_event(self, event):
         if event.type == pg.QUIT:
@@ -262,36 +240,34 @@ class Game:
             screen.blit(sprite, sprite.get_rect(center=(item.x - shift, round(item.y))))
 
     def draw(self, screen):
-        showing_run = self.state in ("playing", "paused", "result") and self.run is not None
-        if showing_run:
-            camera_x = self.camera.x + self.feedback.camera_offset(self.progress.effects.shake_strength)
-        else:
-            camera_x = CAMERA_STOPS[self.state]
+        if self.state in MENU_STATES:
+            self.ui.draw(screen, self)
+            return
+        camera_x = self.camera.x + self.feedback.camera_offset(self.progress.effects.shake_strength)
         self.scenery.draw_background(screen, camera_x)
         self.scenery.draw_props(screen, camera_x)
         self.terrain.draw(screen, camera_x)
-        if showing_run:
-            self._draw_pickups(screen, camera_x)
-            if self.run.chase:
-                self.chase_view.draw(
-                    screen, self.run.chase, self.terrain, camera_x,
-                    self.run.elapsed,
-                )
-            if self.ghost:
-                pose = self.ghost.pose_at(self.run.elapsed)
-                if pose is not None:
-                    self.ghost_vehicle.draw_pose(screen, camera_x, pose, ghost=True)
-            car = self.run.vehicle
-            car.draw(screen, camera_x)
-            if self.run.mode == "post" and self.run.package_health:
-                art = self.sprites["parcel"]
-                cargo = self.run.cargo
-                tilt = cargo.tilt if cargo else 0
-                slide = cargo.offset if cargo else 0
-                sprite = pg.transform.rotate(art, -degrees(car.angle + tilt))
-                for gift_index in range(self.run.package_health):
-                    offset = pg.Vector2(-36 + 17 * gift_index + slide, -34).rotate_rad(car.angle)
-                    center = (round(car.x + offset.x - camera_x), round(car.y + offset.y))
-                    screen.blit(sprite, sprite.get_rect(center=center))
-            self.feedback.draw(screen, camera_x)
+        self._draw_pickups(screen, camera_x)
+        if self.run.chase:
+            self.chase_view.draw(
+                screen, self.run.chase, self.terrain, camera_x,
+                self.run.elapsed,
+            )
+        if self.ghost:
+            pose = self.ghost.pose_at(self.run.elapsed)
+            if pose is not None:
+                self.ghost_vehicle.draw_pose(screen, camera_x, pose, ghost=True)
+        car = self.run.vehicle
+        car.draw(screen, camera_x)
+        if self.run.mode == "post" and self.run.package_health:
+            art = self.sprites["parcel"]
+            cargo = self.run.cargo
+            tilt = cargo.tilt if cargo else 0
+            slide = cargo.offset if cargo else 0
+            sprite = pg.transform.rotate(art, -degrees(car.angle + tilt))
+            for gift_index in range(self.run.package_health):
+                offset = pg.Vector2(-36 + 17 * gift_index + slide, -34).rotate_rad(car.angle)
+                center = (round(car.x + offset.x - camera_x), round(car.y + offset.y))
+                screen.blit(sprite, sprite.get_rect(center=center))
+        self.feedback.draw(screen, camera_x)
         self.ui.draw(screen, self)

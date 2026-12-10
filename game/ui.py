@@ -11,7 +11,6 @@ from game.terrain import WORLDS
 from game.vehicle import VEHICLES
 
 
-INK = (15, 25, 35)
 PAPER = (255, 251, 241)
 MUTED = (214, 222, 218)
 GOLD = (255, 208, 127)
@@ -121,11 +120,6 @@ class UI:
         image = self._label(str(value), size, color, bold, heading)
         return screen.blit(image, image.get_rect(**{anchor: pos}))
 
-    def box(self, screen, rect, fill, outline, radius):
-        pg.draw.rect(screen, fill, rect, border_radius=radius)
-        if outline:
-            pg.draw.rect(screen, outline, rect, width=1, border_radius=radius)
-
     def add(self, action, rect, label, active=False, enabled=True):
         self.buttons.append(Button(action, pg.Rect(rect), label, active, enabled))
 
@@ -148,13 +142,9 @@ class UI:
         if game.state in MENU_STATES:
             self.menu.draw(screen, game, self)
         elif game.state == "paused":
-            self.menu.draw_pause(screen, game, self)
+            self.menu.draw_pause(screen, self)
         elif game.state == "result":
             self._result(screen, game)
-            return
-        if game.notice:
-            self.box(screen, (245, 666, 790, 39), INK, GOLD, 9)
-            self.text(screen, game.notice, (640, 686), 16, PAPER, anchor="center")
 
     def _result(self, screen, game):
         screen.blit(self.result_shade, (0, 0))
@@ -204,5 +194,3 @@ class UI:
             row = base - 205 + 57 * i
             self.add(action, (right, row, width, 51), label)
         self._draw_result_buttons(screen)
-        if game.notice:
-            self.text(screen, game.notice, (left, self.height - 42), 18, MUTED, anchor="midleft")
