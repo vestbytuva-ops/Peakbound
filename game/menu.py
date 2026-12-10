@@ -11,11 +11,13 @@ MENU_STATES = {"menu", "route", "garage", "history", "settings"}
 UPGRADES = {"engine": "Motor", "tank": "Drivstofftank", "grip": "Dekk"}
 BACKGROUND = (24, 27, 35)
 BUTTON = (36, 41, 51)
-FOCUSED = (52, 60, 74)
+FOCUSED = (56, 73, 92)
+PRESSED = (30, 43, 59)
 EDGE = (106, 118, 135)
+FOCUS_EDGE = (185, 207, 228)
+ACTIVE_EDGE = (130, 158, 184)
 PAPER = (255, 251, 241)
 MUTED = (189, 198, 210)
-GOLD = (255, 208, 127)
 
 
 class MainMenu:
@@ -49,8 +51,12 @@ class MainMenu:
         focused = ui.focused_button()
         for button in ui.buttons:
             selected = button is focused
-            fill = FOCUSED if selected else BUTTON
-            edge = GOLD if selected or button.active else EDGE
+            pressed = (button.action == ui.pressed_action
+                       and button.rect.collidepoint(ui.pointer))
+            fill, edge = BUTTON, ACTIVE_EDGE if button.active else EDGE
+            if selected:
+                fill = PRESSED if pressed else FOCUSED
+                edge = FOCUS_EDGE
             color = PAPER if button.enabled else MUTED
             pg.draw.rect(screen, fill, button.rect)
             pg.draw.rect(screen, edge, button.rect, width=2 if selected else 1)
@@ -136,17 +142,10 @@ class MainMenu:
 
     def draw_pause(self, screen, ui):
         screen.blit(self.shade, (0, 0))
-        ui.text(screen, "Pause", (self.center_x, 92), 52, bold=True, anchor="midtop")
-        controls = (
-            "D/→ gass · A/← brems og rygg",
-            "I lufta løfter gass eller Q/↑ fronten. Brems eller E/↓ senker den.",
-        )
-        for index, text in enumerate(controls):
-            ui.text(screen, text, (self.center_x, 186 + 30 * index),
-                    22, MUTED, anchor="center")
+        ui.text(screen, "Pause", (self.center_x, 152), 52, bold=True, anchor="midtop")
         for index, (action, label) in enumerate((
             ("resume", "Fortsett"), ("restart", "Start på nytt"),
             ("finish", "Avslutt turen")
         )):
-            self._add(ui, action, label, 280 + 66 * index)
+            self._add(ui, action, label, 252 + 66 * index)
         self._draw_buttons(screen, ui)
