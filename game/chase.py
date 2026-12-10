@@ -28,12 +28,12 @@ class Chase:
 
     def update(self, dt, elapsed, car_x, distance):
         self.size = min(MAX_PACK_SIZE, 3 + int(elapsed / 8) + int(distance / 95))
-        self.front_x = min(self.front_x + self.speed * dt,
-                           car_x - CATCH_DISTANCE)
+        self.front_x += self.speed * dt
         # Farten byttes etter fysikksteget. Avrunding fjerner støy i turklokka ved hvert tidsskille.
         speed_steps = int(round(elapsed, 8) // speeds.SKELETON_INTERVAL_SECONDS)
         target_speed = speeds.SKELETON_START_SPEED + speed_steps * speeds.SKELETON_SPEED_INCREASE
         self.speed = min(target_speed, self.max_speed)
+        return self.gap(car_x) <= CATCH_DISTANCE
 
 
 def _skeleton_parts():

@@ -143,6 +143,13 @@ class Run:
             if self.cargo:
                 self.cargo.reset()
 
+    def _stop(self, reason):
+        self.reason = reason
+        self.pedal_down = False
+        self.vehicle.velocity.update(0, 0)
+        self.vehicle.angular_velocity = 0.0
+        self.vehicle.wheel_speed = 0.0
+
     def step(self, dt, keys):
         if self.reason:
             return
@@ -159,7 +166,7 @@ class Run:
         if on_roof:
             self.rollover_time += dt
             if self.rollover_time >= ROLLOVER_DELAY:
-                self.reason = "Bilen veltet"
+                self._stop("Bilen veltet")
                 return
         else:
             self.rollover_time = 0.0
@@ -176,5 +183,5 @@ class Run:
             if self.cargo and self.package_health and self.cargo.update(dt, car):
                 self.package_health -= 1
             self._update_post()
-        if self.chase:
-            self.chase.update(dt, self.elapsed, car.x, self.distance)
+        if self.chase and self.chase.update(dt, self.elapsed, car.x, self.distance):
+            self._stop("Skjelettene tok deg")
