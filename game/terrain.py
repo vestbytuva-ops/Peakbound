@@ -23,6 +23,8 @@ ROAD_LEVEL = 505
 START_STRAIGHT = 360
 FIRST_JUMP_END = 1380
 INTRO_BLEND = 320
+STREAM_COLOR = (55, 105, 123)
+STREAM_EDGE = (132, 182, 184)
 
 # Originale teksturer fra spritearkivet. Tallet plasserer kanten ved hjulenes kontaktlinje.
 GROUND_ART = {
@@ -536,6 +538,14 @@ class Terrain:
     def slope_at(self, x):
         return _road_sample(self.world.id, self.course_version, x)[1]
 
+    def section_kind_at(self, x):
+        index = _section_index(self.world.id, x)
+        if index >= 0:
+            return _varied_section(self.world.id, index).kind
+        if self.world.id == START_WORLD and x >= START_STRAIGHT:
+            return "woods"
+        return "clearing"
+
     def _weather_section_at(self, x):
         if not self.weather_art:
             return None
@@ -567,6 +577,20 @@ class Terrain:
                 return span.start - margin - 1
             return span.end + margin + 1
         return x
+
+    def _draw_stream(self, image, span, start):
+        water_y = round(span.deck_y + span.depth * 0.42) - self.top
+        left = max(0, span.start - start)
+        right = min(CHUNK_WIDTH, span.end - start)
+        bed = []
+        for x in range(left, right):
+            y = round(span.ravine_floor(x + start)) - self.top
+            if y >= water_y:
+                bed.append((x, y))
+        if bed:
+            surface = (bed[0][0], water_y), (bed[-1][0], water_y)
+            pg.draw.polygon(image, STREAM_COLOR, [*surface, *reversed(bed)])
+            pg.draw.line(image, STREAM_EDGE, *surface, width=2)
 
     def _build_chunk(self, index, height):
         start = index * CHUNK_WIDTH
@@ -613,6 +637,8 @@ class Terrain:
             column = (world_x % edge.get_width(), 0, 1, edge.get_height())
             image.blit(edge, (x, y - anchor), column)
         for span in spans:
+            if self.world.id == START_WORLD and self.course_version >= VARIED_ROUTE_VERSION:
+                self._draw_stream(image, span, start)
             for plank_x in range(span.start, span.end, PLANK_WIDTH):
                 image.blit(self.plank, (plank_x - start, span.deck_y - self.top - 7))
         return image

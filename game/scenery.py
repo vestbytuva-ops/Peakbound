@@ -3,10 +3,12 @@ import random
 import pygame as pg
 
 from game.paths import ASSETS
-from game.terrain import START_WORLD
+from game.terrain import START_WORLD, VARIED_ROUTE_VERSION
 
 
 ASSET_DIR = ASSETS / "scenery"
+PROP_GRID = 188
+PROP_DENSITY = {"woods": 0.93, "clearing": 0.16, "stones": 0.65, "ice": 0.22}
 
 # Bakgrunn, fjellkjede, panoramabredde (andel av skjermen) og høyde over horisonten.
 MOUNTAINS = {
@@ -140,15 +142,29 @@ class Scenery:
             if floor_y < screen.get_height():
                 screen.fill(color, (0, floor_y, screen.get_width(), screen.get_height() - floor_y))
 
+    def _route_prop(self, x, rng):
+        kind = self.terrain.section_kind_at(x)
+        if rng.random() >= PROP_DENSITY.get(kind, 0.37):
+            return None
+        if self.world.id == START_WORLD:
+            use_tree = kind == "woods" and rng.random() < 0.82
+            return rng.choice(self.props[:2] if use_tree else self.props[2:])
+        return rng.choice(self.props)
+
     def draw_props(self, screen, camera_x):
-        spacing = self.prop_spacing
+        varied = self.terrain.course_version >= VARIED_ROUTE_VERSION
+        spacing = PROP_GRID if varied else self.prop_spacing
         first = int((camera_x - 190) // spacing)
         last = int((camera_x + screen.get_width() + 190) // spacing)
         for index in range(first, last + 1):
             rng = random.Random(self.world.seed + index * 373)
-            x = index * spacing + rng.randint(245, 500)
-            image = self.props[rng.randrange(len(self.props))]
-            if self.terrain.landmark_x(x, margin=image.get_width() // 2) != x:
+            if varied:
+                x = index * spacing + rng.randint(30, spacing - 30)
+                image = self._route_prop(x, rng)
+            else:
+                x = index * spacing + rng.randint(245, 500)
+                image = self.props[rng.randrange(len(self.props))]
+            if image is None or self.terrain.landmark_x(x, margin=image.get_width() // 2) != x:
                 continue
             y = round(self.terrain.height_at(x)) + 4
             screen.blit(image, image.get_rect(midbottom=(round(x - camera_x), y)))
