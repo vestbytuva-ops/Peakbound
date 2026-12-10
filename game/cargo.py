@@ -10,9 +10,6 @@ class Cargo:
     DAMAGE_COOLDOWN = 0.50
 
     def __init__(self):
-        self.reset()
-
-    def reset(self):
         self.offset = 0.0
         self._slide_speed = 0.0
         self._last_speed = None

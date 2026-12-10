@@ -259,13 +259,13 @@ class Game:
                 self.ghost_vehicle.draw_pose(screen, camera_x, pose, ghost=True)
         car = self.run.vehicle
         car.draw(screen, camera_x)
-        if self.run.mode == "post" and self.run.package_health:
+        if self.run.gifts_left:
             art = self.sprites["parcel"]
             cargo = self.run.cargo
             tilt = cargo.tilt if cargo else 0
             slide = cargo.offset if cargo else 0
             sprite = pg.transform.rotate(art, -degrees(car.angle + tilt))
-            for gift_index in range(self.run.package_health):
+            for gift_index in range(self.run.gifts_left):
                 offset = pg.Vector2(-36 + 17 * gift_index + slide, -34).rotate_rad(car.angle)
                 center = (round(car.x + offset.x - camera_x), round(car.y + offset.y))
                 screen.blit(sprite, sprite.get_rect(center=center))

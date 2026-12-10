@@ -149,6 +149,8 @@ class UI:
         earnings = f"+{run.coins} kr"
         if run.mode == "post":
             earnings += f" · {run.deliveries} levert"
+            if run.gifts_left == 0:
+                earnings += " · 0 gaver igjen"
         self.text(screen, earnings, (x, 253), 23, MUTED, anchor="center")
         if game.pending_save:
             self.text(screen, "Turen kunne ikke lagres", (x, 296), 20, anchor="center")

@@ -54,7 +54,7 @@ class Run:
             max_engine_speed = self.vehicle.spec.speed_for_engine(len(UPGRADE_COSTS))
             self.chase = Chase(START_X, max_engine_speed)
         self.cargo = Cargo() if mode == "post" and terrain.course_version >= 4 else None
-        self.package_health = GIFT_CAPACITY if mode == "post" else 0
+        self.gifts_left = GIFT_CAPACITY if mode == "post" else 0
         self.last_post = set()
         self.airtime = 0.0
         self.rollover_time = 0.0
@@ -120,28 +120,29 @@ class Run:
         car = self.vehicle
         if not car.grounded:
             self.airtime += dt
-            return
-        if self.airtime > MIN_LANDING_AIRTIME:
-            if self.cargo is None and car.landing_impact >= HARD_LANDING and self.package_health:
-                self.package_health -= 1
-            if self.on_feedback and car.landing_impact >= MIN_LANDING_IMPACT:
-                # Velg hjulet nærmest bakken, også når bare ett hjul tar landingen.
-                wheel_x, _ = min(car.wheels, key=lambda wheel: self.terrain.height_at(wheel[0]) - wheel[1])
-                strength = min(1.0, car.landing_impact / (2 * HARD_LANDING))
-                self.on_feedback("landing", wheel_x, self.terrain.height_at(wheel_x), strength)
+            return False
+        landed = self.airtime > MIN_LANDING_AIRTIME
         self.airtime = 0.0
+        if landed and self.on_feedback and car.landing_impact >= MIN_LANDING_IMPACT:
+            # Velg hjulet nærmest bakken, også når bare ett hjul tar landingen.
+            wheel_x, _ = min(car.wheels, key=lambda wheel: self.terrain.height_at(wheel[0]) - wheel[1])
+            strength = min(1.0, car.landing_impact / (2 * HARD_LANDING))
+            self.on_feedback("landing", wheel_x, self.terrain.height_at(wheel_x), strength)
+        return landed and car.landing_impact >= HARD_LANDING
 
-    def _update_post(self):
+    def _update_post(self, dt, hard_landing):
         car = self.vehicle
+        lost_gift = self.cargo.update(dt, car) if self.cargo else hard_landing
+        if lost_gift:
+            self.gifts_left -= 1
+            if self.gifts_left == 0:
+                self._stop("Du mistet alle gavene")
+                return
         for x in self.nearby_posts(car.x - 36, car.x + 36):
             if x in self.last_post or abs(self.terrain.height_at(x) - car.y) > 86:
                 continue
             self.last_post.add(x)
-            if self.package_health:
-                self.deliveries += 1
-            self.package_health = GIFT_CAPACITY
-            if self.cargo:
-                self.cargo.reset()
+            self.deliveries += 1
 
     def _stop(self, reason):
         self.reason = reason
@@ -158,18 +159,21 @@ class Run:
         self.elapsed += dt
         distance = (car.x - START_X) / PIXELS_PER_METRE
         self.distance = max(self.distance, distance)
-        self.recorder.capture(self.elapsed, car.pose())
         # Mål vinkelen mot bakken, slik at en bratt bakke kan kjøres normalt.
         on_roof = car.body_contact and (
             cos(car.angle - atan(self.terrain.slope_at(car.x))) < -0.5
         )
-        if on_roof:
-            self.rollover_time += dt
-            if self.rollover_time >= ROLLOVER_DELAY:
+        self.rollover_time = self.rollover_time + dt if on_roof else 0.0
+        if self.rollover_time >= ROLLOVER_DELAY:
+            if self.mode == "post":
+                # Sett bilen på hjul så spilleren kan fortsette med gavene som er igjen.
+                car.snap_to_ground(self.terrain)
+                self.rollover_time = 0.0
+            else:
                 self._stop("Bilen veltet")
-                return
-        else:
-            self.rollover_time = 0.0
+        self.recorder.capture(self.elapsed, car.pose())
+        if self.reason:
+            return
 
         self.pedal_down = (
             keys[pg.K_d] or keys[pg.K_RIGHT]
@@ -178,10 +182,8 @@ class Run:
         burn = (0.8 + 1.8 * self.pedal_down) * car.spec.fuel_use
         self.fuel = max(0, self.fuel - burn * dt)
         self._collect()
-        self._update_landing(dt)
+        hard_landing = self._update_landing(dt)
         if self.mode == "post":
-            if self.cargo and self.package_health and self.cargo.update(dt, car):
-                self.package_health -= 1
-            self._update_post()
+            self._update_post(dt, hard_landing)
         if self.chase and self.chase.update(dt, self.elapsed, car.x, self.distance):
             self._stop("Skjelettene tok deg")

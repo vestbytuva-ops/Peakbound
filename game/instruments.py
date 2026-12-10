@@ -76,9 +76,10 @@ class Instruments:
                       GREEN if value.startswith("+") else PAPER, anchor="midtop")
         if run.mode == "post":
             screen.blit(self.parcel, self.parcel.get_rect(midleft=(tank_x, coins_y)))
-            color = RED if run.package_health < GIFT_CAPACITY else PAPER
-            self._readout(screen, text, f"{run.package_health}/{GIFT_CAPACITY} gaver · {run.deliveries} levert",
-                          (tank_x + 70, coins_y), 17, color)
+            color = RED if run.gifts_left < GIFT_CAPACITY else PAPER
+            self._readout(screen, text, f"{run.gifts_left}/{GIFT_CAPACITY} gaver igjen",
+                          (tank_x + 70, coins_y - 9), 23, color)
+            self._readout(screen, text, f"{run.deliveries} levert", (tank_x + 70, coins_y + 16), 17)
         elif run.chase:
             color = RED if run.chase.gap(run.vehicle.x) < 5 * PIXELS_PER_METRE else PAPER
             self._readout(screen, text, f"Skjeletter: {run.chase.size}",
