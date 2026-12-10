@@ -16,8 +16,13 @@ CHUNK_WIDTH = 640
 PLANK_WIDTH = 64
 BRIDGE_APPROACH = 160
 EDGE_STEPS = 24
+VARIED_ROUTE_VERSION = 10
 START_WORLD = "fjellveien"
 WORLD_PRICES = {START_WORLD: 0, "kilimanjaro": 100, "everest": 250, "k2": 500}
+ROAD_LEVEL = 505
+START_STRAIGHT = 360
+FIRST_JUMP_END = 1380
+INTRO_BLEND = 320
 
 # Originale teksturer fra spritearkivet. Tallet plasserer kanten ved hjulenes kontaktlinje.
 GROUND_ART = {
@@ -79,7 +84,42 @@ WORLDS = {
     ),
 }
 
-# dette har jeg ikek hard kodet, men gjort sånn at jeg kan bestemme bakkene for 300 meter så generes resten automatisk
+
+@dataclass(frozen=True)
+class RouteLayout:
+    width: int
+    height_scale: float
+    easy_sections: tuple[str, ...]
+    challenge_sections: tuple[str, ...]
+
+
+# Partiene veksler mellom en rolig vei og en ny utfordring.
+ROUTE_LAYOUTS = {
+    START_WORLD: RouteLayout(2280, 0.78, ("woods", "clearing", "woods", "clearing"),
+                             ("bridge", "rolls", "stones", "climb")),
+    "kilimanjaro": RouteLayout(2680, 0.94, ("clearing", "rolls", "clearing", "woods"),
+                               ("climb", "stones", "ridge", "bridge")),
+    "everest": RouteLayout(2380, 1.0, ("ice", "clearing", "ice", "rolls"),
+                           ("ridge", "bridge", "climb", "stones")),
+    "k2": RouteLayout(2240, 1.08, ("mud", "ice", "stones", "clearing"),
+                      ("drop", "ridge", "bridge", "drop")),
+}
+
+# Hvert punkt er (andel av partiets lengde, høydeavvik i piksler).
+SECTION_PROFILES = {
+    "clearing": ((0.18, 0), (0.78, 0), (0.91, 7)),
+    "woods": ((0.18, -8), (0.36, -31), (0.55, -8), (0.77, -14), (0.90, -3)),
+    "rolls": ((0.18, -8), (0.36, -63), (0.51, -4), (0.68, -52), (0.85, 14)),
+    "climb": ((0.14, 11), (0.56, -143), (0.76, -138), (0.94, -12)),
+    "bridge": ((0.23, -22), (0.38, -33), (0.62, -33), (0.89, 8)),
+    "stones": ((0.19, -12), (0.43, -42), (0.64, 9), (0.80, -23)),
+    "ice": ((0.21, -29), (0.38, 9), (0.74, 9), (0.90, -7)),
+    "mud": ((0.18, -23), (0.35, 13), (0.74, 13), (0.85, 0)),
+    "ridge": ((0.13, 14), (0.47, -155), (0.62, -147), (0.90, -8)),
+    "drop": ((0.16, -7), (0.50, -192), (0.62, -158), (0.82, 27), (0.93, 19)),
+}
+
+# De eldre baneprofilene brukes når spilleren velger et gammelt opptak.
 MOUNTAIN_ROAD_PROFILE = (
     (0, 505, 0), (360, 505, 0), (795, 396, 1 / 205), (1245, 513, -1 / 295),
     (1750, 366, 1 / 180), (2240, 531, -1 / 300), (2675, 406, 1 / 177),
@@ -154,6 +194,14 @@ def _road_curves(points):
     return tuple(_curve(a, b) for a, b in zip(points, points[1:]))
 
 
+def _sample_curve(curve, x):
+    start, width, y, a2, a3, a4, a5 = curve
+    t = (x - start) / width
+    y += t * t * (a2 + t * (a3 + t * (a4 + t * a5)))
+    slope = t * (2 * a2 + t * (3 * a3 + t * (4 * a4 + t * 5 * a5))) / width
+    return y, slope
+
+
 MOUNTAIN_ROAD_CURVES = _road_curves(MOUNTAIN_ROAD_PROFILE)
 CHALLENGE_ROAD_CURVES = _road_curves(CHALLENGE_ROAD_PROFILE)
 PROGRESSION_ROAD_CURVES = _road_curves(PROGRESSION_ROAD_PROFILE)
@@ -216,17 +264,98 @@ def _progress(x):
     return distance / (distance + 7200)
 
 
+@dataclass(frozen=True)
+class RoadSection:
+    kind: str
+    start: int
+    width: int
+    points: tuple[int, ...]
+    curves: tuple
+
+
+def _route_start(world_id):
+    return FIRST_JUMP_END if world_id == START_WORLD else START_STRAIGHT
+
+
+def _section_index(world_id, x):
+    return int((x - _route_start(world_id)) // ROUTE_LAYOUTS[world_id].width)
+
+
+def _boundary_height(seed, index):
+    if index == 0:
+        return ROAD_LEVEL
+    rng = random.Random(seed + 563 * index)
+    return ROAD_LEVEL + rng.randint(-15, 15)
+
+
+@lru_cache(maxsize=128)
+def _varied_section(world_id, index):
+    world, layout = WORLDS[world_id], ROUTE_LAYOUTS[world_id]
+    slot, challenge = divmod(index, 2)
+    choices = layout.challenge_sections if challenge else layout.easy_sections
+    group, position = divmod(slot, len(choices))
+    if group:
+        # Bland hver runde med sitt eget frø, slik at senere partier kan hentes direkte.
+        choices = list(choices)
+        random.Random(world.seed + 7177 * group + challenge).shuffle(choices)
+    kind = choices[position]
+    start = _route_start(world_id) + layout.width * index
+    left = _boundary_height(world.seed, index)
+    right = _boundary_height(world.seed, index + 1)
+    rng = random.Random(world.seed + 1907 * index)
+    scale = layout.height_scale * (rng.uniform(0.90, 1.03) + 0.15 * _progress(start))
+    points = [(start, left, 0)]
+    for fraction, offset in SECTION_PROFILES[kind]:
+        fraction += rng.uniform(-0.012, 0.012)
+        x = start + round(layout.width * fraction)
+        y = left + (right - left) * fraction + offset * scale
+        points.append((x, y, 0))
+    points.append((start + layout.width, right, 0))
+    return RoadSection(kind, start, layout.width, tuple(point[0] for point in points),
+                       _road_curves(points))
+
+
+def _section_surface(world, x):
+    index = _section_index(world.id, x)
+    if index < 0:
+        if world.id == START_WORLD:
+            return _natural_surface(world, x, VARIED_ROUTE_VERSION - 1)
+        return ROAD_LEVEL, 0.0, 0.0
+    section = _varied_section(world.id, index)
+    y, slope = _sample_curve(section.curves[bisect_right(section.points, x) - 1], x)
+    distance = x - FIRST_JUMP_END
+    if world.id == START_WORLD and 0 <= distance < INTRO_BLEND:
+        # Blend den kjente landingen inn i den første skogstrekningen.
+        old_y, old_slope, old_rough = _natural_surface(world, x, VARIED_ROUTE_VERSION - 1)
+        t = distance / INTRO_BLEND
+        weight = t ** 3 * (10 + t * (6 * t - 15))
+        change = 30 * t ** 2 * (1 - t) ** 2 / INTRO_BLEND
+        return (old_y + (y - old_y) * weight,
+                old_slope + (slope - old_slope) * weight + (y - old_y) * change,
+                old_rough * (1 - weight))
+    if section.kind == "stones":
+        # Ton humpene inn og ut, også i stigningen som brukes av bilfysikken.
+        t = (x - section.start) / section.width
+        rough = math.sin(math.pi * t) ** 2
+        rough_slope = math.pi / section.width * math.sin(math.tau * t)
+        amplitude = ROUGH_HEIGHT[world.id] * 0.70
+        return (y + amplitude * rough * math.sin(x / 23),
+                slope + amplitude * (rough_slope * math.sin(x / 23)
+                                     + rough * math.cos(x / 23) / 23),
+                rough)
+    return y, slope, 0.0
+
+
 def _natural_surface(world, x, course_version):
     """Returner høyde, stigning og mengde stein i veibanen."""
+    if course_version >= VARIED_ROUTE_VERSION:
+        return _section_surface(world, x)
     if x <= 0:
         return 505, 0.0, 0.0
     curve = _curve_at(world.id, x, course_version)
     if curve is None:
         return 505, 0.0, 0.0
-    start, width, y, a2, a3, a4, a5 = curve
-    t = (x - start) / width
-    y += t * t * (a2 + t * (a3 + t * (a4 + t * a5)))
-    slope = t * (2 * a2 + t * (3 * a3 + t * (4 * a4 + t * 5 * a5))) / width
+    y, slope = _sample_curve(curve, x)
     if course_version == 1:
         return y, slope, 0.0
 
@@ -272,7 +401,15 @@ class BridgeSpan:
 @lru_cache(maxsize=128)
 def _bridge_span(world_id, index, surface_version):
     world = WORLDS[world_id]
-    center = 2240 if index == -1 else _profile_point(world_id, 2 + 8 * index)[0]
+    if surface_version >= VARIED_ROUTE_VERSION:
+        if index < 0:
+            return None
+        section = _varied_section(world_id, index)
+        if section.kind != "bridge":
+            return None
+        center = section.start + section.width // 2
+    else:
+        center = 2240 if index == -1 else _profile_point(world_id, 2 + 8 * index)[0]
     progress = _progress(center)
     planks = 3 + int(progress * 4)
     half = planks * PLANK_WIDTH // 2
@@ -286,6 +423,8 @@ def _bridge_span(world_id, index, surface_version):
 
 
 def _nearest_bridge(world, x, course_version):
+    if course_version >= VARIED_ROUTE_VERSION:
+        return _bridge_span(world.id, _section_index(world.id, x), course_version)
     surface_version = course_version if course_version >= 4 else 2
     if world.id == START_WORLD and x < _start_x(world.id):
         return _bridge_span(world.id, -1, surface_version)
@@ -305,6 +444,15 @@ class WeatherSection:
 
 @lru_cache(maxsize=256)
 def _weather_section(world_id, index, course_version):
+    if course_version >= VARIED_ROUTE_VERSION:
+        if index < 0:
+            return None
+        section = _varied_section(world_id, index)
+        if section.kind not in WEATHER_ART:
+            return None
+        center = section.start + section.width // 2
+        half = round(section.width * (0.075 if section.kind == "ice" else 0.06))
+        return WeatherSection(section.kind, center - half, center + half)
     placement = WEATHER_SECTIONS[world_id].get(index % 8)
     if index <= 0 or placement is None:
         return None
@@ -391,7 +539,10 @@ class Terrain:
     def _weather_section_at(self, x):
         if not self.weather_art:
             return None
-        index = round((x - _start_x(self.world.id)) / self.world.spacing)
+        if self.course_version >= VARIED_ROUTE_VERSION:
+            index = _section_index(self.world.id, x)
+        else:
+            index = round((x - _start_x(self.world.id)) / self.world.spacing)
         section = _weather_section(self.world.id, index, self.course_version)
         return section if section and section.start <= x < section.end else None
 
