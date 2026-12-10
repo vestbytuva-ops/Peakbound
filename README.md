@@ -1,0 +1,8 @@
+# Want to download Peakbound? Follow these steps:
+
+<li>Download the ZIP file</li>
+<li>Then extract the ZIP file</li>
+<li>Open it in VSC</li>
+<li>Run it manually by clicking the run button or simply write python main.py in the terminal box.</li>
+
+**This game is still under development, requests or fixes are welcome**
