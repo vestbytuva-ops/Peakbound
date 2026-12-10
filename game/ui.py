@@ -147,22 +147,26 @@ class UI:
         x = self.center_x
         self.text(screen, "Resultat", (x, 70), 48, bold=True, anchor="midtop")
         self.text(screen, f"{run.distance:.0f} m", (x, 196), 66, bold=True, anchor="center")
-        earnings = f"+{format_currency(run.coins)}"
+        rows = [f"+{format_currency(run.coins)}"]
         if run.mode == "post":
-            earnings += f" · {run.deliveries} levert"
+            rows.append(f"{run.deliveries} levert")
             if run.gifts_left == 0:
-                earnings += " · 0 gaver igjen"
-        self.text(screen, earnings, (x, 253), 23, MUTED, anchor="center")
+                rows.append("0 gaver igjen")
+        row_y = 263
+        for row in rows:
+            self.text(screen, row, (x, row_y), 23, MUTED, anchor="center")
+            row_y += 36
+        status_y = row_y + 7
         if game.pending_save:
-            self.text(screen, "Turen kunne ikke lagres", (x, 296), 20, anchor="center")
+            self.text(screen, "Turen kunne ikke lagres", (x, status_y), 20, anchor="center")
             actions = [("retry_save", "Prøv å lagre igjen"), ("discard_run", "Gå til meny uten å lagre")]
         else:
             if game.new_best:
-                self.text(screen, "Ny rekord", (x, 296), 20, bold=True, anchor="center")
+                self.text(screen, "Ny rekord", (x, status_y), 20, bold=True, anchor="center")
             actions = [("retry", "Kjør igjen")]
             if game.last_record and game.last_record.frames:
                 actions.append(("race", "Slå denne turen"))
             actions.append(("menu", "Til hovedmenyen"))
         for i, (action, label) in enumerate(actions):
-            self.add(action, (x - 210, 335 + 66 * i, 420, 50), label)
+            self.add(action, (x - 210, status_y + 39 + 66 * i, 420, 50), label)
         self.draw_buttons(screen)
