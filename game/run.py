@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from math import atan, cos
+from math import atan, copysign, cos, remainder, tau
 
 import pygame as pg
 
@@ -14,6 +14,7 @@ START_X = 150
 PIXELS_PER_METRE = 20
 SECTOR_WIDTH = 2400
 COIN_VALUE = 5
+FLIP_REWARD = 10
 POST_SPACING = 2100
 GIFT_CAPACITY = 2
 HARD_LANDING = 195
@@ -46,6 +47,10 @@ class Run:
         self.pedal_down = False
         self.distance = 0.0
         self.coins = 0
+        self.flip_reward = 0
+        self.flip_reward_until = 0.0
+        self._flip_rotation = 0.0
+        self._jump_flips = 0
         self.deliveries = 0
         self.elapsed = 0.0
         self.reason = None
@@ -120,6 +125,28 @@ class Run:
                 if self.on_feedback and amount > 0:
                     self.on_feedback(item.kind, item.x, item.y, amount)
 
+    def _update_flips(self, previous_angle):
+        car = self.vehicle
+        if car.body_contact or car.tumbling:
+            self._jump_flips = None
+        elif self._jump_flips is not None and (not car.grounded or self.airtime > 0):
+            # Vinkelen hopper fra pi til -pi når bilen roterer forbi en halv runde.
+            turn = remainder(car.angle - previous_angle, tau)
+            if turn * self._flip_rotation < 0:
+                self._flip_rotation = 0.0
+            self._flip_rotation += turn
+            if abs(self._flip_rotation) >= tau - 1e-9:
+                self._jump_flips += 1
+                self._flip_rotation -= copysign(tau, self._flip_rotation)
+
+        if car.grounded:
+            if self._jump_flips and cos(car.angle - atan(self.terrain.slope_at(car.x))) > 0.5:
+                self.flip_reward = FLIP_REWARD * self._jump_flips
+                self.coins += self.flip_reward
+                self.flip_reward_until = self.elapsed + 1.2
+            self._flip_rotation = 0.0
+            self._jump_flips = 0
+
     def _update_landing(self, dt):
         car = self.vehicle
         if not car.grounded:
@@ -159,8 +186,10 @@ class Run:
         if self.reason:
             return
         car = self.vehicle
+        previous_angle = car.angle
         car.update(dt, keys, self.terrain)
         self.elapsed += dt
+        self._update_flips(previous_angle)
         self.distance = max(self.distance, self.current_distance)
         # Mål vinkelen mot bakken, slik at en bratt bakke kan kjøres normalt.
         on_roof = car.body_contact and (
