@@ -3,12 +3,9 @@ from functools import lru_cache
 
 import pygame as pg
 
-from game import MODES
 from game.instruments import Instruments
 from game.menu import BACKGROUND, MENU_STATES, MUTED, MainMenu
 from game.paths import ASSETS
-from game.terrain import WORLDS
-from game.vehicle import VEHICLES
 
 
 PAPER = (255, 251, 241)
@@ -147,27 +144,22 @@ class UI:
         screen.fill(BACKGROUND)
         run = game.run
         x = self.center_x
-        world = WORLDS[run.world_id].name
-        vehicle = VEHICLES[run.vehicle_id].name
         self.text(screen, "Resultat", (x, 70), 48, bold=True, anchor="midtop")
-        context = f"{world} · {MODES[run.mode]} · {vehicle}"
-        self.text(screen, context, (x, 152), 20, MUTED, anchor="center")
-        self.text(screen, run.reason, (x, 186), 24, anchor="center")
-        self.text(screen, f"{run.distance:.0f} m", (x, 254), 66, bold=True, anchor="center")
+        self.text(screen, f"{run.distance:.0f} m", (x, 196), 66, bold=True, anchor="center")
         score = f"{run.score} poeng · +{run.coins} mynter"
         if run.mode == "post":
             score += f" · {run.deliveries} levert"
-        self.text(screen, score, (x, 311), 23, MUTED, anchor="center")
+        self.text(screen, score, (x, 253), 23, MUTED, anchor="center")
         if game.pending_save:
-            self.text(screen, "Turen kunne ikke lagres", (x, 354), 20, anchor="center")
+            self.text(screen, "Turen kunne ikke lagres", (x, 296), 20, anchor="center")
             actions = [("retry_save", "Prøv å lagre igjen"), ("discard_run", "Gå til meny uten å lagre")]
         else:
             if game.new_best:
-                self.text(screen, "Ny rekord", (x, 354), 20, bold=True, anchor="center")
+                self.text(screen, "Ny rekord", (x, 296), 20, bold=True, anchor="center")
             actions = [("retry", "Kjør igjen")]
             if game.last_record and game.last_record.frames:
                 actions.append(("race", "Slå denne turen"))
             actions.append(("menu", "Til hovedmenyen"))
         for i, (action, label) in enumerate(actions):
-            self.add(action, (x - 210, 393 + 66 * i, 420, 50), label)
+            self.add(action, (x - 210, 335 + 66 * i, 420, 50), label)
         self.draw_buttons(screen)
