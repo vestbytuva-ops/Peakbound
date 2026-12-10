@@ -91,7 +91,7 @@ class Game:
         record = self._selected_record()
         course_version = record.course_version if record else CURRENT_COURSE_VERSION
         if self.terrain.course_version != course_version:
-            self.terrain = Terrain(self.world_id, course_version)
+            self.terrain = Terrain.for_course(self.world_id, course_version)
             self.scenery = Scenery(self.width, self.height, self.terrain)
         self.feedback.reset()
         self.run = Run(self.terrain, self.world_id, self.mode, self.vehicle_id,

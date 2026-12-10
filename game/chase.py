@@ -1,6 +1,6 @@
 """Skjelettjakten og animasjonene i Flukt."""
 
-from math import sin, tau
+from math import isfinite, sin, tau
 from plistlib import load
 from re import findall
 
@@ -100,5 +100,8 @@ class ChaseView:
                 continue
             frame = (int(elapsed * 26) + index * 4) % FRAME_COUNT
             sprite = self.frames[frame]
-            y = round(terrain.height_at(position)) + 2
+            height = terrain.height_at(position)
+            if not isfinite(height):
+                continue
+            y = round(height) + 2
             screen.blit(sprite, sprite.get_rect(midbottom=(x, y)))

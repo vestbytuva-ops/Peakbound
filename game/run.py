@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from math import cos
+from math import cos, isfinite
 
 import pygame as pg
 
@@ -8,10 +8,11 @@ from game.chase import Chase
 from game.progress import UPGRADE_COSTS
 from game.replay import ReplayRecorder
 from game.vehicle import Vehicle
+from game.road import TerrainConfig
 
 
 START_X = 150
-PIXELS_PER_METRE = 20
+PIXELS_PER_METRE = TerrainConfig.pixels_per_metre
 SECTOR_WIDTH = 2400
 POST_SPACING = 2100
 POST_BONUS = 10
@@ -34,6 +35,7 @@ class Pickup:
 class Run:
     def __init__(self, terrain, world_id, mode, vehicle_id, upgrades, on_feedback=None):
         self.terrain = terrain
+        self.pixels_per_metre = terrain.config.pixels_per_metre
         self.world_id = world_id
         self.mode = mode
         self.vehicle_id = vehicle_id
@@ -41,6 +43,7 @@ class Run:
         self.vehicle = Vehicle(
             START_X, terrain.height_at(START_X), vehicle_id, upgrades,
             course_version=terrain.course_version,
+            gravity=terrain.config.gravity,
         )
         self.vehicle.snap_to_ground(terrain)
         self.capacity = 60 + 12 * upgrades.get("tank", 0)
@@ -77,8 +80,10 @@ class Run:
         for start in (490, 1080, 1900):
             for gap in (0, 68, 136):
                 x = base + start + gap
-                items.append(Pickup("coin", x, self.terrain.height_at(x) - 37))
-        fuel_x = base + 1580
+                y = self.terrain.height_at(x)
+                if isfinite(y):
+                    items.append(Pickup("coin", x, y - 37))
+        fuel_x = self.terrain.landmark_x(base + 1580)
         items.append(Pickup("fuel", fuel_x, self.terrain.height_at(fuel_x) - 27))
         return items
 
@@ -158,7 +163,7 @@ class Run:
             return
         self.vehicle.update(dt, keys, self.terrain)
         self.elapsed += dt
-        self.distance = max(self.distance, (self.vehicle.x - START_X) / PIXELS_PER_METRE)
+        self.distance = max(self.distance, (self.vehicle.x - START_X) / self.pixels_per_metre)
         self.pedal_down = keys[pg.K_d] or keys[pg.K_RIGHT] or keys[pg.K_a] or keys[pg.K_LEFT]
         burn = (0.8 + 1.8 * self.pedal_down) * self.vehicle.spec.fuel_use
         self.fuel = max(0, self.fuel - burn * dt)
@@ -172,7 +177,9 @@ class Run:
         caught = self.chase and self.chase.update(dt, self.elapsed, car.x, self.distance)
         overturned = cos(car.angle) < -0.5 and car.body_contact
         self.rollover_time = self.rollover_time + dt if overturned else max(0, self.rollover_time - dt)
-        if car.head_contact:
+        if car.y > self.terrain.config.fall_y:
+            self.reason = "Bilen falt i juvet"
+        elif car.head_contact:
             self.reason = HEAD_CRASH
         elif self.mode == "post" and not self.package_health:
             self.reason = GIFTS_LOST

@@ -6,6 +6,7 @@ import pygame as pg
 
 from game import CURRENT_COURSE_VERSION
 from game.paths import ASSETS
+from game.road import TerrainConfig
 
 
 HEAD_POSITION = (84, -18)
@@ -77,7 +78,7 @@ def _vehicle_sprites(spec, wheel_radius):
 
 class Vehicle:
     #har bare testet ut ulike verdier, men kan gjerne bytte dersom jeg finner noe bedre.
-    GRAVITY = 620.0
+    GRAVITY = TerrainConfig.gravity
     BRAKE_ACCELERATION = 670.0
     REVERSE_ACCELERATION = 350.0
     REVERSE_SPEED = 190.0
@@ -91,9 +92,11 @@ class Vehicle:
     INVERSE_INERTIA = 1 / 1700
     MAX_STEP = 1 / 240
 
-    def __init__(self, x, y, vehicle_id="ridge", upgrades=None, course_version=CURRENT_COURSE_VERSION):
+    def __init__(self, x, y, vehicle_id="ridge", upgrades=None,
+                 course_version=CURRENT_COURSE_VERSION, gravity=GRAVITY):
         # Bilens midtpunkt ligger i samme høyde som hjulakslingene.
         self.spec = VEHICLES[vehicle_id]
+        self.gravity = gravity
         levels = upgrades or {}
         engine_level = levels.get("engine", 0)
         self.drive_acceleration = self.spec.power * (1 + 0.10 * engine_level)
@@ -166,8 +169,11 @@ class Vehicle:
 
         slope = terrain.slope_at(x)
         surface_x = x - gap * slope / (1 + slope * slope)
+        surface_y = terrain.height_at(surface_x)
+        if not math.isfinite(surface_y):
+            return None
         normal = pg.Vector2(terrain.slope_at(surface_x), -1).normalize()
-        separation = pg.Vector2(x - surface_x, y - terrain.height_at(surface_x))
+        separation = pg.Vector2(x - surface_x, y - surface_y)
         penetration = radius - separation.dot(normal)
         if penetration < 0:
             return None
@@ -252,7 +258,7 @@ class Vehicle:
             self.velocity += tangent * (acceleration * self.grip * throttle * dt)
 
     def _step(self, dt, throttle, tilt, terrain):
-        self.velocity.y += self.GRAVITY * dt
+        self.velocity.y += self.gravity * dt
         if self.grounded:
             surface_at = getattr(terrain, "surface_at", None) if self.surface_physics else None
             surface = surface_at(self.x) if surface_at else "normal"
