@@ -1,4 +1,4 @@
-"""Lagre mynter, oppgraderinger, fjellrekorder og turer lokalt."""
+"""Lagre spillerens topper, oppgraderinger, fjellrekorder og turer lokalt."""
 
 import hashlib
 import json
@@ -28,6 +28,11 @@ TOTAL_LIMIT = 10 ** 18
 UPGRADE_KINDS = ("engine", "tank", "grip")
 UPGRADE_COSTS = (40, 80, 145, 230, 350)
 POST_MODES = ("post", "fjellpost", "delivery", "mail")
+
+
+def format_currency(amount: int) -> str:
+    unit = "topp" if amount == 1 else "topper"
+    return f"{amount} {unit}"
 
 
 @dataclass(frozen=True)
@@ -328,7 +333,8 @@ class ProgressStore:
             self.error = "Oppgraderingen er allerede på maks nivå."
             return False
         if self.balance < cost:
-            self.error = "Du har ikke nok penger til denne oppgraderingen."
+            missing = format_currency(cost - self.balance)
+            self.error = f"Du mangler {missing} til denne oppgraderingen."
             return False
         levels = self.upgrades_for(vehicle_id)
         levels[kind] += 1
@@ -347,7 +353,8 @@ class ProgressStore:
             return False
         cost = WORLD_PRICES[world_id]
         if self.balance < cost:
-            self.error = f"Du mangler {cost - self.balance} kr for å åpne fjellet."
+            missing = format_currency(cost - self.balance)
+            self.error = f"Du mangler {missing} for å åpne fjellet."
             return False
         return self._commit(balance=self.balance - cost, unlocked_worlds=self._unlocked_worlds | {world_id})
 

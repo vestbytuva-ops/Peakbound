@@ -1,6 +1,7 @@
 import pygame as pg
 
 from game.paths import ASSETS
+from game.progress import format_currency
 from game.run import GIFT_CAPACITY, PIXELS_PER_METRE
 
 
@@ -32,7 +33,7 @@ class Instruments:
         x, y = pos
         for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 2)):
             text(screen, value, (x + dx, y + dy), size, SHADOW, True, anchor)
-        text(screen, value, pos, size, color, True, anchor)
+        return text(screen, value, pos, size, color, True, anchor)
 
     def draw(self, screen, run, text):
         center_x = screen.get_width() // 2
@@ -56,8 +57,10 @@ class Instruments:
         coins_y = floor - 49
         screen.blit(self.distance_icon, self.distance_icon.get_rect(midleft=(info_x, distance_y)))
         self._readout(screen, text, f"{int(run.distance)} m", (info_x + 73, distance_y), 25)
-        screen.blit(self.coin_icon, self.coin_icon.get_rect(midleft=(info_x, coins_y)))
-        self._readout(screen, text, f"{run.coins} kr", (info_x + 73, coins_y), 23, GOLD)
+        amount = self._readout(screen, text, format_currency(run.coins),
+                               (left - 12, coins_y), 23, GOLD, "midright")
+        icon = self.coin_icon.get_rect(midright=(amount.left - 8, coins_y))
+        screen.blit(self.coin_icon, icon)
 
         tank_x = left + self.face.get_width() + 7
         tank_y = floor - 120

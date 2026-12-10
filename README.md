@@ -5,4 +5,6 @@
 <li>Open it in VSC</li>
 <li>Run it manually by clicking the run button or simply write *python main.py* in the terminal box.</li>
 
+Collect topper on the road to upgrade your vehicle or unlock new mountains.
+
 **This game is still under development, requests or fixes are welcome**

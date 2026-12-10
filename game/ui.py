@@ -6,6 +6,7 @@ import pygame as pg
 from game.instruments import Instruments
 from game.menu import BACKGROUND, MENU_STATES, MUTED, MainMenu
 from game.paths import ASSETS
+from game.progress import format_currency
 
 
 PAPER = (255, 251, 241)
@@ -146,7 +147,7 @@ class UI:
         x = self.center_x
         self.text(screen, "Resultat", (x, 70), 48, bold=True, anchor="midtop")
         self.text(screen, f"{run.distance:.0f} m", (x, 196), 66, bold=True, anchor="center")
-        earnings = f"+{run.coins} kr"
+        earnings = f"+{format_currency(run.coins)}"
         if run.mode == "post":
             earnings += f" · {run.deliveries} levert"
             if run.gifts_left == 0:

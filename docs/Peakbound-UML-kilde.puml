@@ -142,7 +142,7 @@ loop mens turen pågår
   Game -> GhostReplay : pose_at(elapsed)
 end
 
-note right of Game: Etter minst ett sekund eller med opptjente mynter\nklargjør Game opptaket.
+note right of Game: Etter minst ett sekund eller med opptjente topper\nklargjør Game opptaket.
 Game -> ProgressStore : save_run(…)
 alt lagring lykkes
   ProgressStore --> Game : RunRecord

@@ -70,7 +70,7 @@
     {
       "id": "Mynt",
       "path": "assets/prototypes/pickups/mynt.png",
-      "role": "belønning",
+      "role": "Belønning i topper",
       "status": "tidligere utgave",
       "technical": {
         "dimensions": "16x16",
@@ -390,7 +390,7 @@
     {
       "id": "instruments-coin-icon",
       "path": "assets/instruments/coin-icon.png",
-      "role": "myntikon",
+      "role": "Ikon for opptjente topper",
       "status": "integrert lokalt",
       "technical": {"dimensions": "64x64", "alpha": true, "frames": 1},
       "source": {
@@ -474,7 +474,7 @@
     {
       "id": "Coin5",
       "path": "assets/pickups/Coin5.png",
-      "role": "Spillgjenstand eller leveringssted",
+      "role": "Gir fem topper når spilleren plukker den opp",
       "status": "integrert lokalt",
       "technical": {"dimensions": "64x64"},
       "source": {
@@ -863,7 +863,7 @@
     {
       "id": "feedback-spark",
       "path": "assets/feedback/spark.png",
-      "role": "Glitrer når spilleren samler en mynt",
+      "role": "Glitrer når spilleren samler topper",
       "status": "integrert lokalt",
       "source": {
         "kind": "vedlagt-spillressurs",
@@ -875,7 +875,7 @@
     {
       "id": "feedback-coin",
       "path": "assets/feedback/coin.ogg",
-      "role": "Lyd når spilleren samler en mynt",
+      "role": "Lyd når spilleren samler topper",
       "status": "integrert lokalt",
       "source": {
         "kind": "vedlagt-spillressurs",
