@@ -126,4 +126,6 @@ class MainMenu:
             ("finish", "Avslutt turen")
         )):
             self._add(ui, action, label, 252 + 66 * index)
+        ui.text(screen, "Q / ↑ Backflip   ·   E / ↓ Frontflip",
+                (self.center_x, 470), 20, MUTED, anchor="center")
         ui.draw_buttons(screen)

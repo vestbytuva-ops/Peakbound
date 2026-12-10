@@ -145,6 +145,8 @@ class UI:
         run = game.run
         x = self.center_x
         self.text(screen, "Resultat", (x, 70), 48, bold=True, anchor="midtop")
+        if run.vehicle.crash_reason:
+            self.text(screen, run.reason, (x, 142), 22, MUTED, anchor="center")
         self.text(screen, f"{run.distance:.0f} m", (x, 196), 66, bold=True, anchor="center")
         earnings = f"+{run.coins} kr"
         if run.mode == "post":
