@@ -1,6 +1,6 @@
 from bisect import bisect_right
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 import math
 import random
@@ -18,6 +18,7 @@ BRIDGE_APPROACH = 160
 EDGE_STEPS = 24
 VARIED_ROUTE_VERSION = 10
 WEATHER_ROUTE_VERSION = 12
+DIFFICULTY_ROUTE_VERSION = 13
 START_WORLD = "fjellveien"
 WORLD_PRICES = {START_WORLD: 0, "kilimanjaro": 100, "everest": 250, "k2": 500}
 ROAD_LEVEL = 505
@@ -144,6 +145,38 @@ ROUTE_WEATHER = {
         "ice": ("ice", 0.18, 0.56),
         "ridge": ("ice", 0.57, 0.90),
     },
+}
+
+# Bruk de samme rolige strekkene, med mer krevende partier mellom dem.
+DIFFICULTY_LAYOUTS = {
+    START_WORLD: replace(ROUTE_LAYOUTS[START_WORLD], height_scale=0.88,
+                         challenge_sections=("bridge", "foothills", "stones", "climb")),
+    "kilimanjaro": replace(ROUTE_LAYOUTS["kilimanjaro"], height_scale=1.04,
+                           challenge_sections=("terrace", "stones", "ridge", "bridge")),
+    "everest": replace(ROUTE_LAYOUTS["everest"], height_scale=1.08,
+                       challenge_sections=("snow_ridge", "bridge", "ridge", "stones")),
+    "k2": replace(ROUTE_LAYOUTS["k2"], height_scale=1.15,
+                  challenge_sections=("jump", "ridge", "bridge", "drop")),
+}
+# Et tredje tall beskriver hvor avrundet toppen er (1 / radius i piksler).
+DIFFICULTY_PROFILES = SECTION_PROFILES | {
+    "foothills": ((0.16, 20), (0.35, -80), (0.48, 4), (0.70, -104), (0.87, 5)),
+    "terrace": ((0.13, 22), (0.53, -245), (0.72, -238), (0.96, 5)),
+    "ice": ((0.15, -42), (0.32, -88), (0.54, 22), (0.76, 22), (0.90, 4)),
+    "snow_ridge": ((0.16, 10), (0.43, -172), (0.59, -166), (0.81, 28), (0.94, 8)),
+    "mud": ((0.12, 10), (0.28, -41), (0.57, -116), (0.75, -105), (0.93, 14)),
+    "drop": ((0.14, 9), (0.48, -190), (0.61, -193), (0.75, 49), (0.88, -13), (0.96, 5)),
+    "jump": ((0.13, 7), (0.39, -88), (0.55, -230, 1 / 94), (0.725, 55),
+             (0.88, -45), (0.95, 1)),
+}
+# Flytt feltene dit de ligger naturlig langs de nye profilene.
+DIFFICULTY_WEATHER = {
+    START_WORLD: ROUTE_WEATHER[START_WORLD] | {"foothills": ("ice", 0.37, 0.48)},
+    "kilimanjaro": ROUTE_WEATHER["kilimanjaro"] | {"terrace": ("mud", 0.25, 0.44)},
+    "everest": ROUTE_WEATHER["everest"] | {
+        "ice": ("ice", 0.34, 0.68), "snow_ridge": ("ice", 0.61, 0.82),
+    },
+    "k2": ROUTE_WEATHER["k2"] | {"ice": ("ice", 0.34, 0.68), "mud": ("mud", 0.19, 0.55)},
 }
 
 # De eldre baneprofilene brukes når spilleren velger et gammelt opptak.
@@ -316,8 +349,12 @@ def _boundary_height(seed, index):
 
 
 @lru_cache(maxsize=128)
-def _varied_section(world_id, index):
+def _varied_section(world_id, index, course_version):
     world, layout = WORLDS[world_id], ROUTE_LAYOUTS[world_id]
+    profiles = SECTION_PROFILES
+    if course_version >= DIFFICULTY_ROUTE_VERSION:
+        layout = DIFFICULTY_LAYOUTS[world_id]
+        profiles = DIFFICULTY_PROFILES
     slot, challenge = divmod(index, 2)
     choices = layout.challenge_sections if challenge else layout.easy_sections
     group, position = divmod(slot, len(choices))
@@ -332,23 +369,23 @@ def _varied_section(world_id, index):
     rng = random.Random(world.seed + 1907 * index)
     scale = layout.height_scale * (rng.uniform(0.90, 1.03) + 0.15 * _progress(start))
     points = [(start, left, 0)]
-    for fraction, offset in SECTION_PROFILES[kind]:
+    for fraction, offset, *crest in profiles[kind]:
         fraction += rng.uniform(-0.012, 0.012)
         x = start + round(layout.width * fraction)
         y = left + (right - left) * fraction + offset * scale
-        points.append((x, y, 0))
+        points.append((x, y, crest[0] if crest else 0))
     points.append((start + layout.width, right, 0))
     return RoadSection(kind, start, layout.width, tuple(point[0] for point in points),
                        _road_curves(points))
 
 
-def _section_surface(world, x):
+def _section_surface(world, x, course_version):
     index = _section_index(world.id, x)
     if index < 0:
         if world.id == START_WORLD:
             return _natural_surface(world, x, VARIED_ROUTE_VERSION - 1)
         return ROAD_LEVEL, 0.0, 0.0
-    section = _varied_section(world.id, index)
+    section = _varied_section(world.id, index, course_version)
     y, slope = _sample_curve(section.curves[bisect_right(section.points, x) - 1], x)
     distance = x - FIRST_JUMP_END
     if world.id == START_WORLD and 0 <= distance < INTRO_BLEND:
@@ -376,7 +413,7 @@ def _section_surface(world, x):
 def _natural_surface(world, x, course_version):
     """Returner høyde, stigning og mengde stein i veibanen."""
     if course_version >= VARIED_ROUTE_VERSION:
-        return _section_surface(world, x)
+        return _section_surface(world, x, course_version)
     if x <= 0:
         return 505, 0.0, 0.0
     curve = _curve_at(world.id, x, course_version)
@@ -431,7 +468,7 @@ def _bridge_span(world_id, index, surface_version):
     if surface_version >= VARIED_ROUTE_VERSION:
         if index < 0:
             return None
-        section = _varied_section(world_id, index)
+        section = _varied_section(world_id, index, surface_version)
         if section.kind != "bridge":
             return None
         center = section.start + section.width // 2
@@ -474,9 +511,12 @@ def _weather_section(world_id, index, course_version):
     if course_version >= VARIED_ROUTE_VERSION:
         if index < 0:
             return None
-        section = _varied_section(world_id, index)
+        section = _varied_section(world_id, index, course_version)
         if course_version >= WEATHER_ROUTE_VERSION:
-            placement = ROUTE_WEATHER[world_id].get(section.kind)
+            patterns = ROUTE_WEATHER
+            if course_version >= DIFFICULTY_ROUTE_VERSION:
+                patterns = DIFFICULTY_WEATHER
+            placement = patterns[world_id].get(section.kind)
             if placement is None:
                 return None
             surface, start, end = placement
@@ -578,7 +618,7 @@ class Terrain:
     def section_kind_at(self, x):
         index = _section_index(self.world.id, x)
         if index >= 0:
-            return _varied_section(self.world.id, index).kind
+            return _varied_section(self.world.id, index, self.course_version).kind
         if self.world.id == START_WORLD and x >= START_STRAIGHT:
             return "woods"
         return "clearing"
