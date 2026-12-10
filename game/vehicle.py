@@ -13,7 +13,6 @@ HEAD_POSITION = (84, -18)
 HEAD_OUTLINE = ((4, 32), (12, 12), (25, 1), (43, 0), (49, 5), (56, 20), (57, 24))
 HEAD_CRASH = "Føreren traff bakken med hodet"
 CHASSIS_CRASH = "Karosseriet traff bakken for hardt"
-LANDING_CRASH = "Bilen traff bakken for hardt"
 
 
 @dataclass(frozen=True)
@@ -99,9 +98,6 @@ class Vehicle:
     AIR_TURN_DRAG = 1.2
     TIRE_REBOUND = 0.07
     CHASSIS_CRASH_SPEED = 225.0
-    BAD_LANDING_SPEED = 235.0
-    HARD_IMPACT_SPEED = 510.0
-    MIN_LANDING_ALIGNMENT = math.cos(math.radians(62))
     SURFACE_GRIP = {"ice": ICE_GRIP_FACTOR, "mud": 0.78}
     INVERSE_INERTIA = 1 / 1700
     MAX_STEP = 1 / 240
@@ -200,24 +196,6 @@ class Vehicle:
                 return True
         return False
 
-    def _check_impact(self, wheel_contact, normal, speed):
-        if self.crash_reason:
-            return
-        if not wheel_contact:
-            if speed >= self.CHASSIS_CRASH_SPEED:
-                self.crash_reason = CHASSIS_CRASH
-            return
-        # Det andre hjulet kan treffe hardt etter at det første har landet.
-        if speed >= self.HARD_IMPACT_SPEED:
-            self.crash_reason = LANDING_CRASH
-            return
-        if self.grounded or speed < self.BAD_LANDING_SPEED:
-            return
-        # Vinkelen måles mot bakken der hjulet treffer, også i bakker.
-        roof_direction = pg.Vector2(0, -1).rotate_rad(self.angle)
-        if roof_direction.dot(normal) < self.MIN_LANDING_ALIGNMENT:
-            self.crash_reason = LANDING_CRASH
-
     def _resolve_contacts(self, terrain):
         self.wheel_support.update(0, 0)
         self.wheel_impulses[:] = (0.0, 0.0)
@@ -246,11 +224,14 @@ class Vehicle:
                         self.landing_impact = max(self.landing_impact, -normal_speed)
                     impulse = -normal_speed / effective_mass
                     if self.landing_physics:
-                        self._check_impact(
-                            wheel_contact, normal, -normal_speed,
-                        )
-                        if wheel_contact and not self.grounded:
-                            impulse *= 1 + self.TIRE_REBOUND
+                        if wheel_contact:
+                            if not self.grounded:
+                                impulse *= 1 + self.TIRE_REBOUND
+                        elif (
+                            self.crash_reason is None
+                            and -normal_speed >= self.CHASSIS_CRASH_SPEED
+                        ):
+                            self.crash_reason = CHASSIS_CRASH
                     if self.pedal_physics and wheel_contact:
                         self.wheel_support += normal * impulse
                         if self.improved_physics:
