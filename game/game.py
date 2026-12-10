@@ -240,7 +240,7 @@ class Game:
             screen.blit(sprite, sprite.get_rect(center=(item.x - shift, round(item.y))))
 
     def draw(self, screen):
-        if self.state in MENU_STATES:
+        if self.state in MENU_STATES or self.state == "result":
             self.ui.draw(screen, self)
             return
         camera_x = self.camera.x + self.feedback.camera_offset(self.progress.effects.shake_strength)

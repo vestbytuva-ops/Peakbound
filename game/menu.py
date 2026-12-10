@@ -10,13 +10,6 @@ from game.vehicle import VEHICLES
 MENU_STATES = {"menu", "route", "garage", "history", "settings"}
 UPGRADES = {"engine": "Motor", "tank": "Drivstofftank", "grip": "Dekk"}
 BACKGROUND = (24, 27, 35)
-BUTTON = (36, 41, 51)
-FOCUSED = (56, 73, 92)
-PRESSED = (30, 43, 59)
-EDGE = (106, 118, 135)
-FOCUS_EDGE = (185, 207, 228)
-ACTIVE_EDGE = (130, 158, 184)
-PAPER = (255, 251, 241)
 MUTED = (189, 198, 210)
 
 
@@ -39,28 +32,13 @@ class MainMenu:
         size = 80 if game.state == "menu" else 48
         ui.text(screen, title, (self.center_x, 72), size, bold=True, anchor="midtop")
         page(screen, game, ui)
-        self._draw_buttons(screen, ui)
+        ui.draw_buttons(screen)
 
     def _add(self, ui, action, label, y, *, x=None, width=420,
              height=50, active=False, enabled=True):
         center_x = self.center_x if x is None else x
         rect = (center_x - width // 2, y, width, height)
         ui.add(action, rect, label, active=active, enabled=enabled)
-
-    def _draw_buttons(self, screen, ui):
-        focused = ui.focused_button()
-        for button in ui.buttons:
-            selected = button is focused
-            pressed = (button.action == ui.pressed_action
-                       and button.rect.collidepoint(ui.pointer))
-            fill, edge = BUTTON, ACTIVE_EDGE if button.active else EDGE
-            if selected:
-                fill = PRESSED if pressed else FOCUSED
-                edge = FOCUS_EDGE
-            color = PAPER if button.enabled else MUTED
-            pg.draw.rect(screen, fill, button.rect)
-            pg.draw.rect(screen, edge, button.rect, width=2 if selected else 1)
-            ui.text(screen, button.label, button.rect.center, 23, color, anchor="center")
 
     def _home(self, screen, game, ui):
         for index, (action, label) in enumerate((
@@ -79,26 +57,26 @@ class MainMenu:
     def _route(self, screen, game, ui):
         left, right = self.center_x - 250, self.center_x + 250
         progress = game.progress
-        ui.text(screen, f"Fjell · {progress.balance} mynter", (left, 175), 24,
-                anchor="center")
-        ui.text(screen, f"Modus · {VEHICLES[game.vehicle_id].name}", (right, 175),
-                24, anchor="center")
+        for x, heading in ((left, "Fjell"), (right, "Modus")):
+            ui.text(screen, heading, (x, 175), 24, bold=True, anchor="center")
         for index, (key, price) in enumerate(WORLD_PRICES.items()):
             owned = progress.is_world_unlocked(key)
             label = WORLDS[key].name
             if not owned:
-                label += f" · {price} mynter"
+                label = f"Lås opp {label} · {price} mynter"
             action = ("world:" if owned else "unlock:") + key
             self._add(ui, action, label, 204 + 53 * index, x=left, height=44,
                       active=key == game.world_id, enabled=owned or price <= progress.balance)
         for index, (mode, label) in enumerate(MODES.items()):
             self._add(ui, "mode:" + mode, label, 204 + 53 * index, x=right,
                       height=44, active=game.mode == mode)
-        self._add(ui, "garage", "Garasje", 378, x=right)
+        ui.text(screen, f"{progress.balance} mynter", (left, 451), 20, MUTED, anchor="center")
+        car = VEHICLES[game.vehicle_id].name
+        self._add(ui, "garage", f"Garasje · {car}", 378, x=right)
         self._add(ui, "history", "Tidligere turer", 442, x=right)
         start = "Kjør mot spøkelsesbilen" if game._selected_record() else "Start kjøring"
-        self._add(ui, "start", start, 536)
-        self._add(ui, "back", "Tilbake", 602)
+        self._add(ui, "back", "Tilbake", 562, x=self.center_x - 168, width=300)
+        self._add(ui, "start", start, 562, x=self.center_x + 168, width=300)
 
     def _garage(self, screen, game, ui):
         left, right = self.center_x - 250, self.center_x + 250
@@ -148,4 +126,4 @@ class MainMenu:
             ("finish", "Avslutt turen")
         )):
             self._add(ui, action, label, 252 + 66 * index)
-        self._draw_buttons(screen, ui)
+        ui.draw_buttons(screen)

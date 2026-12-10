@@ -5,26 +5,21 @@ import pygame as pg
 
 from game import MODES
 from game.instruments import Instruments
-from game.menu import MainMenu, MENU_STATES
+from game.menu import BACKGROUND, MENU_STATES, MUTED, MainMenu
 from game.paths import ASSETS
 from game.terrain import WORLDS
 from game.vehicle import VEHICLES
 
 
 PAPER = (255, 251, 241)
-MUTED = (214, 222, 218)
-GOLD = (255, 208, 127)
-RESULT_MEDAL = ASSETS / "menu" / "result-medal.png"
+BUTTON = (36, 41, 51)
+FOCUSED = (56, 73, 92)
+PRESSED = (30, 43, 59)
+EDGE = (106, 118, 135)
+FOCUS_EDGE = (185, 207, 228)
+ACTIVE_MARK = (130, 158, 184)
 MENU_CONFIRM = ASSETS / "feedback" / "menu-confirm.ogg"
 NAVIGATION_KEYS = {pg.K_UP: -1, pg.K_LEFT: -1, pg.K_DOWN: 1, pg.K_RIGHT: 1, pg.K_TAB: 1}
-
-
-def _result_shade(width, height):
-    strip = pg.Surface((1, height), pg.SRCALPHA)
-    for y in range(height):
-        fraction = min(1.0, max(0.0, (y / height - 0.12) / 0.70))
-        strip.set_at((0, y), (8, 17, 24, round(34 + 202 * fraction ** 0.6)))
-    return pg.transform.scale(strip, (width, height))
 
 
 @dataclass
@@ -38,7 +33,7 @@ class Button:
 
 class UI:
     def __init__(self, width, height):
-        self.width, self.height = width, height
+        self.center_x = width // 2
         self.fonts = {}
         self.buttons = []
         self.focus = 0
@@ -50,12 +45,6 @@ class UI:
             self.confirm_sound.set_volume(0.25)
         self.instruments = Instruments()
         self.menu = MainMenu(width, height)
-        self.result_shade = _result_shade(width, height)
-        medal = pg.image.load(RESULT_MEDAL).convert_alpha()
-        medal = medal.subsurface(medal.get_bounding_rect())
-        self.medal = pg.transform.smoothscale(medal, (32, 45))
-        self.result_coin = pg.transform.smoothscale(self.instruments.coin_icon, (30, 30))
-        self.result_parcel = pg.transform.smoothscale(self.instruments.parcel, (30, 30))
 
     def reset(self):
         self.buttons.clear()
@@ -123,16 +112,24 @@ class UI:
     def add(self, action, rect, label, active=False, enabled=True):
         self.buttons.append(Button(action, pg.Rect(rect), label, active, enabled))
 
-    def _draw_result_buttons(self, screen):
+    def draw_buttons(self, screen):
         focused = self.focused_button()
-        for button in self._available():
-            r = button.rect
+        for button in self.buttons:
+            rect = button.rect
             selected = button is focused
+            pressed = (button.action == self.pressed_action
+                       and rect.collidepoint(self.pointer))
+            fill, edge = BUTTON, EDGE
             if selected:
-                pg.draw.polygon(screen, GOLD, [(r.left + 8, r.centery - 6), (r.left + 17, r.centery),
-                                               (r.left + 8, r.centery + 6)])
-            self.text(screen, button.label, (r.left + 36, r.centery), 27,
-                      GOLD if selected else PAPER, bold=selected, anchor="midleft")
+                fill = PRESSED if pressed else FOCUSED
+                edge = FOCUS_EDGE
+            pg.draw.rect(screen, fill, rect)
+            pg.draw.rect(screen, edge, rect, width=2 if selected else 1)
+            if button.active:
+                marker = pg.Rect(rect.left + 9, rect.centery - 9, 4, 18)
+                pg.draw.rect(screen, ACTIVE_MARK, marker)
+            color = PAPER if button.enabled else MUTED
+            self.text(screen, button.label, rect.center, 23, color, anchor="center")
 
     def draw(self, screen, game):
         self.buttons.clear()
@@ -147,50 +144,30 @@ class UI:
             self._result(screen, game)
 
     def _result(self, screen, game):
-        screen.blit(self.result_shade, (0, 0))
+        screen.fill(BACKGROUND)
         run = game.run
-        left = self.width * 7 // 100
-        right = self.width * 64 // 100
-        base = self.height * 84 // 100
+        x = self.center_x
         world = WORLDS[run.world_id].name
         vehicle = VEHICLES[run.vehicle_id].name
-        context = f"{world}  ·  {MODES[run.mode]}  ·  {vehicle}"
-        self.text(screen, context, (left, base - 365), 22, MUTED)
-        self.text(screen, run.reason, (left, base - 319), 32, PAPER)
-        distance = self.text(screen, f"{run.distance:.0f}", (left - 4, base - 281), 128,
-                             heading=True)
-        self.text(screen, "m", (distance.right + 10, base - 176), 44, MUTED, anchor="midleft")
-        y = base - 124
-        pg.draw.line(screen, MUTED, (left, y), (right - 62, y), width=1)
-        y += 36
-        score = self.text(screen, f"{run.score} poeng", (left, y), 24, anchor="midleft")
-        coin = self.result_coin.get_rect(midleft=(score.right + 31, y))
-        screen.blit(self.result_coin, coin)
-        earnings = self.text(screen, f"+{run.coins} mynter", (coin.right + 8, y), 24, anchor="midleft")
+        self.text(screen, "Resultat", (x, 70), 48, bold=True, anchor="midtop")
+        context = f"{world} · {MODES[run.mode]} · {vehicle}"
+        self.text(screen, context, (x, 152), 20, MUTED, anchor="center")
+        self.text(screen, run.reason, (x, 186), 24, anchor="center")
+        self.text(screen, f"{run.distance:.0f} m", (x, 254), 66, bold=True, anchor="center")
+        score = f"{run.score} poeng · +{run.coins} mynter"
         if run.mode == "post":
-            parcel = self.result_parcel.get_rect(midleft=(earnings.right + 31, y))
-            screen.blit(self.result_parcel, parcel)
-            self.text(screen, f"{run.deliveries} levert", (parcel.right + 8, y), 24, anchor="midleft")
-
-        if game.new_best:
-            medal = self.medal.get_rect(midleft=(left, base - 18))
-            screen.blit(self.medal, medal)
-            self.text(screen, "Ny rekord", (medal.right + 11, base - 18), 24, GOLD, True, "midleft")
-        elif game.pending_save:
-            self.text(screen, "Turen kunne ikke lagres", (left, base - 18), 24, GOLD, anchor="midleft")
-        elif game.last_record is None:
-            self.text(screen, "Kjør litt lenger for å lagre et forsøk.", (left, base - 18),
-                      23, MUTED, anchor="midleft")
-
-        width = self.width - left - right
+            score += f" · {run.deliveries} levert"
+        self.text(screen, score, (x, 311), 23, MUTED, anchor="center")
         if game.pending_save:
+            self.text(screen, "Turen kunne ikke lagres", (x, 354), 20, anchor="center")
             actions = [("retry_save", "Prøv å lagre igjen"), ("discard_run", "Gå til meny uten å lagre")]
         else:
+            if game.new_best:
+                self.text(screen, "Ny rekord", (x, 354), 20, bold=True, anchor="center")
             actions = [("retry", "Kjør igjen")]
             if game.last_record and game.last_record.frames:
                 actions.append(("race", "Slå denne turen"))
             actions.append(("menu", "Til hovedmenyen"))
         for i, (action, label) in enumerate(actions):
-            row = base - 205 + 57 * i
-            self.add(action, (right, row, width, 51), label)
-        self._draw_result_buttons(screen)
+            self.add(action, (x - 210, 393 + 66 * i, 420, 50), label)
+        self.draw_buttons(screen)
