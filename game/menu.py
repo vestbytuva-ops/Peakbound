@@ -61,7 +61,8 @@ class MainMenu:
             ui.text(screen, heading, (x, 175), 24, bold=True, anchor="center")
         for index, (key, price) in enumerate(WORLD_PRICES.items()):
             owned = progress.is_world_unlocked(key)
-            label = WORLDS[key].name
+            world = WORLDS[key]
+            label = f"{world.name} · {world.difficulty}"
             if not owned:
                 label = f"Lås opp {label} · {price} kr"
             action = ("world:" if owned else "unlock:") + key
