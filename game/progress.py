@@ -328,7 +328,7 @@ class ProgressStore:
             self.error = "Oppgraderingen er allerede på maks nivå."
             return False
         if self.balance < cost:
-            self.error = "Du trenger flere mynter til denne oppgraderingen."
+            self.error = "Du har ikke nok penger til denne oppgraderingen."
             return False
         levels = self.upgrades_for(vehicle_id)
         levels[kind] += 1
@@ -347,7 +347,7 @@ class ProgressStore:
             return False
         cost = WORLD_PRICES[world_id]
         if self.balance < cost:
-            self.error = f"Du mangler {cost - self.balance} mynter for å åpne fjellet."
+            self.error = f"Du mangler {cost - self.balance} kr for å åpne fjellet."
             return False
         return self._commit(balance=self.balance - cost, unlocked_worlds=self._unlocked_worlds | {world_id})
 

@@ -63,14 +63,14 @@ class MainMenu:
             owned = progress.is_world_unlocked(key)
             label = WORLDS[key].name
             if not owned:
-                label = f"Lås opp {label} · {price} mynter"
+                label = f"Lås opp {label} · {price} kr"
             action = ("world:" if owned else "unlock:") + key
             self._add(ui, action, label, 204 + 53 * index, x=left, height=44,
                       active=key == game.world_id, enabled=owned or price <= progress.balance)
         for index, (mode, label) in enumerate(MODES.items()):
             self._add(ui, "mode:" + mode, label, 204 + 53 * index, x=right,
                       height=44, active=game.mode == mode)
-        ui.text(screen, f"{progress.balance} mynter", (left, 451), 20, MUTED, anchor="center")
+        ui.text(screen, f"{progress.balance} kr", (left, 451), 20, MUTED, anchor="center")
         car = VEHICLES[game.vehicle_id].name
         self._add(ui, "garage", f"Garasje · {car}", 378, x=right)
         self._add(ui, "history", "Tidligere turer", 442, x=right)
@@ -84,7 +84,7 @@ class MainMenu:
         vehicle = game.vehicle_id
         ui.text(screen, VEHICLES[vehicle].description, (left, 175), 22,
                 anchor="center")
-        ui.text(screen, f"Oppgraderinger · {progress.balance} mynter", (right, 175),
+        ui.text(screen, f"Oppgraderinger · {progress.balance} kr", (right, 175),
                 22, anchor="center")
         for index, (key, spec) in enumerate(VEHICLES.items()):
             self._add(ui, "vehicle:" + key, spec.name, 204 + 60 * index, x=left,
@@ -93,7 +93,7 @@ class MainMenu:
         for index, (key, label) in enumerate(UPGRADES.items()):
             cost = progress.upgrade_cost(vehicle, key)
             level = f"{levels[key]}/{len(UPGRADE_COSTS)}"
-            price = "Maksnivå" if cost is None else f"{cost} mynter"
+            price = "Maksnivå" if cost is None else f"{cost} kr"
             self._add(ui, "upgrade:" + key, f"{label} {level} · {price}",
                       204 + 60 * index, x=right,
                       enabled=cost is not None and cost <= progress.balance)

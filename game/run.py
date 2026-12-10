@@ -13,8 +13,8 @@ from game.vehicle import Vehicle
 START_X = 150
 PIXELS_PER_METRE = 20
 SECTOR_WIDTH = 2400
+COIN_VALUE = 5
 POST_SPACING = 2100
-POST_BONUS = 10
 GIFT_CAPACITY = 2
 HARD_LANDING = 195
 MIN_LANDING_AIRTIME = 0.12
@@ -107,7 +107,7 @@ class Run:
             if abs(item.y - (car.y - 10)) <= 35:
                 self.collected.add((item.kind, item.x))
                 if item.kind == "coin":
-                    amount = 5
+                    amount = COIN_VALUE
                     self.coins += amount
                 else:
                     amount = min(24, self.capacity - self.fuel)
@@ -142,12 +142,9 @@ class Run:
                 continue
             self.last_post.add(x)
             self.deliveries += 1
-            self.coins += POST_BONUS
             self.package_health = GIFT_CAPACITY
             if self.cargo:
                 self.cargo.reset()
-            if self.on_feedback:
-                self.on_feedback("coin", x, self.terrain.height_at(x) - 68, POST_BONUS)
 
     def step(self, dt, keys):
         if self.reason:

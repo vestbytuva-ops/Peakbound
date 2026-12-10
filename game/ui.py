@@ -146,7 +146,7 @@ class UI:
         x = self.center_x
         self.text(screen, "Resultat", (x, 70), 48, bold=True, anchor="midtop")
         self.text(screen, f"{run.distance:.0f} m", (x, 196), 66, bold=True, anchor="center")
-        earnings = f"+{run.coins} mynter"
+        earnings = f"+{run.coins} kr"
         if run.mode == "post":
             earnings += f" · {run.deliveries} levert"
         self.text(screen, earnings, (x, 253), 23, MUTED, anchor="center")
