@@ -30,9 +30,9 @@ class TerrainConfig:
     ramp_lip: float = 0.47
     ramp_fall: float = 0.67
     gravity: float = 620.0
-    takeoff_speed: float = 300.0
+    takeoff_speed: float = 380.0
     takeoff_degrees: float = 24.0
-    gap_fraction: tuple = (0.43, 0.70)
+    gap_fraction: tuple = (0.43, 0.74)
     gap_probability: tuple = (0.10, 0.84)
     grass_depth: int = 8
     topsoil_depth: int = 22
@@ -64,8 +64,13 @@ class TerrainConfig:
                 or self.block_width < len(self.profiles) * 4 * self.point_spacing):
             raise ValueError("Chunk- og blokkbredde må passe til punktavstanden.")
         if min(self.blend_width, self.difficulty_distance, self.gravity,
-               self.takeoff_speed, self.max_slope, self.block_cache) <= 0:
+               self.takeoff_speed, self.max_slope, self.block_cache,
+               self.cache_chunks, self.pixels_per_metre) <= 0:
             raise ValueError("Terrengmål, fart og tyngdeakselerasjon må være positive.")
+        if not (0 < self.gap_fraction[0] <= self.gap_fraction[1] < 1
+                and 0 <= self.gap_probability[0] <= self.gap_probability[1] <= 1
+                and 0 < self.takeoff_degrees <= 45 and self.lookahead_chunks >= 0):
+            raise ValueError("Kontroller åpningen, hoppvinkelen og antall chunks foran bilen.")
 
 
 def _smoothstep(t):
