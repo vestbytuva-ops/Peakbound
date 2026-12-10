@@ -86,6 +86,7 @@ class Vehicle:
     MUD_SPEED_FACTOR = 0.74
     AIR_DRAG = 0.025
     TIRE_REBOUND = 0.07
+    BODY_FRICTION = 0.45
     SURFACE_GRIP = {"ice": ICE_GRIP_FACTOR, "mud": 0.78}
     INVERSE_INERTIA = 1 / 1700
     MAX_STEP = 1 / 240
@@ -112,6 +113,7 @@ class Vehicle:
         self.improved_physics = course_version >= 9
         self.landing_physics = course_version >= 11
         self.steep_slopes = course_version >= 14
+        self.tumbling = False
         self.wheel_support = pg.Vector2()
         self.wheel_impulses = [0.0, 0.0]
         legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "tinde")
@@ -143,6 +145,7 @@ class Vehicle:
         self.velocity.update(0, 0)
         self.angular_velocity = 0.0
         self.body_contact = False
+        self.tumbling = False
         self.grounded = self._resolve_contacts(terrain)
         self._update_wheel_positions()
 
@@ -188,7 +191,9 @@ class Vehicle:
                 found_contact = True
                 wheel_contact = index < 2
                 grounded |= wheel_contact
-                self.body_contact |= not wheel_contact
+                if not wheel_contact:
+                    self.body_contact = True
+                    self.tumbling = True
                 offset, normal, penetration = contact
                 lever = offset.cross(normal)
                 effective_mass = 1 + lever * lever * self.INVERSE_INERTIA
@@ -200,18 +205,30 @@ class Vehicle:
                         self.landing_impact = max(self.landing_impact, -normal_speed)
                         if self.landing_physics and not self.grounded:
                             impulse *= 1 + self.TIRE_REBOUND
-                    if self.pedal_physics and wheel_contact:
-                        self.wheel_support += normal * impulse
-                        if self.improved_physics:
-                            self.wheel_impulses[index] += impulse
+                        self.wheel_impulses[index] += impulse
+                        if self.pedal_physics:
+                            self.wheel_support += normal * impulse
                     self.velocity += impulse * normal
                     self.angular_velocity += impulse * lever * self.INVERSE_INERTIA
+                    if not wheel_contact:
+                        # Friksjonen bremser punktet på karosseriet som skraper i bakken.
+                        tangent = pg.Vector2(-normal.y, normal.x)
+                        arm = offset.cross(tangent)
+                        slip = self.velocity.dot(tangent) + arm * self.angular_velocity
+                        drag = -slip / (1 + arm * arm * self.INVERSE_INERTIA)
+                        limit = self.BODY_FRICTION * impulse
+                        drag = max(-limit, min(drag, limit))
+                        self.velocity += drag * tangent
+                        self.angular_velocity += drag * arm * self.INVERSE_INERTIA
                 correction = max(0, penetration - 0.18) * 0.65 / effective_mass
                 self.x += normal.x * correction
                 self.y += normal.y * correction
                 self.angle += lever * correction * self.INVERSE_INERTIA
             if not found_contact:
                 break
+        # Begge hjul må bære bilen før luftstyringen aktiveres etter en velt.
+        if self.tumbling and not self.body_contact and all(self.wheel_impulses):
+            self.tumbling = False
         return grounded
 
     def _traction(self, terrain, load, surface):
@@ -279,7 +296,8 @@ class Vehicle:
             self.angular_velocity *= math.exp(-angular_drag * dt)
         else:
             self.velocity *= math.exp(-self.AIR_DRAG * dt)
-            self.angular_velocity += tilt_acceleration * dt
+            if not self.tumbling:
+                self.angular_velocity += tilt_acceleration * dt
             angular_drag = speeds.AIR_TURN_DRAG if self.improved_physics else 0.55
             self.angular_velocity *= math.exp(-angular_drag * dt)
         limit = speeds.AIR_TURN_SPEED if self.improved_physics else speeds.EARLY_TURN_SPEED
