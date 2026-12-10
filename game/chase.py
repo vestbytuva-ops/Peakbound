@@ -6,15 +6,12 @@ from re import findall
 
 import pygame as pg
 
+from game import speeds
 from game.paths import ASSETS
 
 
 STARTING_GAP = 350
 CATCH_DISTANCE = 42
-START_SPEED = 48.0
-SPEED_INTERVAL = 10
-SPEED_INCREASE = 85.0
-MAX_SPEED_RATIO = 0.85
 MAX_PACK_SIZE = 14
 FRAME_COUNT = 12
 
@@ -23,8 +20,8 @@ class Chase:
     def __init__(self, start_x, max_engine_speed):
         self.front_x = start_x - STARTING_GAP
         self.size = 3
-        self.max_speed = MAX_SPEED_RATIO * max_engine_speed
-        self.speed = min(START_SPEED, self.max_speed)
+        self.max_speed = speeds.SKELETON_MAX_SPEED_RATIO * max_engine_speed
+        self.speed = min(speeds.SKELETON_START_SPEED, self.max_speed)
 
     def gap(self, car_x):
         return max(0.0, car_x - self.front_x)
@@ -34,8 +31,9 @@ class Chase:
         self.front_x = min(self.front_x + self.speed * dt,
                            car_x - CATCH_DISTANCE)
         # Farten byttes etter fysikksteget. Avrunding fjerner støy i turklokka ved hvert tidsskille.
-        speed_steps = int(round(elapsed, 8) // SPEED_INTERVAL)
-        self.speed = min(self.max_speed, START_SPEED + speed_steps * SPEED_INCREASE)
+        speed_steps = int(round(elapsed, 8) // speeds.SKELETON_INTERVAL_SECONDS)
+        target_speed = speeds.SKELETON_START_SPEED + speed_steps * speeds.SKELETON_SPEED_INCREASE
+        self.speed = min(target_speed, self.max_speed)
 
 
 def _skeleton_parts():

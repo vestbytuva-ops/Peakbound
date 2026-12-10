@@ -4,7 +4,7 @@ from functools import lru_cache
 
 import pygame as pg
 
-from game import CURRENT_COURSE_VERSION
+from game import CURRENT_COURSE_VERSION, speeds
 from game.paths import ASSETS
 
 
@@ -29,21 +29,21 @@ class VehicleSpec:
     downforce: float = 0.0
 
     def speed_for_engine(self, level):
-        return self.speed + 18 * level
+        return self.speed + speeds.SPEED_PER_ENGINE_LEVEL * level
 
 
 VEHICLES = {
     "ridge": VehicleSpec("Ridge", "Car.png", "Tire.png", (128, 112), 13,
-                         "Lett bil med høy toppfart.", 470, 510, 1.0, 1.0),
+                         "Lett bil med høy toppfart.", 470, speeds.RIDGE_SPEED, 1.0, 1.0),
     "tinde": VehicleSpec("Tinde", "car-monster.png", "car-monster-tire.png", (130, 99), 20,
-                         "Sterk i bakker. Bruker mer drivstoff.", 565, 465, 1.20, 1.16),
+                         "Sterk i bakker. Bruker mer drivstoff.", 565, speeds.TINDE_SPEED, 1.20, 1.16),
     "rally": VehicleSpec("Rally", "car-rallycar.png", "car_gravel_tire.png", (129, 92), 14,
-                         "Godt grep og rask akselerasjon.", 525, 495, 1.24, 1.04,
+                         "Godt grep og rask akselerasjon.", 525, speeds.RALLY_SPEED, 1.24, 1.04,
                          half_wheelbase=39, driver_offset=(-2, 2),
                          outline_contacts=((-60, -4, 0), (57, -5, 0), (-61, -42, 2),
                                            (-12, -44, 9), (17, -33, 1))),
     "formel": VehicleSpec("Formel", "car-racecar.png", "car_formula_tire.png", (126, 86), 14,
-                          "Høy toppfart og mer marktrykk i fart.", 495, 590, 0.88, 1.10,
+                          "Høy toppfart og mer marktrykk i fart.", 495, speeds.FORMEL_SPEED, 0.88, 1.10,
                           half_wheelbase=37, driver_offset=(23, 14),
                           outline_contacts=((-58, -26, 0), (50, -1, 0), (-61, -35, 1),
                                             (3, -36, 8), (22, -11, 1)),
@@ -79,19 +79,12 @@ class Vehicle:
     GRAVITY = 620.0
     BRAKE_ACCELERATION = 670.0
     REVERSE_ACCELERATION = 350.0
-    REVERSE_SPEED = 190.0
     ROLLING_DRAG = 0.08
     SURFACE_DRAG = {"ice": 0.025, "mud": 0.30}
     ICE_GRIP_FACTOR = 0.43
     MUD_POWER_FACTOR = 0.91
     MUD_SPEED_FACTOR = 0.74
     AIR_DRAG = 0.025
-    PEDAL_TILT_ACCELERATION = 2.8
-    FLIP_ACCELERATION = 43.0
-    MAX_FLIP_SPEED = 12.5
-    AIR_TURN_ACCELERATION = 50.0
-    AIR_TURN_SPEED = 15.0
-    AIR_TURN_DRAG = 1.2
     TIRE_REBOUND = 0.07
     SURFACE_GRIP = {"ice": ICE_GRIP_FACTOR, "mud": 0.78}
     INVERSE_INERTIA = 1 / 1700
@@ -243,7 +236,7 @@ class Vehicle:
         if speed_in_direction < -8:
             acceleration = self.BRAKE_ACCELERATION
         else:
-            limit = self.drive_speed if throttle > 0 else self.REVERSE_SPEED
+            limit = self.drive_speed if throttle > 0 else speeds.REVERSE_SPEED
             strength = self.drive_acceleration if throttle > 0 else self.REVERSE_ACCELERATION
             if surface == "mud":
                 limit *= self.MUD_SPEED_FACTOR
@@ -284,14 +277,9 @@ class Vehicle:
         else:
             self.velocity *= math.exp(-self.AIR_DRAG * dt)
             self.angular_velocity += tilt_acceleration * dt
-            angular_drag = (
-                self.AIR_TURN_DRAG if self.landing_physics else 0.55
-            )
+            angular_drag = speeds.AIR_TURN_DRAG if self.improved_physics else 0.55
             self.angular_velocity *= math.exp(-angular_drag * dt)
-        if self.landing_physics:
-            limit = self.AIR_TURN_SPEED
-        else:
-            limit = self.MAX_FLIP_SPEED if self.improved_physics else 4.0
+        limit = speeds.AIR_TURN_SPEED if self.improved_physics else speeds.EARLY_TURN_SPEED
         self.angular_velocity = max(-limit, min(limit, self.angular_velocity))
 
         self.x += self.velocity.x * dt
@@ -314,13 +302,11 @@ class Vehicle:
         tilt_back = keys[pg.K_q] or keys[pg.K_UP]
         tilt = int(tilt_forward) - int(tilt_back)
         if self.pedal_physics and tilt == 0:
-            tilt_acceleration = -throttle * self.PEDAL_TILT_ACCELERATION
-        elif self.landing_physics:
-            tilt_acceleration = tilt * self.AIR_TURN_ACCELERATION
+            tilt_acceleration = -throttle * speeds.PEDAL_TILT_ACCELERATION
         elif self.improved_physics:
-            tilt_acceleration = tilt * self.FLIP_ACCELERATION
+            tilt_acceleration = tilt * speeds.AIR_TURN_ACCELERATION
         else:
-            tilt_acceleration = tilt * self.PEDAL_TILT_ACCELERATION
+            tilt_acceleration = tilt * speeds.PEDAL_TILT_ACCELERATION
         self.landing_impact = 0.0
         self.body_contact = False
 
