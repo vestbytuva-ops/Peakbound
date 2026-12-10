@@ -1,7 +1,7 @@
 import pygame as pg
 
 from game.paths import ASSETS
-from game.run import GIFT_CAPACITY
+from game.run import GIFT_CAPACITY, PIXELS_PER_METRE
 
 
 MAX_SPEED = 120
@@ -43,7 +43,7 @@ class Instruments:
         screen.blit(self.face, (left, top))
 
         # Bare nålen beveger seg. De originale merkene på skiven forblir synlige.
-        speed = run.vehicle.velocity.length() / run.pixels_per_metre * 3.6
+        speed = run.vehicle.velocity.length() / PIXELS_PER_METRE * 3.6
         angle = 120 - 240 * min(1, speed / MAX_SPEED)
         pivot = pg.Vector2(center_x, top + 128)
         offset = pg.Vector2(-0.5, -41).rotate(-angle)
@@ -82,6 +82,6 @@ class Instruments:
             self._readout(screen, text, f"{run.package_health}/{GIFT_CAPACITY} gaver · {run.deliveries} levert",
                           (tank_x + 70, coins_y), 17, color)
         elif run.chase:
-            color = RED if run.chase.gap(run.vehicle.x) < 5 * run.pixels_per_metre else PAPER
+            color = RED if run.chase.gap(run.vehicle.x) < 5 * PIXELS_PER_METRE else PAPER
             self._readout(screen, text, f"Skjeletter: {run.chase.size}",
                           (tank_x + 5, coins_y), 18, color)
