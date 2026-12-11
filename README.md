@@ -43,5 +43,3 @@ Et myntmerke langs veien gir **5 topper**. En hel forlengs eller baklengs rotasj
 | `game/progress.py` og `game/replay.py` | Lagrer fremgang og opptak. Spøkelsesbilen finner posisjonen mellom to lagrede tidspunkter. |
 
 Ved endringer i banene brukes baneversjonen i `game/__init__.py` for å skille nye turer fra eldre opptak. Eldre turer beholder baneversjonen de ble kjørt på.
-
-Ved endringer i Python-koden kan du kontrollere stilen med `ruff check .` og formateringen med `ruff format --check .`.

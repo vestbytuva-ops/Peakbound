@@ -1,8 +1,7 @@
-"""Start Peakbound og tilpass spillbildet til vinduet."""
-
 import pygame as pg
 
 from game.game import Game
+
 
 WIDTH = 1280
 HEIGHT = 720
@@ -14,17 +13,11 @@ def fit_viewport(size):
 
 
 def game_event(event, viewport):
-    if event.type not in (
-        pg.MOUSEMOTION,
-        pg.MOUSEBUTTONDOWN,
-        pg.MOUSEBUTTONUP,
-    ):
+    if event.type not in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP):
         return event
     x, y = event.pos
-    position = (
-        (x - viewport.x) * WIDTH // max(1, viewport.width),
-        (y - viewport.y) * HEIGHT // max(1, viewport.height),
-    )
+    position = ((x - viewport.x) * WIDTH // max(1, viewport.width),
+                (y - viewport.y) * HEIGHT // max(1, viewport.height))
     return pg.event.Event(event.type, {**event.dict, "pos": position})
 
 
@@ -49,11 +42,7 @@ def main():
             game.draw(screen)
             if viewport.size != window.get_size():
                 window.fill((13, 21, 28))
-            frame = (
-                screen
-                if viewport.size == screen.get_size()
-                else pg.transform.scale(screen, viewport.size)
-            )
+            frame = screen if viewport.size == screen.get_size() else pg.transform.scale(screen, viewport.size)
             window.blit(frame, viewport)
             pg.display.flip()
     finally:
