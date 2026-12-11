@@ -6,7 +6,10 @@ from game.terrain import WORLD_PRICES, WORLDS
 from game.vehicle import VEHICLES
 
 
-MENU_STATES = {"menu", "route", "garage", "history", "settings"}
+WORLD_UNLOCK_STATE = "unlock_world"
+MENU_STATES = {
+    "menu", "route", "garage", "history", "settings", WORLD_UNLOCK_STATE,
+}
 UPGRADES = {"engine": "Motor", "tank": "Drivstofftank", "grip": "Dekk"}
 BACKGROUND = (24, 27, 35)
 MUTED = (189, 198, 210)
@@ -21,6 +24,7 @@ class MainMenu:
         pages = {
             "menu": ("Peakbound", self._home),
             "route": ("Spill", self._route),
+            WORLD_UNLOCK_STATE: ("Lås opp fjell", self._unlock_world),
             "garage": ("Garasje", self._garage),
             "history": ("Tidligere turer", self._history),
             "settings": ("Innstillinger", self._settings),
@@ -56,12 +60,11 @@ class MainMenu:
         progress = game.progress
         for x, heading in ((left, "Fjell"), (right, "Modus")):
             ui.text(screen, heading, (x, 175), 24, bold=True, anchor="center")
-        for index, (key, price) in enumerate(WORLD_PRICES.items()):
+        for index, key in enumerate(WORLD_PRICES):
             owned = progress.is_world_unlocked(key)
             action = ("world:" if owned else "unlock:") + key
             self._add(ui, action, WORLDS[key].name, 204 + 53 * index, x=left,
-                      height=44, active=key == game.world_id,
-                      enabled=owned or price <= progress.balance)
+                      height=44, active=key == game.world_id)
         for index, (mode, label) in enumerate(MODES.items()):
             self._add(ui, "mode:" + mode, label, 204 + 53 * index, x=right,
                       height=44, active=game.mode == mode)
@@ -80,6 +83,24 @@ class MainMenu:
         start = "Kjør mot spøkelsesbilen" if record else "Start kjøring"
         self._add(ui, "back", "Tilbake", 562, x=self.center_x - 168, width=300)
         self._add(ui, "start", start, 562, x=self.center_x + 168, width=300)
+
+    def _unlock_world(self, screen, game, ui):
+        world = game.world_to_unlock
+        price = WORLD_PRICES[world]
+        missing = price - game.progress.balance
+        x = self.center_x
+        ui.text(screen, WORLDS[world].name, (x, 218), 32, bold=True,
+                anchor="center")
+        ui.text(screen, f"Pris {format_currency(price)}", (x, 272),
+                24, MUTED, anchor="center")
+        message = game.unlock_error
+        if missing > 0:
+            message = f"Du mangler {format_currency(missing)}."
+        if message:
+            ui.text(screen, message, (x, 322), 20, MUTED, anchor="center")
+        self._add(ui, "back", "Avbryt", 392, x=x - 118, width=218)
+        self._add(ui, "confirm_unlock", "Lås opp", 392, x=x + 118, width=218,
+                  enabled=missing <= 0)
 
     def _garage(self, screen, game, ui):
         left, right = self.center_x - 250, self.center_x + 250

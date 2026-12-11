@@ -6,13 +6,13 @@ from game import CURRENT_COURSE_VERSION, MODES
 from game.camera import Camera
 from game.chase import ChaseView
 from game.feedback import DriveFeedback
-from game.menu import MENU_STATES
+from game.menu import MENU_STATES, WORLD_UNLOCK_STATE
 from game.paths import ASSETS
 from game.progress import ProgressStore
 from game.replay import GhostReplay
 from game.run import Run, post_goal_for
 from game.scenery import Scenery
-from game.terrain import START_WORLD, Terrain
+from game.terrain import START_WORLD, WORLD_PRICES, Terrain
 from game.ui import UI
 from game.vehicle import VEHICLES, VehicleSprite
 
@@ -37,6 +37,8 @@ class Game:
         self.world_id, self.mode, self.vehicle_id = (
             (last.world, last.mode, last.vehicle) if last else (START_WORLD, "free", "ridge")
         )
+        self.world_to_unlock = None
+        self.unlock_error = None
         self.run = None
         self.ghost_id = None
         self.ghost = None
@@ -62,6 +64,9 @@ class Game:
     def transition(self, state):
         if state != "playing":
             self.feedback.stop_engine()
+        if state != WORLD_UNLOCK_STATE:
+            self.world_to_unlock = None
+            self.unlock_error = None
         self.state = state
         self.accumulator = 0
         self.ui.reset()
@@ -142,7 +147,7 @@ class Game:
     def action(self, action):
         if action == "quit":
             self.request_quit()
-        elif action in MENU_STATES - {"menu"}:
+        elif action in MENU_STATES - {"menu", WORLD_UNLOCK_STATE}:
             self.transition(action)
         elif action in ("start", "retry"):
             self.start_run()
@@ -160,10 +165,19 @@ class Game:
             self.finish_run("Turen ble avsluttet")
         elif action == "retry_save":
             self.save_result()
+        elif action == "confirm_unlock" and self.state == WORLD_UNLOCK_STATE:
+            if self.progress.unlock_world(self.world_to_unlock):
+                self._choose_world(self.world_to_unlock)
+                self.transition("route")
+            else:
+                self.unlock_error = self.progress.error
         elif action in ("back", "home", "menu"):
             if self.pending_save and not self.save_result():
                 return
-            self.transition("route" if self.state in ("garage", "history") else "menu")
+            from_route = self.state in (
+                "garage", "history", WORLD_UNLOCK_STATE,
+            )
+            self.transition("route" if from_route else "menu")
         elif action == "discard_run":
             self.pending_save = False
             self.transition("menu")
@@ -179,9 +193,10 @@ class Game:
             kind, _, value = action.partition(":")
             if kind == "world":
                 self._choose_world(value)
-            elif kind == "unlock":
-                if self.progress.unlock_world(value):
-                    self._choose_world(value)
+            elif kind == "unlock" and value in WORLD_PRICES:
+                self.world_to_unlock = value
+                self.unlock_error = None
+                self.transition(WORLD_UNLOCK_STATE)
             elif kind == "mode" and value in MODES and value != self.mode:
                 self.mode = value
                 self.ghost_id = None
