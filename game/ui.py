@@ -50,7 +50,10 @@ class UI:
         self.pressed_action = None
 
     def play_confirm(self, sound_enabled):
-        if sound_enabled and self.confirm_sound:
+        if not self.confirm_sound:
+            return
+        self.confirm_sound.stop()
+        if sound_enabled:
             self.confirm_sound.play()
 
     def _available(self):
