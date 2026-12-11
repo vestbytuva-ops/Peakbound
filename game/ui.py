@@ -34,8 +34,7 @@ class UI:
         self.center_x = width // 2
         self.fonts = {}
         self.buttons = []
-        self.focus = 0
-        self.keyboard = True
+        self.focused_action = None
         self.pointer = (-1, -1)
         self.pressed_action = None
         self.confirm_sound = pg.mixer.Sound(MENU_CONFIRM) if pg.mixer.get_init() else None
@@ -46,8 +45,7 @@ class UI:
 
     def reset(self):
         self.buttons.clear()
-        self.focus = 0
-        self.keyboard = True
+        self.focused_action = None
         self.pressed_action = None
 
     def play_confirm(self, sound_enabled):
@@ -59,7 +57,17 @@ class UI:
 
     def focused_button(self):
         available = self._available()
-        return available[self.focus % len(available)] if available else None
+        if not available:
+            return None
+        for button in available:
+            if button.action == self.focused_action:
+                return button
+        if self.focused_action is not None:
+            # Gå tilbake til valgt bil når en oppgradering blir utilgjengelig.
+            return next(
+                (button for button in available if button.active), available[0]
+            )
+        return available[0]
 
     def handle(self, event):
         if event.type == pg.WINDOWFOCUSLOST:
@@ -67,24 +75,24 @@ class UI:
             return None
         available = self._available()
         if event.type == pg.KEYDOWN and available:
-            self.keyboard = True
             self.pressed_action = None
+            focused = self.focused_button()
             if event.key in NAVIGATION_KEYS:
                 direction = NAVIGATION_KEYS[event.key]
                 if event.key == pg.K_TAB and getattr(event, "mod", 0) & pg.KMOD_SHIFT:
                     direction = -1
-                self.focus = (self.focus + direction) % len(available)
+                position = (available.index(focused) + direction) % len(available)
+                self.focused_action = available[position].action
             elif event.key in (pg.K_RETURN, pg.K_KP_ENTER, pg.K_SPACE):
-                return available[self.focus % len(available)].action
+                return focused.action
         elif (event.type == pg.MOUSEMOTION
               or (event.type in (pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP) and event.button == 1)):
             self.pointer = event.pos
             target = None
-            for index, button in enumerate(available):
+            for button in available:
                 if button.rect.collidepoint(self.pointer):
-                    self.focus = index
-                    self.keyboard = False
                     target = button.action
+                    self.focused_action = target
                     break
             if event.type == pg.MOUSEBUTTONDOWN:
                 self.pressed_action = target
@@ -112,6 +120,7 @@ class UI:
 
     def draw_buttons(self, screen):
         focused = self.focused_button()
+        self.focused_action = focused.action if focused else None
         for button in self.buttons:
             rect = button.rect
             selected = button is focused
