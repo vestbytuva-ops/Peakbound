@@ -2,4 +2,4 @@
 
 # Opptak beholder terrenget og fysikken de ble kjørt med.
 CURRENT_COURSE_VERSION = 17
-MODES = {"free": "Fri kjøring", "post": "Fjellpost", "escape": "Flukt"}
+MODES = {"free": "Free Drive", "post": "Mountain Mail", "escape": "Escape"}

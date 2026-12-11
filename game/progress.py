@@ -31,7 +31,7 @@ POST_MODES = ("post", "fjellpost", "delivery", "mail")
 
 
 def format_currency(amount: int) -> str:
-    unit = "topp" if amount == 1 else "topper"
+    unit = "peak" if amount == 1 else "peaks"
     return f"{amount} {unit}"
 
 
@@ -188,7 +188,7 @@ class ProgressStore:
         try:
             raw = self._read_bytes()
         except OSError:
-            self._blocked = self.error = "Kunne ikke åpne lagringsfilen."
+            self._blocked = self.error = "Could not open the save file."
             return
         self._revision = self._digest(raw)
         if raw is None or not raw.strip():
@@ -197,17 +197,23 @@ class ProgressStore:
             data = json.loads(raw)
         except (ValueError, RecursionError):
             self._needs_backup = True
-            self.error = "Lagringsfilen er skadet. En kopi beholdes ved neste lagring."
+            self.error = (
+                "The save file is damaged. "
+                "A backup will be kept when you save."
+            )
             self.totals = RunTotals(partial_history=True)
             return
         if not isinstance(data, dict):
             self._needs_backup = True
-            self.error = "Lagringsfilen har et ukjent format. En kopi beholdes ved neste lagring."
+            self.error = (
+                "The save format is unknown. "
+                "A backup will be kept when you save."
+            )
             self.totals = RunTotals(partial_history=True)
             return
         version = data.get("version", 1)
         if type(version) is not int or version not in (1, SAVE_VERSION):
-            self._blocked = self.error = "Denne lagringsfilen bruker en annen spillversjon."
+            self._blocked = self.error = "This save uses another game version."
             return
 
         balance = data.get("balance", self.balance)
@@ -271,7 +277,10 @@ class ProgressStore:
             else:
                 self._needs_backup = True
         if self._needs_backup:
-            self.error = "Ugyldige lagringsdata ble hoppet over. En kopi beholdes ved neste lagring."
+            self.error = (
+                "Invalid save data was skipped. "
+                "A backup will be kept when you save."
+            )
         if version == 1:
             self._needs_backup = True
 
@@ -326,15 +335,15 @@ class ProgressStore:
 
     def buy_upgrade(self, vehicle_id, kind):
         if vehicle_id not in VEHICLES or kind not in UPGRADE_KINDS:
-            self.error = "Velg et kjøretøy og en gyldig oppgradering."
+            self.error = "Choose a car and a valid upgrade."
             return False
         cost = self.upgrade_cost(vehicle_id, kind)
         if cost is None:
-            self.error = "Oppgraderingen er allerede på maks nivå."
+            self.error = "This upgrade is already at its maximum level."
             return False
         if self.balance < cost:
             missing = format_currency(cost - self.balance)
-            self.error = f"Du mangler {missing} til denne oppgraderingen."
+            self.error = f"You are {missing} short of the upgrade price."
             return False
         levels = self.upgrades_for(vehicle_id)
         levels[kind] += 1
@@ -346,15 +355,15 @@ class ProgressStore:
 
     def unlock_world(self, world_id):
         if world_id not in WORLD_PRICES:
-            self.error = "Ukjent fjell."
+            self.error = "Unknown mountain."
             return False
         if self.is_world_unlocked(world_id):
-            self.error = "Fjellet er allerede åpent."
+            self.error = "This mountain is already unlocked."
             return False
         cost = WORLD_PRICES[world_id]
         if self.balance < cost:
             missing = format_currency(cost - self.balance)
-            self.error = f"Du mangler {missing} for å åpne fjellet."
+            self.error = f"You are {missing} short of the unlock price."
             return False
         return self._commit(balance=self.balance - cost, unlocked_worlds=self._unlocked_worlds | {world_id})
 
@@ -378,7 +387,7 @@ class ProgressStore:
             "created": datetime.now().strftime("%Y-%m-%d %H:%M"),
         })
         if record is None:
-            self.error = "Kunne ikke lagre forsøket. Turdataene er ugyldige."
+            self.error = "Could not save the run. The run data is invalid."
             return None
         runs = _retain_runs([record, *self._runs])
         balance = min(1_000_000_000, self.balance + record.coins)
@@ -417,7 +426,9 @@ class ProgressStore:
             with _save_lock(self.path):
                 current = self._read_bytes()
                 if self._digest(current) != self._revision:
-                    self.error = "Lagringsfilen har endret seg. Åpne spillet på nytt før du lagrer."
+                    self.error = (
+                        "The save file changed. Restart before saving."
+                    )
                     return False
                 if self._needs_backup and current is not None:
                     backup = self.path.with_name(f"{self.path.name}.{uuid4().hex[:8]}.bak")
@@ -432,11 +443,13 @@ class ProgressStore:
                     file.flush()
                     os.fsync(file.fileno())
                 if self._digest(self._read_bytes()) != self._revision:
-                    self.error = "Lagringsfilen har endret seg. Åpne spillet på nytt før du lagrer."
+                    self.error = (
+                        "The save file changed. Restart before saving."
+                    )
                     return False
                 os.replace(temporary, self.path)
         except OSError:
-            self.error = "Kunne ikke skrive lagringsfilen."
+            self.error = "Could not write the save file."
             return False
         finally:
             if temporary is not None:

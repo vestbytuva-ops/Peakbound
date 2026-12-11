@@ -154,29 +154,32 @@ class UI:
         screen.fill(BACKGROUND)
         run = game.run
         x = self.center_x
-        title = "Postruta fullført!" if run.post_complete else "Resultat"
+        title = "Mail Run Complete!" if run.post_complete else "Results"
         self.text(screen, title, (x, 70), 48, bold=True, anchor="midtop")
         self.text(screen, f"{run.distance:.0f} m", (x, 196), 66, bold=True, anchor="center")
         rows = [f"+{format_currency(run.coins)}"]
         if run.mode == "post":
-            rows.append(f"{run.deliveries} levert")
+            rows.append(f"{run.deliveries} delivered")
             if run.gifts_left == 0:
-                rows.append("0 gaver igjen")
+                rows.append("0 gifts left")
         row_y = 263
         for row in rows:
             self.text(screen, row, (x, row_y), 23, MUTED, anchor="center")
             row_y += 36
         status_y = row_y + 7
         if game.pending_save:
-            self.text(screen, "Turen kunne ikke lagres", (x, status_y), 20, anchor="center")
-            actions = [("retry_save", "Prøv å lagre igjen"), ("discard_run", "Gå til meny uten å lagre")]
+            self.text(screen, "Could not save the run", (x, status_y),
+                      20, anchor="center")
+            actions = [("retry_save", "Retry Save"),
+                       ("discard_run", "Return Without Saving")]
         else:
             if game.new_best:
-                self.text(screen, "Ny rekord", (x, status_y), 20, bold=True, anchor="center")
-            actions = [("retry", "Kjør igjen")]
+                self.text(screen, "New Record", (x, status_y), 20,
+                          bold=True, anchor="center")
+            actions = [("retry", "Play Again")]
             if game.last_record and game.last_record.frames:
-                actions.append(("race", "Slå denne turen"))
-            actions.append(("menu", "Til hovedmenyen"))
+                actions.append(("race", "Race This Run"))
+            actions.append(("menu", "Main Menu"))
         for i, (action, label) in enumerate(actions):
             self.add(action, (x - 210, status_y + 39 + 66 * i, 420, 50), label)
         self.draw_buttons(screen)

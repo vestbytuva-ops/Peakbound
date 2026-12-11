@@ -140,7 +140,8 @@ class Game:
         return saved
 
     def request_quit(self):
-        if self.state in ("playing", "paused") and not self.finish_run("Turen ble avsluttet"):
+        if (self.state in ("playing", "paused")
+                and not self.finish_run("Run ended")):
             return
         self.running = False
 
@@ -155,14 +156,14 @@ class Game:
             self.ghost_id = self.last_record.id
             self.start_run()
         elif action == "restart":
-            if self.finish_run("Turen ble startet på nytt"):
+            if self.finish_run("Run restarted"):
                 self.start_run()
         elif action == "resume":
             self.transition("playing")
         elif action == "pause":
             self.transition("paused")
         elif action == "finish":
-            self.finish_run("Turen ble avsluttet")
+            self.finish_run("Run ended")
         elif action == "retry_save":
             self.save_result()
         elif action == "confirm_unlock" and self.state == WORLD_UNLOCK_STATE:

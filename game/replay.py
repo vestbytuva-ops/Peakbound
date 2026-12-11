@@ -32,7 +32,7 @@ def validate_frames(frames):
 class ReplayRecorder:
     def __init__(self, interval=0.05):
         if not math.isfinite(interval) or interval < 0.0001:
-            raise ValueError("Opptaksintervallet må være minst 0,0001 sekund.")
+            raise ValueError("Replay interval must be at least 0.0001 s.")
         self.interval = interval
         self._frames = []
         self._next_sample = 0.0

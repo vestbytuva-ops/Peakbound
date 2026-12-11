@@ -67,25 +67,27 @@ class WorldSpec:
 
 WORLDS = {
     "everest": WorldSpec(
-        "everest", "Mount Everest", "Høye snørygger, is og gjørme.", "Vanskelig",
+        "everest", "Mount Everest", "High snowy ridges, ice and mud.", "Hard",
         (167, 221, 238), 4831, 477, 365, 522, 208,
         ((62, 103, 152), (203, 228, 237)), (128, 166, 190), (88, 124, 150),
         ((78, 97, 120), (95, 117, 139), (66, 83, 105)), (207, 229, 237),
     ),
     "k2": WorldSpec(
-        "k2", "K2", "De bratteste kneikene, med mer is og gjørme.", "Svært vanskelig",
+        "k2", "K2", "The steepest climbs, with more ice and mud.", "Very hard",
         (252, 180, 143), 7141, 433, 366, 534, 170,
         ((55, 55, 104), (253, 188, 153)), (139, 118, 160), (81, 81, 129),
         ((54, 54, 76), (77, 73, 98), (46, 44, 66)), (189, 202, 229),
     ),
     "kilimanjaro": WorldSpec(
-        "kilimanjaro", "Kilimanjaro", "Lengre stigninger over en gyllen slette.", "Middels",
+        "kilimanjaro", "Kilimanjaro", "Long climbs across a golden plain.",
+        "Medium",
         (239, 195, 119), 5189, 573, 381, 507, 260,
         ((92, 166, 179), (250, 218, 159)), (155, 153, 138), (120, 123, 98),
         ((108, 71, 47), (135, 90, 53), (94, 61, 45)), (190, 157, 83),
     ),
     START_WORLD: WorldSpec(
-        START_WORLD, "Fjellveien", "Brede daler og et høyt fjellpass.", "Lett",
+        START_WORLD, "Mountain Road", "Wide valleys and a high mountain pass.",
+        "Easy",
         (165, 207, 124), 3041, 520, 380, 515, 230,
         ((116, 176, 208), (222, 236, 206)), (145, 174, 158), (103, 140, 104),
         ((95, 72, 49), (125, 94, 58), (75, 59, 42)), (145, 174, 72),

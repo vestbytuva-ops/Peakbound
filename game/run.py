@@ -191,7 +191,7 @@ class Run:
             self.gifts_left -= 1
             self.gift_lost_until = self.elapsed + 1.5
             if self.gifts_left == 0:
-                self._stop("Du mistet alle gavene")
+                self._stop("All gifts lost")
                 return
         for x in self.nearby_posts(car.x - 36, car.x + 36):
             if x in self.last_post or abs(self.terrain.height_at(x) - car.y) > 86:
@@ -199,7 +199,7 @@ class Run:
             self.last_post.add(x)
             self.deliveries += 1
             if self.post_complete:
-                self._stop("Postruta er fullført")
+                self._stop("Mail run complete")
                 return
 
     def _stop(self, reason):
@@ -231,7 +231,7 @@ class Run:
                 car.snap_to_ground(self.terrain)
                 self.rollover_time = 0.0
             else:
-                self._stop("Bilen veltet")
+                self._stop("Car rolled over")
         self.recorder.capture(self.elapsed, car.pose())
         if self.reason:
             return
@@ -244,4 +244,4 @@ class Run:
         if self.mode == "post":
             self._update_post(dt, hard_landing)
         if self.chase and self.chase.update(dt, self.elapsed, car.x, self.distance):
-            self._stop("Skjelettene tok deg")
+            self._stop("The skeletons caught you")

@@ -10,7 +10,7 @@ WORLD_UNLOCK_STATE = "unlock_world"
 MENU_STATES = {
     "menu", "route", "garage", "history", "settings", WORLD_UNLOCK_STATE,
 }
-UPGRADES = {"engine": "Motor", "tank": "Drivstofftank", "grip": "Dekk"}
+UPGRADES = {"engine": "Engine", "tank": "Fuel Tank", "grip": "Tires"}
 BACKGROUND = (24, 27, 35)
 MUTED = (189, 198, 210)
 
@@ -23,11 +23,11 @@ class MainMenu:
         screen.fill(BACKGROUND)
         pages = {
             "menu": ("Peakbound", self._home),
-            "route": ("Spill", self._route),
-            WORLD_UNLOCK_STATE: ("Lås opp fjell", self._unlock_world),
-            "garage": ("Garasje", self._garage),
-            "history": ("Tidligere turer", self._history),
-            "settings": ("Innstillinger", self._settings),
+            "route": ("Play", self._route),
+            WORLD_UNLOCK_STATE: ("Unlock Mountain", self._unlock_world),
+            "garage": ("Garage", self._garage),
+            "history": ("Previous Runs", self._history),
+            "settings": ("Settings", self._settings),
         }
         title, page = pages[game.state]
         size = 80 if game.state == "menu" else 48
@@ -43,22 +43,22 @@ class MainMenu:
 
     def _home(self, screen, game, ui):
         for index, (action, label) in enumerate((
-            ("route", "Spill"), ("settings", "Innstillinger"), ("quit", "Avslutt")
+            ("route", "Play"), ("settings", "Settings"), ("quit", "Quit")
         )):
             self._add(ui, action, label, 245 + 76 * index, width=300, height=56)
 
     def _settings(self, screen, game, ui):
         prefs = game.progress.effects
-        sound = "På" if prefs.sound_enabled else "Av"
-        shake = f"{prefs.shake_strength} %" if prefs.shake_strength else "Av"
-        self._add(ui, "toggle_sound", f"Spilllyd · {sound}", 230)
-        self._add(ui, "cycle_shake", f"Kameraristing · {shake}", 296)
-        self._add(ui, "back", "Tilbake", 410)
+        sound = "On" if prefs.sound_enabled else "Off"
+        shake = f"{prefs.shake_strength}%" if prefs.shake_strength else "Off"
+        self._add(ui, "toggle_sound", f"Game Sound · {sound}", 230)
+        self._add(ui, "cycle_shake", f"Camera Shake · {shake}", 296)
+        self._add(ui, "back", "Back", 410)
 
     def _route(self, screen, game, ui):
         left, right = self.center_x - 250, self.center_x + 250
         progress = game.progress
-        for x, heading in ((left, "Fjell"), (right, "Modus")):
+        for x, heading in ((left, "Mountain"), (right, "Mode")):
             ui.text(screen, heading, (x, 175), 24, bold=True, anchor="center")
         for index, key in enumerate(WORLD_PRICES):
             owned = progress.is_world_unlocked(key)
@@ -69,19 +69,23 @@ class MainMenu:
             self._add(ui, "mode:" + mode, label, 204 + 53 * index, x=right,
                       height=44, active=game.mode == mode)
         car = VEHICLES[game.vehicle_id].name
-        self._add(ui, "garage", f"Garasje · {car}", 378, x=right)
-        self._add(ui, "history", "Tidligere turer", 442, x=right)
+        self._add(ui, "garage", f"Garage · {car}", 378, x=right)
+        self._add(ui, "history", "Previous Runs", 442, x=right)
         record = game._selected_record()
         if game.mode == "post":
             goal = post_goal_for(record)
-            objective = f"Nå {goal} ulike posthytter. Mister du begge gavene, taper du."
+            objective = (
+                f"Deliver to {goal} different cabins. Keep at least one gift."
+            )
         elif game.mode == "escape":
-            objective = "Unngå skjelettene og hold bilen på hjulene så lenge du kan."
+            objective = "Outrun the skeletons and keep your car on its wheels."
         else:
-            objective = "Kjør så langt du kan. Turen ender hvis bilen blir liggende på taket."
+            objective = (
+                "Drive as far as you can. Staying upside down ends the run."
+            )
         ui.text(screen, objective, (self.center_x, 525), 20, MUTED, anchor="center")
-        start = "Kjør mot spøkelsesbilen" if record else "Start kjøring"
-        self._add(ui, "back", "Tilbake", 562, x=self.center_x - 168, width=300)
+        start = "Race the Ghost" if record else "Start Driving"
+        self._add(ui, "back", "Back", 562, x=self.center_x - 168, width=300)
         self._add(ui, "start", start, 562, x=self.center_x + 168, width=300)
 
     def _unlock_world(self, screen, game, ui):
@@ -91,15 +95,15 @@ class MainMenu:
         x = self.center_x
         ui.text(screen, WORLDS[world].name, (x, 218), 32, bold=True,
                 anchor="center")
-        ui.text(screen, f"Pris {format_currency(price)}", (x, 272),
+        ui.text(screen, f"Price {format_currency(price)}", (x, 272),
                 24, MUTED, anchor="center")
         message = game.unlock_error
         if missing > 0:
-            message = f"Du mangler {format_currency(missing)}."
+            message = f"You are {format_currency(missing)} short."
         if message:
             ui.text(screen, message, (x, 322), 20, MUTED, anchor="center")
-        self._add(ui, "back", "Avbryt", 392, x=x - 118, width=218)
-        self._add(ui, "confirm_unlock", "Lås opp", 392, x=x + 118, width=218,
+        self._add(ui, "back", "Cancel", 392, x=x - 118, width=218)
+        self._add(ui, "confirm_unlock", "Unlock", 392, x=x + 118, width=218,
                   enabled=missing <= 0)
 
     def _garage(self, screen, game, ui):
@@ -109,7 +113,7 @@ class MainMenu:
         ui.text(screen, VEHICLES[vehicle].description, (left, 175), 22,
                 anchor="center")
         balance = format_currency(progress.balance)
-        ui.text(screen, f"Oppgraderinger · {balance}", (right, 175), 22,
+        ui.text(screen, f"Upgrades · {balance}", (right, 175), 22,
                 anchor="center")
         for index, (key, spec) in enumerate(VEHICLES.items()):
             self._add(ui, "vehicle:" + key, spec.name, 204 + 60 * index, x=left,
@@ -118,37 +122,36 @@ class MainMenu:
         for index, (key, label) in enumerate(UPGRADES.items()):
             cost = progress.upgrade_cost(vehicle, key)
             level = f"{levels[key]}/{len(UPGRADE_COSTS)}"
-            price = "Maksnivå" if cost is None else format_currency(cost)
+            price = "Max level" if cost is None else format_currency(cost)
             self._add(ui, "upgrade:" + key, f"{label} {level} · {price}",
                       204 + 60 * index, x=right,
                       enabled=cost is not None and cost <= progress.balance)
-        self._add(ui, "back", "Tilbake", 602)
+        self._add(ui, "back", "Back", 602)
 
     def _history(self, screen, game, ui):
         records = game.progress.records(game.world_id, game.mode)
         if not records:
-            ui.text(screen, "Ingen turer lagret her ennå.", (self.center_x, 215),
+            ui.text(screen, "No runs saved here yet.", (self.center_x, 215),
                     23, anchor="center")
         for index, record in enumerate(records[:6]):
             spec = VEHICLES.get(record.vehicle)
             vehicle = spec.name if spec else record.vehicle
             label = f"{record.distance:.0f} m · {vehicle} · {record.created}"
             if record.mode == "post":
-                label += f" · {record.deliveries} levert"
+                label += f" · {record.deliveries} delivered"
             if record.course_version < CURRENT_COURSE_VERSION:
-                label += " · Eldre versjon"
+                label += " · Older course"
             self._add(ui, "select:" + record.id, label, 156 + 56 * index,
                       width=760, height=48, enabled=bool(record.frames))
         if game.ghost_id:
-            self._add(ui, "ghost_off", "Slå av spøkelsesbilen", 536)
-        self._add(ui, "back", "Tilbake", 602)
+            self._add(ui, "ghost_off", "Turn Off Ghost", 536)
+        self._add(ui, "back", "Back", 602)
 
     def draw_pause(self, screen, ui):
         screen.fill(BACKGROUND)
         ui.text(screen, "Pause", (self.center_x, 152), 52, bold=True, anchor="midtop")
         for index, (action, label) in enumerate((
-            ("resume", "Fortsett"), ("restart", "Start på nytt"),
-            ("finish", "Avslutt turen")
+            ("resume", "Resume"), ("restart", "Restart"), ("finish", "End Run")
         )):
             self._add(ui, action, label, 252 + 66 * index)
         ui.draw_buttons(screen)

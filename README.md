@@ -1,48 +1,47 @@
 # Peakbound
 
-Kjør over fjellpass, hold balansen på isen og ta sats før neste motbakke. På første tur starter du på Fjellveien. Topper du samler underveis, kan brukes til å åpne flere fjell eller oppgradere bilen i garasjen.
+Drive over mountain passes, keep your balance on the ice, and build up speed for the next climb. Your first run starts on Mountain Road. Spend the peaks you collect on new mountains or car upgrades in the garage.
 
-## Start spillet
+## Start the game
 
-1. Pakk ut hele ZIP-filen i en mappe du kan skrive til.
-2. Åpne en terminal i mappen som inneholder `main.py`, `game` og `assets`.
-3. Med Python og pygame installert starter du spillet med `python main.py`. Hvis Python heter `py` eller `python3` på maskinen din, bruker du det navnet i kommandoen.
-4. Velg **Spill**, en modus og **Start kjøring**.
+1. Extract the entire ZIP into a folder you can write to.
+2. Open a terminal in the folder containing `main.py`, `game`, and `assets`.
+3. With Python and pygame installed, run `python main.py`. If your system uses `py` or `python3`, use that command to run `main.py`.
+4. Select **Play**, pick a mode, and choose **Start Driving**.
 
-Ved første lagring oppretter spillet `saves/saves.json`. Denne filen inneholder saldo, oppgraderinger, innstillinger og tidligere turer.
+When the game first saves, it creates `saves/saves.json` with your balance, upgrades, settings, and previous runs.
 
-## Kontroller
+## Controls
 
-| Handling | Tast |
+| Action | Input |
 | --- | --- |
-| Gi gass | Høyrepil eller D |
-| Brems og rygg | Venstrepil eller A |
-| Vipp nesen opp eller ned i lufta | Pil opp eller pil ned |
-| Pause og fortsett | Esc |
-| Start turen på nytt | R |
-| Velg i menyen | Klikk, eller flytt med piltastene og velg med Enter |
+| Accelerate | Right arrow or D |
+| Brake and reverse | Left arrow or A |
+| Tilt the car in the air | Up or down arrow |
+| Pause and resume | Esc |
+| Restart the run | R |
+| Navigate menus | Click, or use the arrow keys and press Enter |
 
-Når tanken går tom, mister bilen motorkraft. Du kan fortsatt trille,
-bremse og fylle fra en bensinkanne underveis.
+An empty tank cuts engine power. You can still coast, brake, and refuel by picking up a fuel can.
 
-## Mål og belønninger
+## Goals and rewards
 
-- **Fri kjøring.** Prøv å slå din egen distanserekord. Turen ender når bilen blir liggende på taket i 0,75 sekunder. På den løpende måleren synker distansen når du ruller bakover. Resultatet viser det lengste du nådde.
-- **Fjellpost.** Nå fem forskjellige posthytter med minst én av de to gavene i behold. Kjør forbi hytta nær bakken for å registrere leveringen. Hver hytte teller én gang. Mister du begge gavene, er turen tapt. Velter bilen, settes den på hjul igjen.
-- **Flukt.** Kjør så langt du kan før skjelettene tar deg. Turen ender også hvis bilen blir liggende på taket.
+- **Free Drive.** Try to beat your distance record. The run ends if your car stays upside down for 0.75 seconds. The live distance goes down if you roll back. The results show the farthest point you reached.
+- **Mountain Mail.** Reach five different cabins with at least one of your two gifts. Pass close to the ground to deliver. Each cabin counts once. Losing both gifts ends the run. If you roll over, the car is put back on its wheels.
+- **Escape.** Drive as far as you can before the skeletons catch you. The run also ends if your car stays upside down.
 
-I Fjellpost kan en gave falle av når den sklir inn i kanten av lasteplanet med stor fart, eller når bilen lander hardt etter et hopp. Også en lettere landing kan koste en gave hvis lasten allerede har sklidd langt ut eller bilen roterer raskt. Etter at en gave faller av, går det minst et halvt sekund før den neste kan falle.
+In Mountain Mail, a gift can fall off if it hits the edge of the cargo bed at speed or the car lands hard after a jump. A softer landing can also knock a gift loose if it has already slid toward the edge or the car is spinning quickly. After one gift falls, the other stays on for at least half a second.
 
-Et myntmerke langs veien gir **5 topper**. En hel forlengs eller baklengs rotasjon i lufta gir **10 topper** når du lander på hjulene. I **Tidligere turer** kan du velge et opptak og kjøre mot en spøkelsesbil på samme baneversjon. I Fjellpost blir målet da minst fem hytter og minst én mer enn i opptaket.
+A coin pickup gives you **5 peaks**. Each full frontflip or backflip earns **10 peaks** when you land on your wheels. In **Previous Runs**, you can choose a recording and race its ghost on the same course version. In Mountain Mail, the goal is to reach at least five cabins and at least one more than in the recording.
 
-## Finn fram i koden
+## Project structure
 
-| Fil | Ansvar |
+| File | Purpose |
 | --- | --- |
-| `main.py` og `game/game.py` | Starter vinduet, behandler hendelser og bytter mellom menyer, kjøring, pause og resultat. |
-| `game/run.py` og `game/cargo.py` | Teller distanse, topper og leveringer, sjekker turens slutt og beregner om lasten sitter fast. |
-| `game/vehicle.py` | Beskriver bilene i `VEHICLES`. `VehicleSprite` tegner både spilleren og opptakene. `Vehicle` bruker den samme tegningen og legger til hjulkontakt og kjørefysikk. |
-| `game/terrain.py` | Beskriver fjellene, former veien og bestemmer høyde og underlag ved en gitt posisjon. |
-| `game/progress.py` og `game/replay.py` | Lagrer fremgang og opptak. Spøkelsesbilen finner posisjonen mellom to lagrede tidspunkter. |
+| `main.py` and `game/game.py` | Create the window, handle events, and switch between menus, driving, pause, and results. |
+| `game/run.py` and `game/cargo.py` | Track distance, peaks, and deliveries, decide when a run ends, and simulate the cargo. |
+| `game/vehicle.py` | Defines the cars in `VEHICLES`. `VehicleSprite` draws the player and ghost cars. `Vehicle` adds wheel contact and driving physics. |
+| `game/terrain.py` | Defines the mountains, shapes the road, and supplies the height and surface at each position. |
+| `game/progress.py` and `game/replay.py` | Save progress and recordings. The ghost interpolates its pose between recorded frames. |
 
-Ved endringer i banene brukes baneversjonen i `game/__init__.py` for å skille nye turer fra eldre opptak. Eldre turer beholder baneversjonen de ble kjørt på.
+The course version in `game/__init__.py` lets old replays keep using the course they were recorded on.

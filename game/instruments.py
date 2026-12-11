@@ -50,7 +50,8 @@ class Instruments:
         needle = pg.transform.rotate(self.needle, angle)
         screen.blit(needle, needle.get_rect(center=(round(pivot.x + offset.x),
                                                     round(pivot.y + offset.y))))
-        self._readout(screen, text, f"{speed:.0f} km/t", (center_x, floor), 22, anchor="midbottom")
+        self._readout(screen, text, f"{speed:.0f} km/h", (center_x, floor), 22,
+                      anchor="midbottom")
 
         info_x = left - 185
         distance_y = floor - 120
@@ -82,7 +83,7 @@ class Instruments:
         if run.refuel_until > run.elapsed:
             value, color = f"+{run.refuel_amount:.0f}", GREEN
         elif not run.engine_running:
-            value, color = "Tom tank", RED
+            value, color = "Empty tank", RED
         else:
             value, color = f"{fraction:.0%}", PAPER
         self._readout(screen, text, value, (rail.centerx, rail.bottom + 2),
@@ -90,14 +91,16 @@ class Instruments:
         if run.mode == "post":
             screen.blit(self.parcel, self.parcel.get_rect(midleft=(tank_x, coins_y)))
             color = RED if run.gifts_left < GIFT_CAPACITY else PAPER
-            self._readout(screen, text, f"{run.gifts_left}/{GIFT_CAPACITY} gaver igjen",
+            gifts = f"{run.gifts_left}/{GIFT_CAPACITY} gifts left"
+            cabins = f"{run.deliveries}/{run.post_goal} cabins"
+            self._readout(screen, text, gifts,
                           (tank_x + 70, coins_y - 9), 23, color)
-            self._readout(screen, text, f"{run.deliveries}/{run.post_goal} hytter",
+            self._readout(screen, text, cabins,
                           (tank_x + 70, coins_y + 16), 17)
             if run.elapsed < run.gift_lost_until:
-                self._readout(screen, text, "Gave mistet",
+                self._readout(screen, text, "Gift lost",
                               (tank_x + 70, coins_y + 39), 19, RED)
         elif run.chase:
             color = RED if run.chase.gap(run.vehicle.x) < 5 * PIXELS_PER_METRE else PAPER
-            self._readout(screen, text, f"Skjeletter: {run.chase.size}",
+            self._readout(screen, text, f"Skeletons: {run.chase.size}",
                           (tank_x + 5, coins_y), 18, color)
