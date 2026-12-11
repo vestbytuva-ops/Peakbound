@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+
+/.VSCodeCounter/
+/.ruff_cache/
+/saves/
