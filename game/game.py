@@ -26,15 +26,14 @@ ESCAPE_ACTIONS = {"playing": "pause", "paused": "resume", "menu": "quit"}
 def _open_documentation():
     try:
         if not DOCUMENTATION_PATH.is_file():
-            return "Place Documentation.pdf next to main.py."
+            return
         open_file = getattr(os, "startfile", None)
         if open_file:
             open_file(DOCUMENTATION_PATH)
-            return None
-        opened = webbrowser.open(DOCUMENTATION_PATH.as_uri())
+        else:
+            webbrowser.open(DOCUMENTATION_PATH.as_uri())
     except (OSError, webbrowser.Error):
-        opened = False
-    return None if opened else "Could not open Documentation.pdf."
+        return
 
 
 class Game:
@@ -55,7 +54,6 @@ class Game:
         )
         self.world_to_unlock = None
         self.unlock_error = None
-        self.documentation_notice = None
         self.run = None
         self.ghost_id = None
         self.ghost = None
@@ -84,7 +82,6 @@ class Game:
         if state != WORLD_UNLOCK_STATE:
             self.world_to_unlock = None
             self.unlock_error = None
-        self.documentation_notice = None
         self.state = state
         self.accumulator = 0
         self.ui.reset()
@@ -167,7 +164,7 @@ class Game:
         if action == "quit":
             self.request_quit()
         elif action == "documentation":
-            self.documentation_notice = _open_documentation()
+            _open_documentation()
         elif action in MENU_STATES - {"menu", WORLD_UNLOCK_STATE}:
             self.transition(action)
         elif action in ("start", "retry"):

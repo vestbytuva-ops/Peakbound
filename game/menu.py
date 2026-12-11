@@ -47,9 +47,6 @@ class MainMenu:
             ("documentation", "Documentation"), ("quit", "Quit"),
         )):
             self._add(ui, action, label, 245 + 76 * index, width=300, height=56)
-        if game.documentation_notice:
-            ui.text(screen, game.documentation_notice, (self.center_x, 568),
-                    20, MUTED, anchor="center")
 
     def _settings(self, screen, game, ui):
         prefs = game.progress.effects
