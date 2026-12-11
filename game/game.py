@@ -1,3 +1,5 @@
+import os
+import webbrowser
 from math import degrees
 
 import pygame as pg
@@ -7,7 +9,7 @@ from game.camera import Camera
 from game.chase import ChaseView
 from game.feedback import DriveFeedback
 from game.menu import MENU_STATES, WORLD_UNLOCK_STATE
-from game.paths import ASSETS
+from game.paths import ASSETS, DOCUMENTATION_PATH
 from game.progress import ProgressStore
 from game.replay import GhostReplay
 from game.run import Run, post_goal_for
@@ -19,6 +21,20 @@ from game.vehicle import VEHICLES, VehicleSprite
 
 FIXED_STEP = 1 / 120
 ESCAPE_ACTIONS = {"playing": "pause", "paused": "resume", "menu": "quit"}
+
+
+def _open_documentation():
+    try:
+        if not DOCUMENTATION_PATH.is_file():
+            return "Place Documentation.pdf next to main.py."
+        open_file = getattr(os, "startfile", None)
+        if open_file:
+            open_file(DOCUMENTATION_PATH)
+            return None
+        opened = webbrowser.open(DOCUMENTATION_PATH.as_uri())
+    except (OSError, webbrowser.Error):
+        opened = False
+    return None if opened else "Could not open Documentation.pdf."
 
 
 class Game:
@@ -39,6 +55,7 @@ class Game:
         )
         self.world_to_unlock = None
         self.unlock_error = None
+        self.documentation_notice = None
         self.run = None
         self.ghost_id = None
         self.ghost = None
@@ -67,6 +84,7 @@ class Game:
         if state != WORLD_UNLOCK_STATE:
             self.world_to_unlock = None
             self.unlock_error = None
+        self.documentation_notice = None
         self.state = state
         self.accumulator = 0
         self.ui.reset()
@@ -148,6 +166,8 @@ class Game:
     def action(self, action):
         if action == "quit":
             self.request_quit()
+        elif action == "documentation":
+            self.documentation_notice = _open_documentation()
         elif action in MENU_STATES - {"menu", WORLD_UNLOCK_STATE}:
             self.transition(action)
         elif action in ("start", "retry"):

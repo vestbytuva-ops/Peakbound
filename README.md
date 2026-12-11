@@ -11,6 +11,10 @@ Drive over mountain passes, keep your balance on the ice, and build up speed for
 
 When the game first saves, it creates `saves/saves.json` with your balance, upgrades, settings, and previous runs.
 
+## Project documentation
+
+Place the project PDF next to `main.py` and name it `Documentation.pdf`. Select **Documentation** on the main menu to open it.
+
 ## Controls
 
 | Action | Input |
