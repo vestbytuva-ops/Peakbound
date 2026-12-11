@@ -14,7 +14,7 @@ from game.run import Run, post_goal_for
 from game.scenery import Scenery
 from game.terrain import START_WORLD, Terrain
 from game.ui import UI
-from game.vehicle import Vehicle, VEHICLES
+from game.vehicle import VEHICLES, VehicleSprite
 
 
 FIXED_STEP = 1 / 120
@@ -97,7 +97,7 @@ class Game:
             self.chase_view = ChaseView()
         self.ghost = GhostReplay(record.frames) if record else None
         ghost_id = record.vehicle if record and record.vehicle in VEHICLES else self.vehicle_id
-        self.ghost_vehicle = Vehicle(0, 0, ghost_id, course_version=course_version) if record else None
+        self.ghost_vehicle = VehicleSprite(ghost_id, course_version) if record else None
         self.camera.x = self.camera.y = 0.0
         self.last_record = None
         self.new_best = False

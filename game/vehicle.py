@@ -75,7 +75,40 @@ def _vehicle_sprites(spec, wheel_radius):
     return body, tire, ghost_body, ghost_tire
 
 
-class Vehicle:
+class VehicleSprite:
+    """Tegner bilmodellen fra en kjørt eller innspilt posisjon."""
+
+    def __init__(self, vehicle_id, course_version):
+        self.spec = VEHICLES[vehicle_id]
+        self.half_wheelbase = self.spec.half_wheelbase
+        # De to første bilene delte hjulradius og takform i baneversjon 1.
+        self._legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "tinde")
+        self.wheel_radius = 13 if self._legacy_wheels else self.spec.wheel_radius
+        self.body, self.tire, self.ghost_body, self.ghost_tire = _vehicle_sprites(
+            self.spec, self.wheel_radius
+        )
+
+    def draw_pose(self, screen, camera_x, pose, ghost=False, camera_y=0):
+        x, y, angle, wheel_angle = pose
+        y -= camera_y
+        wheel_art = self.ghost_tire if ghost else self.tire
+        body_art = self.ghost_body if ghost else self.body
+        # Det sammensatte karosseribildet har akslingen 30 piksler under midten.
+        body_x = x + 30 * math.sin(angle) - camera_x
+        body_y = y - 30 * math.cos(angle)
+        body = pg.transform.rotate(body_art, -math.degrees(angle))
+        screen.blit(body, body.get_rect(center=(round(body_x), round(body_y))))
+        wheel = pg.transform.rotate(wheel_art, wheel_angle)
+        span_x = self.half_wheelbase * math.cos(angle)
+        span_y = self.half_wheelbase * math.sin(angle)
+        for direction in (-1, 1):
+            center = (round(x + direction * span_x - camera_x), round(y + direction * span_y))
+            screen.blit(wheel, wheel.get_rect(center=center))
+
+
+class Vehicle(VehicleSprite):
+    """Utvider den tegnbare bilen med kjørefysikk og bakkekontakt."""
+
     GRAVITY = 620.0
     BRAKE_ACCELERATION = 670.0
     REVERSE_ACCELERATION = 350.0
@@ -93,7 +126,7 @@ class Vehicle:
 
     def __init__(self, x, y, vehicle_id="ridge", upgrades=None, course_version=CURRENT_COURSE_VERSION):
         # Bilens midtpunkt ligger i samme høyde som hjulakslingene.
-        self.spec = VEHICLES[vehicle_id]
+        super().__init__(vehicle_id, course_version)
         levels = upgrades or {}
         engine_level = levels.get("engine", 0)
         self.drive_acceleration = self.spec.power * (1 + 0.10 * engine_level)
@@ -116,17 +149,11 @@ class Vehicle:
         self.tumbling = False
         self.wheel_support = pg.Vector2()
         self.wheel_impulses = [0.0, 0.0]
-        legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "tinde")
-        self.wheel_radius = 13 if legacy_wheels else self.spec.wheel_radius
-        # Gamle opptak må ha samme hjulradius og kollisjonspunkter som da de ble kjørt.
         head_top = -(self.spec.axle[1] + 18) / 2
-        roof = ((-30, -38, 0), (30, -38, 0)) if legacy_wheels else (
+        roof = ((-30, -38, 0), (30, -38, 0)) if self._legacy_wheels else (
             (-12, head_top + 9, 8), (21, (25 - self.spec.axle[1]) / 2, 1))
         self.body_points = self.spec.outline_contacts or ((-53, -8, 0), (57, -8, 0), *roof)
-        self.half_wheelbase = self.spec.half_wheelbase
         self.wheels = [(x - self.half_wheelbase, y), (x + self.half_wheelbase, y)]
-
-        self.body, self.tire, self.ghost_body, self.ghost_tire = _vehicle_sprites(self.spec, self.wheel_radius)
 
     @property
     def speed(self):
@@ -342,23 +369,6 @@ class Vehicle:
 
     def pose(self):
         return self.x, self.y, self.angle, self.wheel_angle
-
-    def draw_pose(self, screen, camera_x, pose, ghost=False, camera_y=0):
-        x, y, angle, wheel_angle = pose
-        y -= camera_y
-        wheel_art = self.ghost_tire if ghost else self.tire
-        body_art = self.ghost_body if ghost else self.body
-        # Det sammensatte karosseribildet har akslingen 30 piksler under midten.
-        body_x = x + 30 * math.sin(angle) - camera_x
-        body_y = y - 30 * math.cos(angle)
-        body = pg.transform.rotate(body_art, -math.degrees(angle))
-        screen.blit(body, body.get_rect(center=(round(body_x), round(body_y))))
-        wheel = pg.transform.rotate(wheel_art, wheel_angle)
-        span_x = self.half_wheelbase * math.cos(angle)
-        span_y = self.half_wheelbase * math.sin(angle)
-        for direction in (-1, 1):
-            center = (round(x + direction * span_x - camera_x), round(y + direction * span_y))
-            screen.blit(wheel, wheel.get_rect(center=center))
 
     def draw(self, screen, camera_x=0, camera_y=0):
         self.draw_pose(screen, camera_x, self.pose(), camera_y=camera_y)
