@@ -20,6 +20,7 @@ VARIED_ROUTE_VERSION = 10
 WEATHER_ROUTE_VERSION = 12
 DIFFICULTY_ROUTE_VERSION = 13
 MOUNTAIN_PASS_VERSION = 14
+PROGRESSIVE_ROUTE_VERSION = 16
 START_WORLD = "fjellveien"
 WORLD_PRICES = {START_WORLD: 0, "kilimanjaro": 100, "everest": 250, "k2": 500}
 ROAD_LEVEL = 505
@@ -173,7 +174,7 @@ DIFFICULTY_PROFILES = SECTION_PROFILES | {
 
 # Brede topper gir plass til å rette opp bilen før utforkjøringen.
 # Ved brua ligger begge brofestene på samme platå.
-PASS_PROFILES = DIFFICULTY_PROFILES | {
+HIGH_PASS_PROFILES = {
     "bridge": ((0.03, 0), (0.39, -800), (0.61, -800), (0.98, 0)),
     "climb": ((0.04, 8), (0.56, -960), (0.65, -964), (0.98, 0)),
     "terrace": ((0.04, 12), (0.56, -837), (0.70, -830), (0.96, 5)),
@@ -182,6 +183,7 @@ PASS_PROFILES = DIFFICULTY_PROFILES | {
     "jump": ((0.04, 7), (0.54, -855, 1 / 140), (0.85, 25), (0.94, -15)),
     "drop": ((0.03, 0), (0.53, -875), (0.61, -867), (0.96, 8)),
 }
+PASS_PROFILES = DIFFICULTY_PROFILES | HIGH_PASS_PROFILES
 # Flytt feltene dit de ligger naturlig langs de nye profilene.
 DIFFICULTY_WEATHER = {
     START_WORLD: ROUTE_WEATHER[START_WORLD] | {"foothills": ("ice", 0.37, 0.48)},
@@ -191,6 +193,65 @@ DIFFICULTY_WEATHER = {
     },
     "k2": ROUTE_WEATHER["k2"] | {"ice": ("ice", 0.34, 0.68), "mud": ("mud", 0.19, 0.55)},
 }
+
+
+@dataclass(frozen=True)
+class RoutePhase:
+    first_section: int
+    sections: dict[str, tuple[tuple[str, ...], tuple[str, ...]]]
+    profiles: dict[str, tuple[tuple[float, ...], ...]]
+    pass_scale: float
+    bump_strength: float
+    weather_fraction: float
+
+
+# Hvert par oppgir typene for rolig parti og utfordring.
+ROUTE_PHASES = (
+    RoutePhase(
+        first_section=0,
+        sections={
+            START_WORLD: (("woods", "clearing"), ("rolls", "stones")),
+            "kilimanjaro": (("clearing", "rolls"), ("rolls", "climb")),
+            "everest": (("rolls", "ice"), ("ridge", "stones")),
+            "k2": (("mud", "ice"), ("ridge", "drop")),
+        },
+        profiles=SECTION_PROFILES,
+        pass_scale=1.0, bump_strength=0.0, weather_fraction=0.10,
+    ),
+    RoutePhase(
+        first_section=4,
+        sections={
+            START_WORLD: (("woods", "rolls", "stones"),
+                          ("foothills", "climb", "terrace")),
+            "kilimanjaro": (
+                ("rolls", "woods", "mud"), ("terrace", "ridge", "climb")
+            ),
+            "everest": (("ice", "rolls", "stones"),
+                        ("ridge", "snow_ridge", "climb")),
+            "k2": (("ice", "mud", "stones"), ("terrace", "ridge", "jump")),
+        },
+        profiles=PASS_PROFILES,
+        pass_scale=0.62, bump_strength=0.34, weather_fraction=0.24,
+    ),
+    RoutePhase(
+        first_section=10,
+        sections={
+            START_WORLD: (("woods", "rolls", "stones"),
+                          ("climb", "foothills", "terrace", "ridge")),
+            "kilimanjaro": (
+                ("rolls", "mud", "stones"),
+                ("terrace", "ridge", "climb", "jump"),
+            ),
+            "everest": (("ice", "rolls", "stones"),
+                        ("snow_ridge", "ridge", "jump", "drop")),
+            "k2": (("mud", "ice", "stones", "rolls"),
+                   ("jump", "drop", "snow_ridge", "climb")),
+        },
+        profiles=PASS_PROFILES,
+        pass_scale=0.90, bump_strength=0.62, weather_fraction=0.36,
+    ),
+)
+
 
 # De eldre baneprofilene brukes når spilleren velger et gammelt opptak.
 MOUNTAIN_ROAD_PROFILE = (
@@ -344,6 +405,7 @@ class RoadSection:
     width: int
     points: tuple[int, ...]
     curves: tuple
+    bump_strength: float
 
 
 def _route_start(world_id):
@@ -361,6 +423,20 @@ def _boundary_height(seed, index):
     return ROAD_LEVEL + rng.randint(-15, 15)
 
 
+def _route_phase(index):
+    return next(phase for phase in reversed(ROUTE_PHASES)
+                if index >= phase.first_section)
+
+
+def _section_kind(choices, slot, seed, challenge):
+    group, position = divmod(slot, len(choices))
+    if group:
+        # Hver gruppe har eget frø og kan hentes i fri rekkefølge.
+        choices = list(choices)
+        random.Random(seed + 7177 * group + challenge).shuffle(choices)
+    return choices[position]
+
+
 @lru_cache(maxsize=128)
 def _varied_section(world_id, index, course_version):
     world, layout = WORLDS[world_id], ROUTE_LAYOUTS[world_id]
@@ -372,17 +448,28 @@ def _varied_section(world_id, index, course_version):
         profiles = PASS_PROFILES
     slot, challenge = divmod(index, 2)
     choices = layout.challenge_sections if challenge else layout.easy_sections
-    group, position = divmod(slot, len(choices))
-    if group:
-        # Bland hver runde med sitt eget frø, slik at senere partier kan hentes direkte.
-        choices = list(choices)
-        random.Random(world.seed + 7177 * group + challenge).shuffle(choices)
-    kind = choices[position]
+    kind = _section_kind(choices, slot, world.seed, challenge)
+    phase = None
+    bump_strength = 0.70 if kind == "stones" else 0.0
+    if course_version >= PROGRESSIVE_ROUTE_VERSION:
+        phase = _route_phase(index)
+        profiles = phase.profiles
+        # Bruk den gamle rekkefølgen til å plassere broene.
+        if kind != "bridge":
+            choices = phase.sections[world_id][challenge]
+            phase_slot = (index - phase.first_section) // 2
+            kind = _section_kind(choices, phase_slot, world.seed, challenge)
+        bumpy = kind in ("woods", "rolls", "stones")
+        bump_strength = phase.bump_strength if bumpy else 0.0
     start = _route_start(world_id) + layout.width * index
     left = _boundary_height(world.seed, index)
     right = _boundary_height(world.seed, index + 1)
     rng = random.Random(world.seed + 1907 * index)
-    scale = layout.height_scale * (rng.uniform(0.90, 1.03) + 0.15 * _progress(start))
+    scale = layout.height_scale * (
+        rng.uniform(0.90, 1.03) + 0.15 * _progress(start)
+    )
+    if phase and kind in HIGH_PASS_PROFILES:
+        scale *= phase.pass_scale
     points = [(start, left, 0)]
     for fraction, offset, *crest in profiles[kind]:
         fraction += rng.uniform(-0.012, 0.012)
@@ -394,8 +481,9 @@ def _varied_section(world_id, index, course_version):
         y = left + (right - left) * fraction + height_offset
         points.append((x, y, crest[0] if crest else 0))
     points.append((start + layout.width, right, 0))
-    return RoadSection(kind, start, layout.width, tuple(point[0] for point in points),
-                       _road_curves(points))
+    return RoadSection(kind, start, layout.width,
+                       tuple(point[0] for point in points),
+                       _road_curves(points), bump_strength)
 
 
 def _section_surface(world, x, course_version):
@@ -416,12 +504,12 @@ def _section_surface(world, x, course_version):
         return (old_y + (y - old_y) * weight,
                 old_slope + (slope - old_slope) * weight + (y - old_y) * change,
                 old_rough * (1 - weight))
-    if section.kind == "stones":
+    if section.bump_strength:
         # Ton humpene inn og ut, også i stigningen som brukes av bilfysikken.
         t = (x - section.start) / section.width
         rough = math.sin(math.pi * t) ** 2
         rough_slope = math.pi / section.width * math.sin(math.tau * t)
-        amplitude = ROUGH_HEIGHT[world.id] * 0.70
+        amplitude = ROUGH_HEIGHT[world.id] * section.bump_strength
         return (y + amplitude * rough * math.sin(x / 23),
                 slope + amplitude * (rough_slope * math.sin(x / 23)
                                      + rough * math.cos(x / 23) / 23),
@@ -525,6 +613,18 @@ class WeatherSection:
     end: int
 
 
+def _progressive_weather(world_id, index):
+    # Behold fast dekke ved partigrensene og i de bratteste bakkene.
+    if index < 2 or index % 2:
+        return None
+    phase = _route_phase(index)
+    slot = (index - max(2, phase.first_section)) // 2
+    ice_first = world_id in ("everest", "k2")
+    surface = "ice" if ice_first == (slot % 2 == 0) else "mud"
+    half_width = phase.weather_fraction / 2
+    return surface, 0.61 - half_width, 0.61 + half_width
+
+
 @lru_cache(maxsize=256)
 def _weather_section(world_id, index, course_version):
     if course_version >= VARIED_ROUTE_VERSION:
@@ -532,10 +632,13 @@ def _weather_section(world_id, index, course_version):
             return None
         section = _varied_section(world_id, index, course_version)
         if course_version >= WEATHER_ROUTE_VERSION:
-            patterns = ROUTE_WEATHER
-            if course_version >= DIFFICULTY_ROUTE_VERSION:
-                patterns = DIFFICULTY_WEATHER
-            placement = patterns[world_id].get(section.kind)
+            if course_version >= PROGRESSIVE_ROUTE_VERSION:
+                placement = _progressive_weather(world_id, index)
+            else:
+                patterns = ROUTE_WEATHER
+                if course_version >= DIFFICULTY_ROUTE_VERSION:
+                    patterns = DIFFICULTY_WEATHER
+                placement = patterns[world_id].get(section.kind)
             if placement is None:
                 return None
             surface, start, end = placement
