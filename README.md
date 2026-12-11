@@ -44,6 +44,4 @@ Et myntmerke langs veien gir **5 topper**. En hel forlengs eller baklengs rotasj
 
 Ved endringer i banene brukes baneversjonen i `game/__init__.py` for å skille nye turer fra eldre opptak. Eldre turer beholder baneversjonen de ble kjørt på.
 
-[Ressursoversikten](docs/asset-manifest.json) dokumenterer grafikk og lyd.
-
 Ved endringer i Python-koden kan du kontrollere stilen med `ruff check .` og formateringen med `ruff format --check .`.
