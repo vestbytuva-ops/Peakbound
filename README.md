@@ -37,15 +37,3 @@ Fuel cans refill your tank. On the current course version, running out of fuel e
 In Mountain Mail, a gift can fall off if it hits the edge of the cargo bed at speed or the car lands hard after a jump. A softer landing can also knock a gift loose if it has already slid toward the edge or the car is spinning quickly. After one gift falls, the other stays on for at least half a second.
 
 A coin pickup gives you **5 peaks**. Each full frontflip or backflip earns **10 peaks** when you land on your wheels. In **Previous Runs**, you can choose a recording and race its ghost on the same course version. In Mountain Mail, the goal is to reach at least five cabins and at least one more than in the recording.
-
-## Project structure
-
-| File | Purpose |
-| --- | --- |
-| `main.py` and `game/game.py` | Create the window, handle events, and switch between menus, driving, pause, and results. |
-| `game/run.py` and `game/cargo.py` | Track distance, peaks, and deliveries, decide when a run ends, and simulate the cargo. |
-| `game/vehicle.py` | Defines the cars in `VEHICLES`. `VehicleSprite` draws the player and ghost cars. `Vehicle` adds wheel contact and driving physics. |
-| `game/terrain.py` | Defines the mountains, shapes the road, and supplies the height and surface at each position. |
-| `game/progress.py` and `game/replay.py` | Save progress and recordings. The ghost interpolates its pose between recorded frames. |
-
-The course version in `game/__init__.py` lets old replays keep using the course they were recorded on.
