@@ -79,9 +79,14 @@ class Instruments:
             fill = pg.Rect(inner.x, inner.y, max(1, round(inner.width * fraction)), inner.height)
             pg.draw.rect(screen, color, fill)
         screen.blit(self.track, rail)
-        value = f"+{run.refuel_amount:.0f}" if run.refuel_until > run.elapsed else f"{fraction:.0%}"
-        self._readout(screen, text, value, (rail.centerx, rail.bottom + 2), 17,
-                      GREEN if value.startswith("+") else PAPER, anchor="midtop")
+        if run.refuel_until > run.elapsed:
+            value, color = f"+{run.refuel_amount:.0f}", GREEN
+        elif not run.engine_running:
+            value, color = "Tom tank", RED
+        else:
+            value, color = f"{fraction:.0%}", PAPER
+        self._readout(screen, text, value, (rail.centerx, rail.bottom + 2),
+                      17, color, anchor="midtop")
         if run.mode == "post":
             screen.blit(self.parcel, self.parcel.get_rect(midleft=(tank_x, coins_y)))
             color = RED if run.gifts_left < GIFT_CAPACITY else PAPER

@@ -73,11 +73,12 @@ class DriveFeedback:
         if self.engine and self.engine.get_num_channels():
             self.engine.stop()
 
-    def update_engine(self, speed, pedal_down):
+    def update_engine(self, speed, pedal_down, *, engine_running=True):
         if self.engine is None:
             return
         rolling_speed = abs(speed)
-        if not self.sound_enabled or (rolling_speed < 3 and not pedal_down):
+        if (not self.sound_enabled or not engine_running
+                or (rolling_speed < 3 and not pedal_down)):
             self.stop_engine()
             return
         # La motoren høres i lav fart, også når bilen triller uten gass.

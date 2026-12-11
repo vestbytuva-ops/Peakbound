@@ -22,6 +22,9 @@ Ved første lagring oppretter spillet `saves/saves.json`. Denne filen inneholder
 | Start turen på nytt | R |
 | Velg i menyen | Klikk, eller flytt med piltastene og velg med Enter |
 
+Når tanken går tom, mister bilen motorkraft. Du kan fortsatt trille,
+bremse og fylle fra en bensinkanne underveis.
+
 ## Mål og belønninger
 
 - **Fri kjøring.** Prøv å slå din egen distanserekord. Turen ender når bilen blir liggende på taket i 0,75 sekunder. På den løpende måleren synker distansen når du ruller bakover. Resultatet viser det lengste du nådde.

@@ -20,6 +20,7 @@ HARD_LANDING = 195
 MIN_LANDING_AIRTIME = 0.12
 MIN_LANDING_IMPACT = 70  # Innkommende fart mot bakken i piksler per sekund.
 ROLLOVER_DELAY = 0.75
+FUEL_LIMIT_VERSION = 17
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,13 @@ class Run:
     @property
     def current_distance(self):
         return (self.vehicle.x - START_X) / PIXELS_PER_METRE
+
+    @property
+    def engine_running(self):
+        """Angir om motoren kan gi kraft på denne turen."""
+        return self.fuel > 0 or (
+            self.terrain.course_version < FUEL_LIMIT_VERSION
+        )
 
     @property
     def post_complete(self):
@@ -205,7 +213,8 @@ class Run:
         car = self.vehicle
         controls = DrivingInput.from_keys(keys)
         previous_angle = car.angle
-        car.update(dt, controls, self.terrain)
+        car.update(dt, controls, self.terrain,
+                   engine_running=self.engine_running)
         self.elapsed += dt
         self._update_flips(previous_angle)
         self.distance = max(self.distance, self.current_distance)

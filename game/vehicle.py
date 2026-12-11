@@ -288,7 +288,7 @@ class Vehicle(VehicleSprite):
             load *= self.ICE_GRIP_FACTOR
         return load * 0.94 * self.grip
 
-    def _drive(self, dt, throttle, terrain, surface):
+    def _drive(self, dt, throttle, terrain, surface, engine_running):
         if self.pedal_physics:
             # Normalimpulsen fra begge hjul i forrige delsteg bestemmer veigrep og retning.
             load = self.wheel_support.length()
@@ -298,7 +298,14 @@ class Vehicle(VehicleSprite):
         else:
             tangent = pg.Vector2(1, terrain.slope_at(self.x)).normalize()
         speed_in_direction = self.velocity.dot(tangent) * throttle
-        if speed_in_direction < -8:
+        if not engine_running:
+            # Med tom tank kan pedalen bare bremse farten bilen har.
+            if speed_in_direction >= 0:
+                return
+            acceleration = min(
+                self.BRAKE_ACCELERATION, -speed_in_direction / dt
+            )
+        elif speed_in_direction < -8:
             acceleration = self.BRAKE_ACCELERATION
         else:
             limit = self.drive_speed if throttle > 0 else speeds.REVERSE_SPEED
@@ -320,7 +327,7 @@ class Vehicle(VehicleSprite):
         else:
             self.velocity += tangent * (acceleration * self.grip * throttle * dt)
 
-    def _step(self, dt, throttle, tilt_acceleration, terrain):
+    def _step(self, dt, throttle, tilt_acceleration, terrain, engine_running):
         self.velocity.y += self.GRAVITY * dt
         if self.grounded:
             if self.improved_physics and self.spec.downforce and self.wheel_support:
@@ -331,7 +338,7 @@ class Vehicle(VehicleSprite):
             surface_at = getattr(terrain, "surface_at", None) if self.surface_physics else None
             surface = surface_at(self.x) if surface_at else "normal"
             if throttle:
-                self._drive(dt, throttle, terrain, surface)
+                self._drive(dt, throttle, terrain, surface, engine_running)
             rolling_drag = self.SURFACE_DRAG.get(surface, self.ROLLING_DRAG)
             self.velocity *= math.exp(-rolling_drag * dt)
             angular_drag = 3.6
@@ -360,10 +367,13 @@ class Vehicle(VehicleSprite):
             self.wheel_speed *= math.exp(-0.15 * dt)
         self.wheel_angle = (self.wheel_angle - math.degrees(self.wheel_speed * dt / self.wheel_radius)) % 360
 
-    def update(self, dt, controls, terrain):
+    def update(self, dt, controls, terrain, *, engine_running=True):
         throttle, tilt = controls.throttle, controls.tilt
         if self.pedal_physics and tilt == 0:
-            tilt_acceleration = -throttle * speeds.PEDAL_TILT_ACCELERATION
+            tilt_acceleration = (
+                -throttle * speeds.PEDAL_TILT_ACCELERATION
+                if engine_running else 0.0
+            )
         elif self.improved_physics:
             tilt_acceleration = tilt * speeds.AIR_TURN_ACCELERATION
         else:
@@ -375,7 +385,8 @@ class Vehicle(VehicleSprite):
         remaining = max(0.0, min(dt, 0.05))
         while remaining > 1e-9:
             step = min(remaining, self.MAX_STEP)
-            self._step(step, throttle, tilt_acceleration, terrain)
+            self._step(step, throttle, tilt_acceleration, terrain,
+                       engine_running)
             remaining -= step
         self.angle = (self.angle + math.pi) % math.tau - math.pi
         self._update_wheel_positions()
