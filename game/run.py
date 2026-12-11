@@ -57,6 +57,7 @@ class Run:
         self.capacity = 60 + 12 * upgrades.get("tank", 0)
         self.fuel = self.capacity
         self.pedal_down = False
+        self.throttle = 0
         self.distance = 0.0
         self.coins = 0
         self.flip_reward = 0
@@ -207,6 +208,7 @@ class Run:
     def _stop(self, reason):
         self.reason = reason
         self.pedal_down = False
+        self.throttle = 0
         self.vehicle.velocity.update(0, 0)
         self.vehicle.angular_velocity = 0.0
         self.vehicle.wheel_speed = 0.0
@@ -239,6 +241,7 @@ class Run:
             return
 
         self.pedal_down = controls.pedal_down
+        self.throttle = controls.throttle
         burn = (0.8 + 1.8 * self.pedal_down) * car.spec.fuel_use
         self.fuel = max(0, self.fuel - burn * dt)
         self._collect()

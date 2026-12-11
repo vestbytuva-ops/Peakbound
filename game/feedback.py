@@ -1,9 +1,18 @@
 from dataclasses import dataclass
-from math import sin
+from math import sin, sqrt
 
 import pygame as pg
 
 from game.paths import ASSETS
+
+
+ENGINE_LAYERS = ("engine", "engine-drive", "engine-rev")
+COIN_NOTES = ("coin", "coin-mid", "coin-high")
+EFFECT_VOLUMES = {
+    "refuel": 0.30,
+    "landing": 0.46,
+    **dict.fromkeys(COIN_NOTES, 0.18),
+}
 
 
 def animation_frames(path, start_size, end_size, opacity=255):
@@ -48,14 +57,17 @@ class DriveFeedback:
             for kind in ("coin", "fuel")
         }
         self.sounds = {}
-        self.engine = None
+        self.engine_layers = []
         if pg.mixer.get_init():
-            for kind, filename, volume in (("coin", "coin.ogg", 0.32), ("fuel", "refuel.ogg", 0.45),
-                                           ("landing", "landing.ogg", 0.32)):
-                sound = pg.mixer.Sound(art / filename)
+            for name in ENGINE_LAYERS:
+                self.engine_layers.append(pg.mixer.Sound(art / f"{name}.ogg"))
+            for name, volume in EFFECT_VOLUMES.items():
+                sound = pg.mixer.Sound(art / f"{name}.ogg")
                 sound.set_volume(volume)
-                self.sounds[kind] = sound
-            self.engine = pg.mixer.Sound(art / "engine.ogg")
+                self.sounds[name] = sound
+        self.revs = 0.0
+        self.coin_note = 0
+        self.coin_time_left = 0.0
         self.sound_enabled = True
         self.particles = []
         self.trauma = 0.0
@@ -64,36 +76,60 @@ class DriveFeedback:
     def reset(self):
         self.stop_engine()
         self.particles.clear()
+        self.coin_time_left = 0.0
         self.trauma = 0.0
         self.shake_age = 0.0
         for sound in self.sounds.values():
             sound.stop()
 
     def stop_engine(self):
-        if self.engine and self.engine.get_num_channels():
-            self.engine.stop()
+        if self.revs > 0:
+            for sound in self.engine_layers:
+                sound.fadeout(30)
+            self.revs = 0.0
 
-    def update_engine(self, speed, pedal_down, *, engine_running=True):
-        if self.engine is None:
-            return
-        rolling_speed = abs(speed)
-        if (not self.sound_enabled or not engine_running
-                or (rolling_speed < 3 and not pedal_down)):
+    def update_engine(self, dt, speed, throttle, *, engine_running=True):
+        stopped = abs(speed) < 3 and not throttle
+        if not self.sound_enabled or not engine_running or stopped:
             self.stop_engine()
             return
-        # La motoren høres i lav fart, også når bilen triller uten gass.
-        speed_ratio = min(rolling_speed / 480, 1.0)
-        self.engine.set_volume(0.075 + 0.055 * speed_ratio + 0.025 * pedal_down)
-        if not self.engine.get_num_channels():
-            self.engine.play(loops=-1)
+        if not self.engine_layers or dt <= 0:
+            return
+
+        # Bremsepedalen gir først motorpådrag når bilen begynner å rygge.
+        accelerating = throttle != 0 and throttle * speed >= 0
+        target = 0.75 * min(abs(speed) / 520, 1.0) + 0.25 * accelerating
+        self.revs += (target - self.revs) * min(1.0, 8 * dt)
+        volume = 0.09 + 0.10 * self.revs
+
+        # Bland nabolydene gradvis slik at turtallet endres uten brå hopp.
+        position = self.revs * (len(self.engine_layers) - 1)
+        for index, sound in enumerate(self.engine_layers):
+            weight = max(0.0, 1.0 - abs(position - index))
+            sound.set_volume(volume * sqrt(weight))
+            if not sound.get_num_channels():
+                sound.play(loops=-1, fade_ms=25)
+
+    def _play_pickup(self, kind):
+        if not self.sound_enabled or not self.sounds:
+            return
+        if kind == "fuel":
+            self.sounds["refuel"].play()
+            return
+        # Hver mynt i gruppa får en lysere tone enn den forrige.
+        if self.coin_time_left <= 0:
+            self.coin_note = 0
+        self.sounds[COIN_NOTES[self.coin_note]].play()
+        self.coin_note = (self.coin_note + 1) % len(COIN_NOTES)
+        self.coin_time_left = 0.45
 
     def emit(self, kind, x, y, amount=0):
         if kind == "landing":
             force = max(0.0, min(1.0, amount))
-            if self.sound_enabled and force >= 0.45 and kind in self.sounds:
+            if self.sound_enabled and kind in self.sounds:
                 channel = self.sounds[kind].play()
                 if channel:
-                    channel.set_volume(force)
+                    channel.set_volume(sqrt(force))
             reach = 14 + 22 * force
             for direction in (-1, 1):
                 self.particles.append(Particle(self.dust, x, y - 5, direction * reach,
@@ -105,8 +141,7 @@ class DriveFeedback:
                 self.shake_age = 0.0
             self.trauma = min(1.0, self.trauma + 0.22 + 0.70 * force)
         elif kind in self.icons:
-            if self.sound_enabled and kind in self.sounds:
-                self.sounds[kind].play()
+            self._play_pickup(kind)
             self.particles.append(
                 Particle(self.icons[kind], x, y - 27, 0, -24, 0.40)
             )
@@ -116,6 +151,7 @@ class DriveFeedback:
                                                    direction * 15, -16, 0.22))
 
     def update(self, dt):
+        self.coin_time_left -= dt
         for particle in self.particles:
             particle.age += dt
         self.particles = [p for p in self.particles if p.age < p.lifetime]

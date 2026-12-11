@@ -207,6 +207,8 @@ class Game:
         elif action == "toggle_sound":
             self.progress.toggle_sound()
             self.feedback.sound_enabled = self.progress.effects.sound_enabled
+            if not self.feedback.sound_enabled:
+                self.feedback.reset()
         elif action == "ghost_off":
             self.ghost_id = None
             self.transition("route")
@@ -266,7 +268,7 @@ class Game:
         self.camera.update(dt, self.run.vehicle.x, self.run.vehicle.y)
         if self.state == "playing":
             self.feedback.update_engine(
-                self.run.vehicle.speed, self.run.pedal_down,
+                dt, self.run.vehicle.speed, self.run.throttle,
                 engine_running=self.run.engine_running,
             )
 
