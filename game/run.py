@@ -71,6 +71,7 @@ class Run:
             self.chase = Chase(START_X, max_engine_speed)
         self.cargo = Cargo() if mode == "post" and terrain.course_version >= 4 else None
         self.gifts_left = GIFT_CAPACITY if mode == "post" else 0
+        self.gift_lost_until = 0.0
         self.last_post = set()
         self.airtime = 0.0
         self.rollover_time = 0.0
@@ -188,6 +189,7 @@ class Run:
         lost_gift = self.cargo.update(dt, car) if self.cargo else hard_landing
         if lost_gift:
             self.gifts_left -= 1
+            self.gift_lost_until = self.elapsed + 1.5
             if self.gifts_left == 0:
                 self._stop("Du mistet alle gavene")
                 return

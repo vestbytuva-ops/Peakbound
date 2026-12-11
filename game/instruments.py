@@ -94,6 +94,9 @@ class Instruments:
                           (tank_x + 70, coins_y - 9), 23, color)
             self._readout(screen, text, f"{run.deliveries}/{run.post_goal} hytter",
                           (tank_x + 70, coins_y + 16), 17)
+            if run.elapsed < run.gift_lost_until:
+                self._readout(screen, text, "Gave mistet",
+                              (tank_x + 70, coins_y + 39), 19, RED)
         elif run.chase:
             color = RED if run.chase.gap(run.vehicle.x) < 5 * PIXELS_PER_METRE else PAPER
             self._readout(screen, text, f"Skjeletter: {run.chase.size}",
