@@ -145,7 +145,8 @@ class UI:
         screen.fill(BACKGROUND)
         run = game.run
         x = self.center_x
-        self.text(screen, "Resultat", (x, 70), 48, bold=True, anchor="midtop")
+        title = "Postruta fullført!" if run.post_complete else "Resultat"
+        self.text(screen, title, (x, 70), 48, bold=True, anchor="midtop")
         self.text(screen, f"{run.distance:.0f} m", (x, 196), 66, bold=True, anchor="center")
         rows = [f"+{format_currency(run.coins)}"]
         if run.mode == "post":

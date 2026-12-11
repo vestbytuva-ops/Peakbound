@@ -3,6 +3,7 @@ import pygame as pg
 
 from game import CURRENT_COURSE_VERSION, MODES
 from game.progress import UPGRADE_COSTS, format_currency
+from game.run import post_goal_for
 from game.terrain import WORLD_PRICES, WORLDS
 from game.vehicle import VEHICLES
 
@@ -71,7 +72,16 @@ class MainMenu:
         car = VEHICLES[game.vehicle_id].name
         self._add(ui, "garage", f"Garasje · {car}", 378, x=right)
         self._add(ui, "history", "Tidligere turer", 442, x=right)
-        start = "Kjør mot spøkelsesbilen" if game._selected_record() else "Start kjøring"
+        record = game._selected_record()
+        if game.mode == "post":
+            goal = post_goal_for(record)
+            objective = f"Nå {goal} ulike posthytter. Mister du begge gavene, taper du."
+        elif game.mode == "escape":
+            objective = "Unngå skjelettene og hold bilen på hjulene så lenge du kan."
+        else:
+            objective = "Kjør så langt du kan. Turen ender hvis bilen blir liggende på taket."
+        ui.text(screen, objective, (self.center_x, 525), 20, MUTED, anchor="center")
+        start = "Kjør mot spøkelsesbilen" if record else "Start kjøring"
         self._add(ui, "back", "Tilbake", 562, x=self.center_x - 168, width=300)
         self._add(ui, "start", start, 562, x=self.center_x + 168, width=300)
 
