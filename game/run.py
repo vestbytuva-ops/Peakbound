@@ -21,6 +21,8 @@ MIN_LANDING_AIRTIME = 0.12
 MIN_LANDING_IMPACT = 70  # Innkommende fart mot bakken i piksler per sekund.
 ROLLOVER_DELAY = 0.75
 FUEL_LIMIT_VERSION = 17
+FUEL_END_VERSION = 18
+OUT_OF_FUEL = "Out of Fuel"
 
 
 @dataclass(frozen=True)
@@ -245,3 +247,7 @@ class Run:
             self._update_post(dt, hard_landing)
         if self.chase and self.chase.update(dt, self.elapsed, car.x, self.distance):
             self._stop("The skeletons caught you")
+        # Påfyll og fullførte leveringer teller før vi sjekker tanken.
+        if (not self.reason and self.fuel == 0
+                and self.terrain.course_version >= FUEL_END_VERSION):
+            self._stop(OUT_OF_FUEL)

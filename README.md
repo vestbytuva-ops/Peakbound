@@ -26,7 +26,7 @@ Place the project PDF next to `main.py` and name it `Documentation.pdf`. Select 
 | Restart the run | R |
 | Navigate menus | Click, or use the arrow keys and press Enter |
 
-An empty tank cuts engine power. You can still coast, brake, and refuel by picking up a fuel can.
+Fuel cans refill your tank. On the current course version, running out of fuel ends the run in every mode.
 
 ## Goals and rewards
 

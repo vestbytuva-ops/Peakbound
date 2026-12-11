@@ -7,6 +7,7 @@ from game.instruments import Instruments
 from game.menu import BACKGROUND, MENU_STATES, MUTED, MainMenu
 from game.paths import ASSETS
 from game.progress import format_currency
+from game.run import OUT_OF_FUEL
 
 
 PAPER = (255, 251, 241)
@@ -155,6 +156,8 @@ class UI:
         run = game.run
         x = self.center_x
         title = "Mail Run Complete!" if run.post_complete else "Results"
+        if run.reason == OUT_OF_FUEL:
+            title = OUT_OF_FUEL
         self.text(screen, title, (x, 70), 48, bold=True, anchor="midtop")
         self.text(screen, f"{run.distance:.0f} m", (x, 196), 66, bold=True, anchor="center")
         rows = [f"+{format_currency(run.coins)}"]

@@ -1,7 +1,7 @@
 """Tegn menyer med tekst og rektangler fra Pygame."""
 from game import CURRENT_COURSE_VERSION, MODES
 from game.progress import UPGRADE_COSTS, format_currency
-from game.run import post_goal_for
+from game.run import FUEL_END_VERSION, post_goal_for
 from game.terrain import WORLD_PRICES, WORLDS
 from game.vehicle import VEHICLES
 
@@ -87,6 +87,8 @@ class MainMenu:
             objective = (
                 "Drive as far as you can. Staying upside down ends the run."
             )
+        if record is None or record.course_version >= FUEL_END_VERSION:
+            objective += " An empty tank ends the run."
         ui.text(screen, objective, (self.center_x, 525), 20, MUTED, anchor="center")
         start = "Race the Ghost" if record else "Start Driving"
         self._add(ui, "back", "Back", 562, x=self.center_x - 168, width=300)
