@@ -47,6 +47,9 @@ class MainMenu:
             ("documentation", "Documentation"), ("quit", "Quit"),
         )):
             self._add(ui, action, label, 245 + 76 * index, width=300, height=56)
+        ui.text(screen, "Laget av Tuvarakan Thillainathan",
+                (self.center_x, screen.get_height() - 20), 20, MUTED,
+                anchor="midbottom")
 
     def _settings(self, screen, game, ui):
         prefs = game.progress.effects
