@@ -2,9 +2,9 @@
 
 # Base top speeds, speed gained per engine level, and reverse speed.
 RIDGE_SPEED = 510
-TINDE_SPEED = 465
+SUMMIT_SPEED = 465
 RALLY_SPEED = 495
-FORMEL_SPEED = 590
+FORMULA_SPEED = 590
 SPEED_PER_ENGINE_LEVEL = 18
 REVERSE_SPEED = 190
 

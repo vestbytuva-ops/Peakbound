@@ -22,11 +22,15 @@ from game.terrain import START_WORLD, WORLD_PRICES
 from game.vehicle import VEHICLES
 
 
-SAVE_VERSION = 2
+SAVE_VERSION = 3
 RECENT_RUNS = 5
 TOTAL_LIMIT = 10 ** 18
 UPGRADE_KINDS = ("engine", "tank", "grip")
 UPGRADE_COSTS = (40, 80, 145, 230, 350)
+
+# Translate IDs from older saves before grouping runs or restoring upgrades.
+LEGACY_WORLD_IDS = {"fjellveien": START_WORLD}
+LEGACY_VEHICLE_IDS = {"tinde": "summit", "formel": "formula"}
 POST_MODES = ("post", "fjellpost", "delivery", "mail")
 
 
@@ -117,15 +121,18 @@ def _read_record(raw):
         return None
     if frames and frames[-1][0] > raw["seconds"] + 0.001:
         return None
+    world = LEGACY_WORLD_IDS.get(raw["world"], raw["world"])
+    vehicle = LEGACY_VEHICLE_IDS.get(raw["vehicle"], raw["vehicle"])
+    mode = "post" if raw["mode"].casefold() in POST_MODES else raw["mode"]
     return RunRecord(
-        raw["id"], raw["world"], raw["mode"], raw["vehicle"], raw["distance"],
+        raw["id"], world, mode, vehicle, raw["distance"],
         raw["coins"], raw["deliveries"], raw["seconds"], raw["reason"],
         frames, raw["created"], course_version,
     )
 
 
 def _ranking(record):
-    deliveries = record.deliveries if record.mode.casefold() in POST_MODES else 0
+    deliveries = record.deliveries if record.mode == "post" else 0
     return deliveries, record.distance
 
 
@@ -212,7 +219,7 @@ class ProgressStore:
             self.totals = RunTotals(partial_history=True)
             return
         version = data.get("version", 1)
-        if type(version) is not int or version not in (1, SAVE_VERSION):
+        if type(version) is not int or not 1 <= version <= SAVE_VERSION:
             self._blocked = self.error = "This save uses another game version."
             return
 
@@ -254,13 +261,14 @@ class ProgressStore:
         if version == 1:
             # Version 1 shared upgrades between the two original cars.
             levels = self._read_levels(data.get("upgrades", {}))
-            for vehicle in ("ridge", "tinde"):
+            for vehicle in ("ridge", "summit"):
                 self._vehicle_upgrades[vehicle] = levels.copy()
             self._unlocked_worlds.update(r.world for r in self._runs if r.world in WORLD_PRICES)
         else:
             garages = data.get("vehicle_upgrades", {})
             if isinstance(garages, dict):
                 for vehicle, values in garages.items():
+                    vehicle = LEGACY_VEHICLE_IDS.get(vehicle, vehicle)
                     if vehicle in VEHICLES:
                         self._vehicle_upgrades[vehicle] = self._read_levels(values)
                     else:
@@ -270,7 +278,11 @@ class ProgressStore:
             worlds = data.get("unlocked_worlds", [])
             if isinstance(worlds, list):
                 for world in worlds:
-                    if isinstance(world, str) and world in WORLD_PRICES:
+                    if not isinstance(world, str):
+                        self._needs_backup = True
+                        continue
+                    world = LEGACY_WORLD_IDS.get(world, world)
+                    if world in WORLD_PRICES:
                         self._unlocked_worlds.add(world)
                     else:
                         self._needs_backup = True
@@ -281,7 +293,7 @@ class ProgressStore:
                 "Invalid save data was skipped. "
                 "A backup will be kept when you save."
             )
-        if version == 1:
+        if version < SAVE_VERSION:
             self._needs_backup = True
 
     def _load_totals(self, data):

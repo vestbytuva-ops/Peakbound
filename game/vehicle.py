@@ -54,22 +54,22 @@ VEHICLES = {
     "ridge": VehicleSpec("Ridge", "Car.png", "Tire.png", (128, 112), 13,
                          "Light car with a high top speed.",
                          470, speeds.RIDGE_SPEED, 1.0, 1.0),
-    "tinde": VehicleSpec("Summit", "car-monster.png", "car-monster-tire.png",
-                         (130, 99), 20, "Climbs well and uses more fuel.",
-                         565, speeds.TINDE_SPEED, 1.20, 1.16),
+    "summit": VehicleSpec("Summit", "car-monster.png", "car-monster-tire.png",
+                          (130, 99), 20, "Climbs well and uses more fuel.",
+                          565, speeds.SUMMIT_SPEED, 1.20, 1.16),
     "rally": VehicleSpec("Rally", "car-rallycar.png", "car_gravel_tire.png", (129, 92), 14,
                          "Good grip and quick acceleration.",
                          525, speeds.RALLY_SPEED, 1.24, 1.04,
                          half_wheelbase=39, driver_offset=(-2, 2),
                          outline_contacts=((-60, -4, 0), (57, -5, 0), (-61, -42, 2),
                                            (-12, -44, 9), (17, -33, 1))),
-    "formel": VehicleSpec("Formula", "car-racecar.png", "car_formula_tire.png",
-                          (126, 86), 14, "High top speed and downforce.",
-                          495, speeds.FORMEL_SPEED, 0.88, 1.10,
-                          half_wheelbase=37, driver_offset=(23, 14),
-                          outline_contacts=((-58, -26, 0), (50, -1, 0), (-61, -35, 1),
-                                            (3, -36, 8), (22, -11, 1)),
-                          downforce=285.0),
+    "formula": VehicleSpec("Formula", "car-racecar.png", "car_formula_tire.png",
+                           (126, 86), 14, "High top speed and downforce.",
+                           495, speeds.FORMULA_SPEED, 0.88, 1.10,
+                           half_wheelbase=37, driver_offset=(23, 14),
+                           outline_contacts=((-58, -26, 0), (50, -1, 0), (-61, -35, 1),
+                                             (3, -36, 8), (22, -11, 1)),
+                           downforce=285.0),
 }
 
 
@@ -104,7 +104,7 @@ class VehicleSprite:
         self.spec = VEHICLES[vehicle_id]
         self.half_wheelbase = self.spec.half_wheelbase
         # The first two cars shared wheel and roof geometry in version 1.
-        self._legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "tinde")
+        self._legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "summit")
         self.wheel_radius = 13 if self._legacy_wheels else self.spec.wheel_radius
         self.body, self.tire, self.ghost_body, self.ghost_tire = _vehicle_sprites(
             self.spec, self.wheel_radius
