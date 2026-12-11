@@ -10,7 +10,7 @@ ASSET_DIR = ASSETS / "scenery"
 PROP_GRID = 188
 PROP_DENSITY = {"woods": 0.93, "clearing": 0.16, "stones": 0.65, "ice": 0.22}
 
-# Bakgrunn, fjellkjede, panoramabredde (andel av skjermen) og høyde over horisonten.
+# Sky image, mountain image, width in screens, and height above the horizon.
 MOUNTAINS = {
     "everest": ("seasons-winter-sky.png", "seasons-winter-bg_HD.png", 1.54, 0.19),
     "kilimanjaro": ("sky-bg-construction.png", "seasons-autumn-bg_HD.png", 1.80, 0.21),
@@ -39,7 +39,7 @@ def _panorama(name, width, rate, y, shade=None):
     tile = pg.transform.smoothscale(source, (width, height))
     if shade:
         tile.fill((*shade, 255), special_flags=pg.BLEND_RGBA_MULT)
-    # Speil annenhver lengde slik at fjellsilhuetten møtes også i bildekantene.
+    # Mirror alternate tiles to join the mountain silhouettes at the edges.
     panorama = pg.Surface((width * 2, height), pg.SRCALPHA)
     panorama.blit(tile, (0, 0))
     panorama.blit(pg.transform.flip(tile, True, False), (width, 0))

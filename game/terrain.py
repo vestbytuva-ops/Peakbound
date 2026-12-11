@@ -1,4 +1,4 @@
-"""Bygg fjellbaner og beregn underlaget bilen møter."""
+"""Build mountain courses and sample the road under the car."""
 
 from bisect import bisect_right
 from collections import OrderedDict
@@ -32,7 +32,7 @@ INTRO_BLEND = 320
 STREAM_COLOR = (55, 105, 123)
 STREAM_EDGE = (132, 182, 184)
 
-# Originale teksturer fra spritearkivet. Tallet plasserer kanten ved hjulenes kontaktlinje.
+# The offset aligns each road texture with the tire contact line.
 GROUND_ART = {
     "everest": ("terrain-wintersports-ground.png", "terrain-wintersports-surface.png", 11),
     "k2": ("terrain-cliffs-ground.jpg", "arctic-surface.png", 11),
@@ -103,7 +103,7 @@ class RouteLayout:
     challenge_sections: tuple[str, ...]
 
 
-# Partiene veksler mellom en rolig vei og en ny utfordring.
+# Alternate easy sections with challenges.
 ROUTE_LAYOUTS = {
     START_WORLD: RouteLayout(2280, 0.78, ("woods", "clearing", "woods", "clearing"),
                              ("bridge", "rolls", "stones", "climb")),
@@ -115,7 +115,7 @@ ROUTE_LAYOUTS = {
                       ("drop", "ridge", "bridge", "drop")),
 }
 
-# Hvert punkt er (andel av partiets lengde, høydeavvik i piksler).
+# Each point pairs a fraction of the section with a height offset in pixels.
 SECTION_PROFILES = {
     "clearing": ((0.18, 0), (0.78, 0), (0.91, 7)),
     "woods": ((0.18, -8), (0.36, -31), (0.55, -8), (0.77, -14), (0.90, -3)),
@@ -129,7 +129,7 @@ SECTION_PROFILES = {
     "drop": ((0.16, -7), (0.50, -192), (0.62, -158), (0.82, 27), (0.93, 19)),
 }
 
-# Start og slutt er andeler av veipartiet, slik at isen kan følge bakken.
+# Surface patches start and end at fractions of the section length.
 ROUTE_WEATHER = {
     START_WORLD: {
         "woods": ("mud", 0.23, 0.50),
@@ -153,7 +153,7 @@ ROUTE_WEATHER = {
     },
 }
 
-# Bruk de samme rolige strekkene, med mer krevende partier mellom dem.
+# Keep the easy stretches and make the challenges between them harder.
 DIFFICULTY_LAYOUTS = {
     START_WORLD: replace(ROUTE_LAYOUTS[START_WORLD], height_scale=0.88,
                          challenge_sections=("bridge", "foothills", "stones", "climb")),
@@ -164,7 +164,7 @@ DIFFICULTY_LAYOUTS = {
     "k2": replace(ROUTE_LAYOUTS["k2"], height_scale=1.15,
                   challenge_sections=("jump", "ridge", "bridge", "drop")),
 }
-# Et tredje tall beskriver hvor avrundet toppen er (1 / radius i piksler).
+# The optional third value sets crest curvature in inverse pixels.
 DIFFICULTY_PROFILES = SECTION_PROFILES | {
     "foothills": ((0.16, 20), (0.35, -80), (0.48, 4), (0.70, -104), (0.87, 5)),
     "terrace": ((0.13, 22), (0.53, -245), (0.72, -238), (0.96, 5)),
@@ -176,8 +176,8 @@ DIFFICULTY_PROFILES = SECTION_PROFILES | {
              (0.88, -45), (0.95, 1)),
 }
 
-# Brede topper gir plass til å rette opp bilen før utforkjøringen.
-# Ved brua ligger begge brofestene på samme platå.
+# Wide crests give the player time to level the car before descending.
+# Both ends of a bridge sit on the same plateau.
 HIGH_PASS_PROFILES = {
     "bridge": ((0.03, 0), (0.39, -800), (0.61, -800), (0.98, 0)),
     "climb": ((0.04, 8), (0.56, -960), (0.65, -964), (0.98, 0)),
@@ -188,7 +188,7 @@ HIGH_PASS_PROFILES = {
     "drop": ((0.03, 0), (0.53, -875), (0.61, -867), (0.96, 8)),
 }
 PASS_PROFILES = DIFFICULTY_PROFILES | HIGH_PASS_PROFILES
-# Flytt feltene dit de ligger naturlig langs de nye profilene.
+# Match ice and mud placement to the new hill profiles.
 DIFFICULTY_WEATHER = {
     START_WORLD: ROUTE_WEATHER[START_WORLD] | {"foothills": ("ice", 0.37, 0.48)},
     "kilimanjaro": ROUTE_WEATHER["kilimanjaro"] | {"terrace": ("mud", 0.25, 0.44)},
@@ -201,7 +201,7 @@ DIFFICULTY_WEATHER = {
 
 @dataclass(frozen=True)
 class RoutePhase:
-    """Innstillinger som gjelder fra et bestemt partinummer."""
+    """Define the settings that apply from a given section onward."""
 
     first_section: int
     sections: dict[str, tuple[tuple[str, ...], tuple[str, ...]]]
@@ -211,7 +211,7 @@ class RoutePhase:
     weather_fraction: float
 
 
-# Hvert par oppgir typene for rolig parti og utfordring.
+# Each pair lists the easy section types first, then the challenges.
 ROUTE_PHASES = (
     RoutePhase(
         first_section=0,
@@ -259,7 +259,7 @@ ROUTE_PHASES = (
 )
 
 
-# De eldre baneprofilene brukes når spilleren velger et gammelt opptak.
+# Older replays use the road profiles from their original courses.
 MOUNTAIN_ROAD_PROFILE = (
     (0, 505, 0), (360, 505, 0), (795, 396, 1 / 205), (1245, 513, -1 / 295),
     (1750, 366, 1 / 180), (2240, 531, -1 / 300), (2675, 406, 1 / 177),
@@ -287,7 +287,7 @@ PROGRESSION_ROAD_PROFILE = (
     (4780, 367, 1 / 210), (5260, 526, -1 / 290), (5690, 418, 1 / 207), (6020, 505, 0),
 )
 PROGRESSION_ROAD_X = tuple(point[0] for point in PROGRESSION_ROAD_PROFILE)
-# Et tidlig hopp lar spilleren øve på å balansere bilen.
+# An early jump lets the player practice balancing the car.
 STARTER_ROAD_PROFILE = (
     *PROGRESSION_ROAD_PROFILE[:2],
     (925, 393, 1 / 120), (1380, 535, -1 / 300),
@@ -346,7 +346,7 @@ MOUNTAIN_ROAD_CURVES = _road_curves(MOUNTAIN_ROAD_PROFILE)
 CHALLENGE_ROAD_CURVES = _road_curves(CHALLENGE_ROAD_PROFILE)
 PROGRESSION_ROAD_CURVES = _road_curves(PROGRESSION_ROAD_PROFILE)
 STARTER_ROAD_CURVES = _road_curves(STARTER_ROAD_PROFILE)
-# Et lengre svev på første rygg gir tid til å rette opp eller ta en salto.
+# A longer first jump gives the player time to level the car or flip.
 JUMP_ROAD_CURVES = _road_curves((
     *STARTER_ROAD_PROFILE[:2], (925, 285, 1 / 85), (1380, 545, -1 / 330),
     *STARTER_ROAD_PROFILE[4:],
@@ -364,7 +364,7 @@ def _profile_point(world_id, index):
     if index == 0:
         return start_x, 505, 0
 
-    # Hvert punkt har en egen startverdi for tilfeldige tall. Rekkefølgen påvirker ikke banen.
+    # Seed each point separately so generation order cannot change the road.
     rng = random.Random(world.seed + 1009 * index)
     x = start_x + index * world.spacing + rng.randint(-34, 34)
     if index % 2:
@@ -437,7 +437,7 @@ def _route_phase(index):
 def _section_kind(choices, slot, seed, challenge):
     group, position = divmod(slot, len(choices))
     if group:
-        # Hver gruppe har eget frø og kan hentes i fri rekkefølge.
+        # Each group has its own seed and can be generated on demand.
         choices = list(choices)
         random.Random(seed + 7177 * group + challenge).shuffle(choices)
     return choices[position]
@@ -445,7 +445,7 @@ def _section_kind(choices, slot, seed, challenge):
 
 @lru_cache(maxsize=128)
 def _varied_section(world_id, index, course_version):
-    """Bygg ett parti fra verdensfrø, partinummer og baneversjon."""
+    """Build one section from the world seed, index, and course version."""
     world, layout = WORLDS[world_id], ROUTE_LAYOUTS[world_id]
     profiles = SECTION_PROFILES
     if course_version >= DIFFICULTY_ROUTE_VERSION:
@@ -458,11 +458,11 @@ def _varied_section(world_id, index, course_version):
     kind = _section_kind(choices, slot, world.seed, challenge)
     phase = None
     bump_strength = 0.70 if kind == "stones" else 0.0
-    # Tidligere opptak trenger den opprinnelige rekkefølgen og høyden.
+    # Older replays need the original section order and heights.
     if course_version >= PROGRESSIVE_ROUTE_VERSION:
         phase = _route_phase(index)
         profiles = phase.profiles
-        # Bruk den gamle rekkefølgen til å plassere broene.
+        # Keep bridges in their original slots.
         if kind != "bridge":
             choices = phase.sections[world_id][challenge]
             phase_slot = (index - phase.first_section) // 2
@@ -470,7 +470,7 @@ def _varied_section(world_id, index, course_version):
         bumpy = kind in ("woods", "rolls", "stones")
         bump_strength = phase.bump_strength if bumpy else 0.0
     start = _route_start(world_id) + layout.width * index
-    # Nabopartier møtes i samme høyde med null helning.
+    # Adjacent sections meet at the same height with zero slope.
     left = _boundary_height(world.seed, index)
     right = _boundary_height(world.seed, index + 1)
     rng = random.Random(world.seed + 1907 * index)
@@ -485,7 +485,7 @@ def _varied_section(world_id, index, course_version):
         x = start + round(layout.width * fraction)
         height_offset = offset * scale
         if course_version >= MOUNTAIN_PASS_VERSION and kind == "bridge":
-            # Den korte tilkjøringen setter grensen for høyden på brofestene.
+            # Short approaches limit how high the bridge ends can be.
             height_offset = max(height_offset, -0.36 * layout.width)
         y = left + (right - left) * fraction + height_offset
         points.append((x, y, crest[0] if crest else 0))
@@ -505,7 +505,7 @@ def _section_surface(world, x, course_version):
     y, slope = _sample_curve(section.curves[bisect_right(section.points, x) - 1], x)
     distance = x - FIRST_JUMP_END
     if world.id == START_WORLD and 0 <= distance < INTRO_BLEND:
-        # Blend den kjente landingen inn i den første skogstrekningen.
+        # Blend the first landing into the start of the woods.
         old_y, old_slope, old_rough = _natural_surface(world, x, VARIED_ROUTE_VERSION - 1)
         t = distance / INTRO_BLEND
         weight = t ** 3 * (10 + t * (6 * t - 15))
@@ -514,7 +514,7 @@ def _section_surface(world, x, course_version):
                 old_slope + (slope - old_slope) * weight + (y - old_y) * change,
                 old_rough * (1 - weight))
     if section.bump_strength:
-        # Ton humpene inn og ut, også i stigningen som brukes av bilfysikken.
+        # Fade bumps in and out in both the height and the slope.
         t = (x - section.start) / section.width
         rough = math.sin(math.pi * t) ** 2
         rough_slope = math.pi / section.width * math.sin(math.tau * t)
@@ -527,7 +527,7 @@ def _section_surface(world, x, course_version):
 
 
 def _natural_surface(world, x, course_version):
-    """Returner høyde, stigning og mengde stein i veibanen."""
+    """Return the road height, slope, and surface roughness."""
     if course_version >= VARIED_ROUTE_VERSION:
         return _section_surface(world, x, course_version)
     if x <= 0:
@@ -539,7 +539,7 @@ def _natural_surface(world, x, course_version):
     if course_version == 1:
         return y, slope, 0.0
 
-    # Lengre turer gir høyere rygger. Tilveksten flater ut på lange distanser.
+    # Ridges grow taller with distance, then gradually level off.
     distance = max(0, x - 360)
     if course_version >= 5:
         base_height, extra_height, ramp_length = PROGRESSION_HEIGHT[world.id]
@@ -553,7 +553,7 @@ def _natural_surface(world, x, course_version):
     slope = height_scale * slope + (y - 505) * extra_height * growth
     y = 505 + (y - 505) * height_scale
 
-    # Steinpartiene har avrundede kuler. Samme profil brukes av hjul og tegning.
+    # The wheels and the renderer use the same rounded bumps on rocky roads.
     phase = x / 205 + world.seed % 31
     patch = (1 + math.sin(phase)) / 2
     rough = progress * patch
@@ -572,7 +572,7 @@ class BridgeSpan:
     depth: int
 
     def ravine_floor(self, x):
-        # Fjellveggene går ned fra hvert brofeste og åpner et synlig juv.
+        # The ravine slopes down from both ends of the bridge.
         distance = min(x - self.start, self.end - x)
         t = min(1, distance / (0.28 * (self.end - self.start)))
         return self.deck_y + self.depth * t * (2 - t)
@@ -593,8 +593,8 @@ def _bridge_span(world_id, index, surface_version):
     progress = _progress(center)
     planks = 3 + int(progress * 4)
     half = planks * PLANK_WIDTH // 2
-    # Legg dekket mellom breddene. Å velge høyden fra dalbunnen ville gitt
-    # en nesten loddrett utforkant på lange broer sent i de bratteste banene.
+    # Set deck height from both banks. Using the valley floor can make
+    # the approach to a long bridge almost vertical on steep courses.
     bank = half + BRIDGE_APPROACH * 0.55
     left_bank = _natural_surface(world, center - bank, surface_version)[0]
     right_bank = _natural_surface(world, center + bank, surface_version)[0]
@@ -608,7 +608,7 @@ def _nearest_bridge(world, x, course_version):
     surface_version = course_version if course_version >= 4 else 2
     if world.id == START_WORLD and x < _start_x(world.id):
         return _bridge_span(world.id, -1, surface_version)
-    # Hver åttende kneik får en bro. Direkte oppslag holder også langt ute i banen.
+    # A bridge every eighth hill lets us find the nearest one directly.
     spacing = world.spacing
     origin = _start_x(world.id) + 2 * spacing
     index = int((x - origin + 4 * spacing) // (8 * spacing))
@@ -623,7 +623,7 @@ class WeatherSection:
 
 
 def _progressive_weather(world_id, index):
-    # Behold fast dekke ved partigrensene og i de bratteste bakkene.
+    # Keep section boundaries and the steepest climbs clear of ice and mud.
     if index < 2 or index % 2:
         return None
     phase = _route_phase(index)
@@ -691,7 +691,7 @@ def _road_sample(world_id, course_version, x):
         distance = max(span.start - x, x - span.end)
         if distance < BRIDGE_APPROACH:
             t = distance / BRIDGE_APPROACH
-            # Null stigning ved brua og uendret stigning der tilkjøringen begynner.
+            # Match the road slope at the approach and level off at the deck.
             weight = t * t * (3 - 2 * t)
             direction = -1 if x < span.start else 1
             change = direction * 6 * t * (1 - t) / BRIDGE_APPROACH
@@ -702,7 +702,7 @@ def _road_sample(world_id, course_version, x):
 
 
 def _edge_variants(edge, rock, anchor):
-    """Bland de to originale overflatene i faste trinn en gang per bane."""
+    """Precompute blends of the two surface textures for this course."""
     width = max(edge.get_width(), rock.get_width())
     height = max(edge.get_height(), anchor - 3 + rock.get_height())
     variants = []
@@ -765,7 +765,7 @@ class Terrain:
         return section if section and section.start <= x < section.end else None
 
     def surface_at(self, x: float) -> str:
-        """Gi hjulene materialet som tegnes ved denne posisjonen."""
+        """Return the surface material drawn at the wheel position."""
         section = self._weather_section_at(x)
         return section.surface if section else "normal"
 
@@ -776,7 +776,7 @@ class Terrain:
         return span if span and span.start <= x <= span.end else None
 
     def landmark_x(self, x, margin=65):
-        """Flytt et veimerke til nærmeste bredd hvis det ellers havner i juvet."""
+        """Move a landmark in a ravine to the nearest bank."""
         if self.course_version == 1:
             return x
         span = _nearest_bridge(self.world, x, self.course_version)
@@ -811,7 +811,7 @@ class Terrain:
             if span:
                 spans.add(span)
                 y = span.ravine_floor(world_x)
-                # På bratte juvvegger vises snittflaten, uten en strukket veistripe.
+                # Show rock on steep walls to avoid stretching the road.
                 steep_wall = abs(span.ravine_floor(world_x + 1) - span.ravine_floor(world_x - 1)) > 2
                 rim = None if steep_wall else EDGE_STEPS
             else:
@@ -820,7 +820,7 @@ class Terrain:
             outline.append((x, round(y)))
             rims.append(rim)
 
-        # Finn høyeste punkt før bildet opprettes, så også fjelltoppen får plass.
+        # Size the image to include the highest peak in this chunk.
         highest = min(y for _, y in outline)
         if spans:
             highest = min(highest, min(span.deck_y for span in spans))

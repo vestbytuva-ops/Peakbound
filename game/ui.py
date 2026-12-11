@@ -67,7 +67,7 @@ class UI:
             if button.action == self.focused_action:
                 return button
         if self.focused_action is not None:
-            # Gå tilbake til valgt bil når en oppgradering blir utilgjengelig.
+            # Return focus to the car if an upgrade becomes unavailable.
             return next(
                 (button for button in available if button.active), available[0]
             )

@@ -1,4 +1,4 @@
-"""Bevegelsen til gavene på bilen i Fjellpost."""
+"""Simulate how the gifts slide during a Mountain Mail run."""
 
 from math import sin
 
@@ -36,8 +36,8 @@ class Cargo:
         else:
             self._airtime += dt
 
-        # Strikken holder pakken rundt midten. Bakken, bremsing og rotasjon
-        # trekker den ut av balanse, særlig hvis de virker i samme retning.
+        # The strap pulls the gifts toward the center. Slopes, braking,
+        # and rotation can push them toward the same edge.
         slope_force = 285.0 * sin(vehicle.angle) if vehicle.grounded else 0.0
         load = slope_force - 0.51 * acceleration - 55.0 * vehicle.angular_velocity
         restoring_force = self.SPRING_STRENGTH * self.offset + self.DAMPING * self._slide_speed

@@ -13,7 +13,7 @@ HEAD_POSITION = (84, -18)
 
 @dataclass(frozen=True)
 class DrivingInput:
-    """Avlesning av pedalene og luftstyringen for ett fysikksteg."""
+    """Capture pedal and air control input for one physics step."""
 
     throttle: int
     tilt: int
@@ -80,7 +80,7 @@ def _sprite(filename):
 
 @lru_cache(maxsize=None)
 def _vehicle_sprites(spec, wheel_radius):
-    # Alle karosserier får samme rotasjonspunkt i bildet, midt mellom hjulene.
+    # All car bodies rotate around the midpoint between the wheels.
     assembled = pg.Surface((256, 172), pg.SRCALPHA)
     left, top = 128 - spec.axle[0], 146 - spec.axle[1]
     seat_x, seat_y = spec.driver_offset
@@ -98,12 +98,12 @@ def _vehicle_sprites(spec, wheel_radius):
 
 
 class VehicleSprite:
-    """Tegner bilmodellen fra en kjørt eller innspilt posisjon."""
+    """Draw the car at a live or recorded position and angle."""
 
     def __init__(self, vehicle_id, course_version):
         self.spec = VEHICLES[vehicle_id]
         self.half_wheelbase = self.spec.half_wheelbase
-        # De to første bilene delte hjulradius og takform i baneversjon 1.
+        # The first two cars shared wheel and roof geometry in version 1.
         self._legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "tinde")
         self.wheel_radius = 13 if self._legacy_wheels else self.spec.wheel_radius
         self.body, self.tire, self.ghost_body, self.ghost_tire = _vehicle_sprites(
@@ -115,7 +115,7 @@ class VehicleSprite:
         y -= camera_y
         wheel_art = self.ghost_tire if ghost else self.tire
         body_art = self.ghost_body if ghost else self.body
-        # Det sammensatte karosseribildet har akslingen 30 piksler under midten.
+        # The axle sits 30 pixels below the center of the body image.
         body_x = x + 30 * math.sin(angle) - camera_x
         body_y = y - 30 * math.cos(angle)
         body = pg.transform.rotate(body_art, -math.degrees(angle))
@@ -129,7 +129,7 @@ class VehicleSprite:
 
 
 class Vehicle(VehicleSprite):
-    """Utvider den tegnbare bilen med kjørefysikk og bakkekontakt."""
+    """Add driving physics and ground contact to the car sprite."""
 
     GRAVITY = 620.0
     BRAKE_ACCELERATION = 670.0
@@ -147,7 +147,7 @@ class Vehicle(VehicleSprite):
     MAX_STEP = 1 / 240
 
     def __init__(self, x, y, vehicle_id="ridge", upgrades=None, course_version=CURRENT_COURSE_VERSION):
-        # Bilens midtpunkt ligger i samme høyde som hjulakslingene.
+        # The car's center sits at axle height.
         super().__init__(vehicle_id, course_version)
         levels = upgrades or {}
         engine_level = levels.get("engine", 0)
@@ -186,7 +186,7 @@ class Vehicle(VehicleSprite):
         self.velocity.x = value
 
     def snap_to_ground(self, terrain):
-        """Setter bilen på bakken ved start og omstart."""
+        """Settle the car on its wheels and clear its motion."""
         left = terrain.height_at(self.x - self.half_wheelbase)
         right = terrain.height_at(self.x + self.half_wheelbase)
         self.angle = math.atan2(right - left, 2 * self.half_wheelbase)
@@ -205,12 +205,12 @@ class Vehicle(VehicleSprite):
                        (self.x + half_x, self.y + half_y)]
 
     def _ground_contact(self, terrain, local_x, local_y, radius):
-        # Roter kontaktpunktet med karosseriet, og finn den lokale flaten.
+        # Rotate the contact point with the body and sample the road.
         offset = pg.Vector2(local_x, local_y).rotate_rad(self.angle)
         x, y = self.x + offset.x, self.y + offset.y
         gap = terrain.height_at(x) - y
         slope = terrain.slope_at(x)
-        # Avstanden rett ned til en bratt vei er større enn hjulradiusen.
+        # On a slope, the vertical gap can exceed the wheel radius.
         reach = radius * math.hypot(1, slope) if self.steep_slopes else radius
         if gap > reach + 8:
             return None
@@ -228,7 +228,7 @@ class Vehicle(VehicleSprite):
         self.wheel_impulses[:] = (0.0, 0.0)
         wheelbase = self.half_wheelbase
         radius = self.wheel_radius
-        # Støtfangere, frontrute og sjåfør kan treffe underlaget ved velt.
+        # The bumpers, windshield, and driver can hit the road in a roll.
         points = [(-wheelbase, 0, radius), (wheelbase, 0, radius), *self.body_points]
         grounded = False
         for _ in range(4):
@@ -246,7 +246,7 @@ class Vehicle(VehicleSprite):
                 offset, normal, penetration = contact
                 lever = offset.cross(normal)
                 effective_mass = 1 + lever * lever * self.INVERSE_INERTIA
-                # Bakken skyver bilen ut ved treff, men kan ikke dra den ned.
+                # Apply an impulse only when the car moves into the ground.
                 normal_speed = self.velocity.dot(normal) + lever * self.angular_velocity
                 if normal_speed < 0:
                     impulse = -normal_speed / effective_mass
@@ -260,7 +260,7 @@ class Vehicle(VehicleSprite):
                     self.velocity += impulse * normal
                     self.angular_velocity += impulse * lever * self.INVERSE_INERTIA
                     if not wheel_contact:
-                        # Friksjonen bremser punktet på karosseriet som skraper i bakken.
+                        # Friction slows the body at the point of contact.
                         tangent = pg.Vector2(-normal.y, normal.x)
                         arm = offset.cross(tangent)
                         slip = self.velocity.dot(tangent) + arm * self.angular_velocity
@@ -275,14 +275,14 @@ class Vehicle(VehicleSprite):
                 self.angle += lever * correction * self.INVERSE_INERTIA
             if not found_contact:
                 break
-        # Begge hjul må bære bilen før luftstyringen aktiveres etter en velt.
+        # Restore air control once both wheels support the car again.
         if self.tumbling and not self.body_contact and all(self.wheel_impulses):
             self.tumbling = False
         return grounded
 
     def _traction(self, terrain, load, surface):
         if self.improved_physics:
-            # Hvert hjul får grep fra underlaget det faktisk står på.
+            # Each tire gets its grip from the surface beneath it.
             half_x = self.half_wheelbase * math.cos(self.angle)
             rear = terrain.surface_at(self.x - half_x)
             front = terrain.surface_at(self.x + half_x)
@@ -294,7 +294,7 @@ class Vehicle(VehicleSprite):
 
     def _drive(self, dt, throttle, terrain, surface, engine_running):
         if self.pedal_physics:
-            # Normalimpulsen fra begge hjul i forrige delsteg bestemmer veigrep og retning.
+            # Use both wheels' last normal impulses for grip and direction.
             load = self.wheel_support.length()
             if load <= 0:
                 return
@@ -303,7 +303,7 @@ class Vehicle(VehicleSprite):
             tangent = pg.Vector2(1, terrain.slope_at(self.x)).normalize()
         speed_in_direction = self.velocity.dot(tangent) * throttle
         if not engine_running:
-            # Med tom tank kan pedalen bare bremse farten bilen har.
+            # With an empty tank, the pedals can only slow the car down.
             if speed_in_direction >= 0:
                 return
             acceleration = min(
@@ -326,7 +326,7 @@ class Vehicle(VehicleSprite):
             traction = self._traction(terrain, load, surface)
             push = throttle * min(acceleration * dt, traction)
             self.velocity += tangent * push
-            # Drivkraft under akslingen løfter fronten; bremsing senker den.
+            # Drive force below the axle lifts the nose. Braking lowers it.
             self.angular_velocity -= self.wheel_radius * push * self.INVERSE_INERTIA
         else:
             self.velocity += tangent * (acceleration * self.grip * throttle * dt)
@@ -347,7 +347,7 @@ class Vehicle(VehicleSprite):
             self.velocity *= math.exp(-rolling_drag * dt)
             angular_drag = 3.6
             if self.landing_physics and not all(self.wheel_impulses):
-                # Med bare ett hjul på bakken kan bilen lettere vippe.
+                # The car tips more easily when only one wheel has traction.
                 angular_drag = 1.8
             self.angular_velocity *= math.exp(-angular_drag * dt)
         else:
@@ -385,7 +385,7 @@ class Vehicle(VehicleSprite):
         self.landing_impact = 0.0
         self.body_contact = False
 
-        # Små tidssteg gjør landingene stabile også ved lav bildefrekvens.
+        # Small substeps keep landings stable at low frame rates.
         remaining = max(0.0, min(dt, 0.05))
         while remaining > 1e-9:
             step = min(remaining, self.MAX_STEP)

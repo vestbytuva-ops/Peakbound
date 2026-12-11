@@ -22,7 +22,7 @@ def animation_frames(path, start_size, end_size, opacity=255):
         progress = index / 15
         side = round(start_size + (end_size - start_size) * progress)
         image = pg.transform.smoothscale(source, (side, side))
-        # Behold den opprinnelige fargen et øyeblikk før effekten tones ut.
+        # Keep the original color briefly before fading out.
         image.set_alpha(round(opacity * min(1, (1 - progress) / 0.75)))
         frames.append(image)
     return frames
@@ -96,13 +96,13 @@ class DriveFeedback:
         if not self.engine_layers or dt <= 0:
             return
 
-        # Bremsepedalen gir først motorpådrag når bilen begynner å rygge.
+        # Braking only revs the engine once the car starts reversing.
         accelerating = throttle != 0 and throttle * speed >= 0
         target = 0.75 * min(abs(speed) / 520, 1.0) + 0.25 * accelerating
         self.revs += (target - self.revs) * min(1.0, 8 * dt)
         volume = 0.09 + 0.10 * self.revs
 
-        # Bland nabolydene gradvis slik at turtallet endres uten brå hopp.
+        # Blend adjacent engine sounds to smooth out changes in revs.
         position = self.revs * (len(self.engine_layers) - 1)
         for index, sound in enumerate(self.engine_layers):
             weight = max(0.0, 1.0 - abs(position - index))
@@ -116,7 +116,7 @@ class DriveFeedback:
         if kind == "fuel":
             self.sounds["refuel"].play()
             return
-        # Hver mynt i gruppa får en lysere tone enn den forrige.
+        # Each coin in a group plays a higher note than the last.
         if self.coin_time_left <= 0:
             self.coin_note = 0
         self.sounds[COIN_NOTES[self.coin_note]].play()

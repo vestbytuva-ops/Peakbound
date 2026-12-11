@@ -42,7 +42,7 @@ class Instruments:
         top = floor - self.face_bottom - 24
         screen.blit(self.face, (left, top))
 
-        # Bare nålen beveger seg. De originale merkene på skiven forblir synlige.
+        # Rotate only the needle so the dial markings stay in place.
         speed = run.vehicle.velocity.length() / PIXELS_PER_METRE * 3.6
         angle = 120 - 240 * min(1, speed / MAX_SPEED)
         pivot = pg.Vector2(center_x, top + 128)

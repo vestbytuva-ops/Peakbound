@@ -1,4 +1,4 @@
-"""Lagre spillerens topper, oppgraderinger, fjellrekorder og turer lokalt."""
+"""Store peaks, upgrades, mountain records, and runs locally."""
 
 import hashlib
 import json
@@ -130,12 +130,12 @@ def _ranking(record):
 
 
 def _best_run(records):
-    # Turene ligger nyest først. Sjekk den eldste først ved likt resultat.
+    # Runs are newest first. Check the oldest first to break ties.
     return max(reversed(records), key=_ranking, default=None)
 
 
 def _retain_runs(records):
-    """Behold de nyeste turene og rekordturen for hvert fjell og hver spillmodus."""
+    """Keep recent runs and the best run for each mountain and mode."""
     groups = {}
     for record in records:
         groups.setdefault((record.world, record.mode), []).append(record)
@@ -148,8 +148,8 @@ def _retain_runs(records):
 
 @contextmanager
 def _save_lock(path):
-    # Lås en egen fil i samme mappe, siden lagringsfilen erstattes ved hver skriving.
-    # Operativsystemet frigjør låsen når filen lukkes, også hvis spillet avsluttes uventet.
+    # Lock a separate file because each save replaces the data file.
+    # The OS releases the lock when the file closes, even after a crash.
     with path.with_name(path.name + ".lock").open("a+b") as handle:
         if os.name == "nt":
             handle.seek(0)
@@ -231,7 +231,7 @@ class ProgressStore:
             if type(sound) is not bool:
                 sound = self.effects.sound_enabled
                 self._needs_backup = True
-            # Behold skjermen rolig for spillere med det gamle valget slått på.
+            # Honor the reduced motion setting from older saves.
             if effects.get("reduced_motion") is True:
                 shake = 0
             self.effects = EffectPreferences(shake, sound)
@@ -252,7 +252,7 @@ class ProgressStore:
         self._load_totals(data)
         self._runs = _retain_runs(self._runs)
         if version == 1:
-            # I versjon 1 gjaldt hver kjøpte oppgradering for begge de opprinnelige bilene.
+            # Version 1 shared upgrades between the two original cars.
             levels = self._read_levels(data.get("upgrades", {}))
             for vehicle in ("ridge", "tinde"):
                 self._vehicle_upgrades[vehicle] = levels.copy()
@@ -291,8 +291,8 @@ class ProgressStore:
             return
         if "totals" in data:
             self._needs_backup = True
-        # Eldre lagringsfiler beholdt bare noen få turer per løype. Tell alle gyldige turer
-        # som fortsatt er lagret, før listen over tidligere turer forkortes.
+        # Older saves kept only a few runs per course. Count every valid
+        # run still on file before trimming the history.
         self.totals = RunTotals(
             len(self._runs),
             sum(record.distance for record in self._runs),
@@ -398,7 +398,7 @@ class ProgressStore:
 
     def _commit(self, *, balance=None, vehicle_upgrades=None,
                 records=None, effects=None, unlocked_worlds=None, totals=None):
-        """Lagre en oppdatering før den tas i bruk i spillerprofilen."""
+        """Write changes to disk before updating the player profile."""
         if self._blocked:
             self.error = self._blocked
             return False
@@ -435,7 +435,7 @@ class ProgressStore:
                     with backup.open("xb") as file:
                         file.write(current)
                     self._needs_backup = False
-                # Bevar forrige lagring til hele den nye er skrevet.
+                # Keep the old save until the new file is complete.
                 with tempfile.NamedTemporaryFile(dir=self.path.parent, prefix=self.path.name + ".",
                                                  suffix=".tmp", delete=False) as file:
                     temporary = Path(file.name)

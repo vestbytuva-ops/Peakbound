@@ -1,4 +1,4 @@
-"""Skjelettjakten og animasjonene i Flukt."""
+"""Control and animate the skeletons in Escape mode."""
 
 from math import sin, tau
 from plistlib import load
@@ -29,7 +29,7 @@ class Chase:
     def update(self, dt, elapsed, car_x, distance):
         self.size = min(MAX_PACK_SIZE, 3 + int(elapsed / 8) + int(distance / 95))
         self.front_x += self.speed * dt
-        # Farten byttes etter fysikksteget. Avrunding fjerner støy i turklokka ved hvert tidsskille.
+        # Round the clock to avoid a late speed increase at a time boundary.
         speed_steps = int(round(elapsed, 8) // speeds.SKELETON_INTERVAL_SECONDS)
         target_speed = speeds.SKELETON_START_SPEED + speed_steps * speeds.SKELETON_SPEED_INCREASE
         self.speed = min(target_speed, self.max_speed)

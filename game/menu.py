@@ -1,4 +1,4 @@
-"""Tegn menyer med tekst og rektangler fra Pygame."""
+"""Draw the game menus with Pygame text and rectangles."""
 from game import CURRENT_COURSE_VERSION, MODES
 from game.progress import UPGRADE_COSTS, format_currency
 from game.run import FUEL_END_VERSION, post_goal_for

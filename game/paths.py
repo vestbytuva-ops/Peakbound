@@ -1,4 +1,4 @@
-"""Felles filstier for spillet, uansett hvilken mappe Python startes fra."""
+"""Resolve game files relative to the project directory."""
 
 from pathlib import Path
 

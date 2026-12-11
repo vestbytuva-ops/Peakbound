@@ -37,7 +37,7 @@ def _open_documentation():
 
 
 class Game:
-    """Styrer menyene, den aktive turen og lagringen av resultatet."""
+    """Manage the menus, the active run, and saved results."""
 
     def __init__(self, width, height, save_path=None):
         self.width = width
@@ -254,7 +254,7 @@ class Game:
             return
         dt = max(0, min(dt, 0.05))
         self.feedback.update(dt)
-        # Fysikksteget er fast selv om tiden mellom bildene varierer.
+        # Keep the physics step fixed even when the frame rate varies.
         self.accumulator += dt
         while self.accumulator >= FIXED_STEP:
             self.run.step(FIXED_STEP, keys)

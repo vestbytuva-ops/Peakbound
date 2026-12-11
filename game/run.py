@@ -18,7 +18,7 @@ GIFT_CAPACITY = 2
 POST_GOAL = 5
 HARD_LANDING = 195
 MIN_LANDING_AIRTIME = 0.12
-MIN_LANDING_IMPACT = 70  # Innkommende fart mot bakken i piksler per sekund.
+MIN_LANDING_IMPACT = 70  # Speed toward the ground in pixels per second.
 ROLLOVER_DELAY = 0.75
 FUEL_LIMIT_VERSION = 17
 FUEL_END_VERSION = 18
@@ -33,14 +33,14 @@ class Pickup:
 
 
 def post_goal_for(record):
-    """En tidligere posttur slås ved å nå minst én hytte lenger."""
+    """Require at least five cabins and one more than the previous run."""
     if record and record.mode == "post":
         return max(POST_GOAL, record.deliveries + 1)
     return POST_GOAL
 
 
 class Run:
-    """Holder styr på bilen, belønningene og utfallet av én tur."""
+    """Track the car, rewards, and outcome of a single run."""
 
     def __init__(self, terrain, world_id, mode, vehicle_id, upgrades,
                  on_feedback=None, *, post_goal=POST_GOAL):
@@ -91,7 +91,7 @@ class Run:
 
     @property
     def engine_running(self):
-        """Angir om motoren kan gi kraft på denne turen."""
+        """Return whether the engine can provide power on this run."""
         return self.fuel > 0 or (
             self.terrain.course_version < FUEL_LIMIT_VERSION
         )
@@ -125,7 +125,7 @@ class Run:
 
     def nearby_posts(self, left, right):
         if self.mode == "post":
-            # En hytte ved en bro kan flyttes inn i dette området fra begge sider.
+            # A bridge can shift a cabin into range from either side.
             first = max(1, int(left // POST_SPACING) - 1)
             last = int(right // POST_SPACING) + 1
             for number in range(first, last + 1):
@@ -135,7 +135,7 @@ class Run:
 
     def _collect(self):
         car = self.vehicle
-        # Nærhet rundt karosseriet tar med både landinger og rolig kjøring.
+        # Allow pickup on both a low landing and a slow drive past.
         for item in list(self.nearby_pickups(car.x - 54, car.x + 54)):
             if abs(item.y - (car.y - 10)) <= 35:
                 self.collected.add((item.kind, item.x))
@@ -156,7 +156,7 @@ class Run:
         if car.body_contact or car.tumbling:
             self._jump_flips = None
         elif self._jump_flips is not None and (not car.grounded or self.airtime > 0):
-            # Vinkelen hopper fra pi til -pi når bilen roterer forbi en halv runde.
+            # The angle wraps from pi to -pi after half a turn.
             turn = remainder(car.angle - previous_angle, tau)
             if turn * self._flip_rotation < 0:
                 self._flip_rotation = 0.0
@@ -181,7 +181,7 @@ class Run:
         landed = self.airtime > MIN_LANDING_AIRTIME
         self.airtime = 0.0
         if landed and self.on_feedback and car.landing_impact >= MIN_LANDING_IMPACT:
-            # Velg hjulet nærmest bakken, også når bare ett hjul tar landingen.
+            # Use the closest wheel when one wheel touches down first.
             wheel_x, _ = min(car.wheels, key=lambda wheel: self.terrain.height_at(wheel[0]) - wheel[1])
             strength = min(1.0, car.landing_impact / (2 * HARD_LANDING))
             self.on_feedback("landing", wheel_x, self.terrain.height_at(wheel_x), strength)
@@ -224,14 +224,14 @@ class Run:
         self.elapsed += dt
         self._update_flips(previous_angle)
         self.distance = max(self.distance, self.current_distance)
-        # Mål vinkelen mot bakken, slik at en bratt bakke kan kjøres normalt.
+        # Measure tilt against the road to allow steep climbs.
         on_roof = car.body_contact and (
             cos(car.angle - atan(self.terrain.slope_at(car.x))) < -0.5
         )
         self.rollover_time = self.rollover_time + dt if on_roof else 0.0
         if self.rollover_time >= ROLLOVER_DELAY:
             if self.mode == "post":
-                # Sett bilen på hjul så spilleren kan fortsette med gavene som er igjen.
+                # Right the car so the remaining gifts can still be delivered.
                 car.snap_to_ground(self.terrain)
                 self.rollover_time = 0.0
             else:
@@ -250,7 +250,7 @@ class Run:
             self._update_post(dt, hard_landing)
         if self.chase and self.chase.update(dt, self.elapsed, car.x, self.distance):
             self._stop("The skeletons caught you")
-        # Påfyll og fullførte leveringer teller før vi sjekker tanken.
+        # Count fuel pickups and deliveries before checking the tank.
         if (not self.reason and self.fuel == 0
                 and self.terrain.course_version >= FUEL_END_VERSION):
             self._stop(OUT_OF_FUEL)
