@@ -1,13 +1,11 @@
 from dataclasses import dataclass
 from math import atan, copysign, cos, remainder, tau
 
-import pygame as pg
-
 from game.cargo import Cargo
 from game.chase import Chase
 from game.progress import UPGRADE_COSTS
 from game.replay import ReplayRecorder
-from game.vehicle import Vehicle
+from game.vehicle import DrivingInput, Vehicle
 
 
 START_X = 150
@@ -205,8 +203,9 @@ class Run:
         if self.reason:
             return
         car = self.vehicle
+        controls = DrivingInput.from_keys(keys)
         previous_angle = car.angle
-        car.update(dt, keys, self.terrain)
+        car.update(dt, controls, self.terrain)
         self.elapsed += dt
         self._update_flips(previous_angle)
         self.distance = max(self.distance, self.current_distance)
@@ -226,10 +225,7 @@ class Run:
         if self.reason:
             return
 
-        self.pedal_down = (
-            keys[pg.K_d] or keys[pg.K_RIGHT]
-            or keys[pg.K_a] or keys[pg.K_LEFT]
-        )
+        self.pedal_down = controls.pedal_down
         burn = (0.8 + 1.8 * self.pedal_down) * car.spec.fuel_use
         self.fuel = max(0, self.fuel - burn * dt)
         self._collect()

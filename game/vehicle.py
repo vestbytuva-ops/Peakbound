@@ -12,6 +12,24 @@ HEAD_POSITION = (84, -18)
 
 
 @dataclass(frozen=True)
+class DrivingInput:
+    """Avlesning av pedalene og luftstyringen for ett fysikksteg."""
+
+    throttle: int
+    tilt: int
+    pedal_down: bool
+
+    @classmethod
+    def from_keys(cls, keys):
+        gas = keys[pg.K_d] or keys[pg.K_RIGHT]
+        reverse = keys[pg.K_a] or keys[pg.K_LEFT]
+        tilt_forward = keys[pg.K_e] or keys[pg.K_DOWN]
+        tilt_back = keys[pg.K_q] or keys[pg.K_UP]
+        return cls(int(gas) - int(reverse), int(tilt_forward) - int(tilt_back),
+                   bool(gas or reverse))
+
+
+@dataclass(frozen=True)
 class VehicleSpec:
     name: str
     image: str
@@ -342,13 +360,8 @@ class Vehicle(VehicleSprite):
             self.wheel_speed *= math.exp(-0.15 * dt)
         self.wheel_angle = (self.wheel_angle - math.degrees(self.wheel_speed * dt / self.wheel_radius)) % 360
 
-    def update(self, dt, keys, terrain):
-        gas = keys[pg.K_d] or keys[pg.K_RIGHT]
-        reverse = keys[pg.K_a] or keys[pg.K_LEFT]
-        throttle = int(gas) - int(reverse)
-        tilt_forward = keys[pg.K_e] or keys[pg.K_DOWN]
-        tilt_back = keys[pg.K_q] or keys[pg.K_UP]
-        tilt = int(tilt_forward) - int(tilt_back)
+    def update(self, dt, controls, terrain):
+        throttle, tilt = controls.throttle, controls.tilt
         if self.pedal_physics and tilt == 0:
             tilt_acceleration = -throttle * speeds.PEDAL_TILT_ACCELERATION
         elif self.improved_physics:
