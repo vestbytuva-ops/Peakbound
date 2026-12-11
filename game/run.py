@@ -39,6 +39,8 @@ def post_goal_for(record):
 
 
 class Run:
+    """Holder styr på bilen, belønningene og utfallet av én tur."""
+
     def __init__(self, terrain, world_id, mode, vehicle_id, upgrades,
                  on_feedback=None, *, post_goal=POST_GOAL):
         self.terrain = terrain

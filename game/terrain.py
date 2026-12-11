@@ -1,3 +1,5 @@
+"""Bygg fjellbaner og beregn underlaget bilen møter."""
+
 from bisect import bisect_right
 from collections import OrderedDict
 from dataclasses import dataclass, replace
@@ -197,6 +199,8 @@ DIFFICULTY_WEATHER = {
 
 @dataclass(frozen=True)
 class RoutePhase:
+    """Innstillinger som gjelder fra et bestemt partinummer."""
+
     first_section: int
     sections: dict[str, tuple[tuple[str, ...], tuple[str, ...]]]
     profiles: dict[str, tuple[tuple[float, ...], ...]]
@@ -439,6 +443,7 @@ def _section_kind(choices, slot, seed, challenge):
 
 @lru_cache(maxsize=128)
 def _varied_section(world_id, index, course_version):
+    """Bygg ett parti fra verdensfrø, partinummer og baneversjon."""
     world, layout = WORLDS[world_id], ROUTE_LAYOUTS[world_id]
     profiles = SECTION_PROFILES
     if course_version >= DIFFICULTY_ROUTE_VERSION:
@@ -451,6 +456,7 @@ def _varied_section(world_id, index, course_version):
     kind = _section_kind(choices, slot, world.seed, challenge)
     phase = None
     bump_strength = 0.70 if kind == "stones" else 0.0
+    # Tidligere opptak trenger den opprinnelige rekkefølgen og høyden.
     if course_version >= PROGRESSIVE_ROUTE_VERSION:
         phase = _route_phase(index)
         profiles = phase.profiles
@@ -462,6 +468,7 @@ def _varied_section(world_id, index, course_version):
         bumpy = kind in ("woods", "rolls", "stones")
         bump_strength = phase.bump_strength if bumpy else 0.0
     start = _route_start(world_id) + layout.width * index
+    # Nabopartier møtes i samme høyde med null helning.
     left = _boundary_height(world.seed, index)
     right = _boundary_height(world.seed, index + 1)
     rng = random.Random(world.seed + 1907 * index)

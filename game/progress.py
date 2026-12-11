@@ -389,6 +389,7 @@ class ProgressStore:
 
     def _commit(self, *, balance=None, vehicle_upgrades=None,
                 records=None, effects=None, unlocked_worlds=None, totals=None):
+        """Lagre en oppdatering før den tas i bruk i spillerprofilen."""
         if self._blocked:
             self.error = self._blocked
             return False
@@ -423,6 +424,7 @@ class ProgressStore:
                     with backup.open("xb") as file:
                         file.write(current)
                     self._needs_backup = False
+                # Bevar forrige lagring til hele den nye er skrevet.
                 with tempfile.NamedTemporaryFile(dir=self.path.parent, prefix=self.path.name + ".",
                                                  suffix=".tmp", delete=False) as file:
                     temporary = Path(file.name)

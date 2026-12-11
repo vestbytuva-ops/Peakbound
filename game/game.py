@@ -22,6 +22,8 @@ ESCAPE_ACTIONS = {"playing": "pause", "paused": "resume", "menu": "quit"}
 
 
 class Game:
+    """Styrer menyene, den aktive turen og lagringen av resultatet."""
+
     def __init__(self, width, height, save_path=None):
         self.width = width
         self.height = height
@@ -217,6 +219,7 @@ class Game:
             return
         dt = max(0, min(dt, 0.05))
         self.feedback.update(dt)
+        # Fysikksteget er fast selv om tiden mellom bildene varierer.
         self.accumulator += dt
         while self.accumulator >= FIXED_STEP:
             self.run.step(FIXED_STEP, keys)
