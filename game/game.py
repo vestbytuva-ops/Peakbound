@@ -1,3 +1,5 @@
+"""Håndter menyvalg, kjøring, pause og lagring av turen."""
+
 from math import degrees
 
 import pygame as pg
@@ -16,7 +18,6 @@ from game.terrain import START_WORLD, Terrain
 from game.ui import UI
 from game.vehicle import VEHICLES, VehicleSprite
 
-
 FIXED_STEP = 1 / 120
 ESCAPE_ACTIONS = {"playing": "pause", "paused": "resume", "menu": "quit"}
 
@@ -33,7 +34,9 @@ class Game:
         self.camera = Camera(width, height)
         last = self.progress.last_run
         self.world_id, self.mode, self.vehicle_id = (
-            (last.world, last.mode, last.vehicle) if last else (START_WORLD, "free", "ridge")
+            (last.world, last.mode, last.vehicle)
+            if last
+            else (START_WORLD, "free", "ridge")
         )
         self.run = None
         self.ghost_id = None
@@ -54,7 +57,9 @@ class Game:
             ("parcel", "package.png", (21, 21)),
             ("depot", "workshop-out.png", (116, 116)),
         ):
-            image = pg.image.load(ASSETS / "pickups" / filename).convert_alpha()
+            image = pg.image.load(
+                ASSETS / "pickups" / filename
+            ).convert_alpha()
             self.sprites[key] = pg.transform.smoothscale(image, size)
 
     def transition(self, state):
@@ -75,8 +80,14 @@ class Game:
             self.camera.x = self.camera.y = 0.0
 
     def _selected_record(self):
-        return next((record for record in self.progress.records(self.world_id, self.mode)
-                     if record.id == self.ghost_id and record.frames), None)
+        return next(
+            (
+                record
+                for record in self.progress.records(self.world_id, self.mode)
+                if record.id == self.ghost_id and record.frames
+            ),
+            None,
+        )
 
     def start_run(self):
         if self.pending_save and not self.save_result():
@@ -85,19 +96,33 @@ class Game:
             self.transition("route")
             return
         record = self._selected_record()
-        course_version = record.course_version if record else CURRENT_COURSE_VERSION
+        course_version = (
+            record.course_version if record else CURRENT_COURSE_VERSION
+        )
         if self.terrain.course_version != course_version:
             self.terrain = Terrain(self.world_id, course_version)
             self.scenery = Scenery(self.width, self.height, self.terrain)
         self.feedback.reset()
-        self.run = Run(self.terrain, self.world_id, self.mode, self.vehicle_id,
-                       self.progress.upgrades_for(self.vehicle_id),
-                       on_feedback=self.feedback.emit, post_goal=post_goal_for(record))
+        self.run = Run(
+            self.terrain,
+            self.world_id,
+            self.mode,
+            self.vehicle_id,
+            self.progress.upgrades_for(self.vehicle_id),
+            on_feedback=self.feedback.emit,
+            post_goal=post_goal_for(record),
+        )
         if self.run.chase and self.chase_view is None:
             self.chase_view = ChaseView()
         self.ghost = GhostReplay(record.frames) if record else None
-        ghost_id = record.vehicle if record and record.vehicle in VEHICLES else self.vehicle_id
-        self.ghost_vehicle = VehicleSprite(ghost_id, course_version) if record else None
+        ghost_id = (
+            record.vehicle
+            if record and record.vehicle in VEHICLES
+            else self.vehicle_id
+        )
+        self.ghost_vehicle = (
+            VehicleSprite(ghost_id, course_version) if record else None
+        )
         self.camera.x = self.camera.y = 0.0
         self.last_record = None
         self.new_best = False
@@ -110,8 +135,15 @@ class Game:
         best_before = self.progress.best(run.world_id, run.mode)
         frames = run.recorder.finish(run.elapsed, run.vehicle.pose())
         record = self.progress.save_run(
-            run.world_id, run.mode, run.vehicle_id, run.distance, run.coins,
-            run.deliveries, run.elapsed, run.reason, frames,
+            run.world_id,
+            run.mode,
+            run.vehicle_id,
+            run.distance,
+            run.coins,
+            run.deliveries,
+            run.elapsed,
+            run.reason,
+            frames,
             course_version=run.terrain.course_version,
         )
         if record is None:
@@ -119,8 +151,11 @@ class Game:
         self.last_record = record
         self.pending_save = False
         best_now = self.progress.best(run.world_id, run.mode)
-        self.new_best = bool(best_now and best_now.id == record.id
-                             and (best_before is None or best_before.id != record.id))
+        self.new_best = bool(
+            best_now
+            and best_now.id == record.id
+            and (best_before is None or best_before.id != record.id)
+        )
         return True
 
     def finish_run(self, reason):
@@ -133,7 +168,9 @@ class Game:
         return saved
 
     def request_quit(self):
-        if self.state in ("playing", "paused") and not self.finish_run("Turen ble avsluttet"):
+        if self.state in ("playing", "paused") and not self.finish_run(
+            "Turen ble avsluttet"
+        ):
             return
         self.running = False
 
@@ -161,7 +198,9 @@ class Game:
         elif action in ("back", "home", "menu"):
             if self.pending_save and not self.save_result():
                 return
-            self.transition("route" if self.state in ("garage", "history") else "menu")
+            self.transition(
+                "route" if self.state in ("garage", "history") else "menu"
+            )
         elif action == "discard_run":
             self.pending_save = False
             self.transition("menu")
@@ -195,7 +234,10 @@ class Game:
         if event.type == pg.QUIT:
             self.request_quit()
             return
-        if event.type == getattr(pg, "WINDOWFOCUSLOST", -1) and self.state == "playing":
+        if (
+            event.type == getattr(pg, "WINDOWFOCUSLOST", -1)
+            and self.state == "playing"
+        ):
             self.transition("paused")
             return
         if event.type == pg.KEYDOWN:
@@ -204,7 +246,9 @@ class Game:
                 return
             if event.key == pg.K_r:
                 if self.state in ("playing", "paused", "result"):
-                    self.action("retry" if self.state == "result" else "restart")
+                    self.action(
+                        "retry" if self.state == "result" else "restart"
+                    )
                     return
         if self.state != "playing":
             action = self.ui.handle(event)
@@ -226,7 +270,9 @@ class Game:
                 break
         self.camera.update(dt, self.run.vehicle.x, self.run.vehicle.y)
         if self.state == "playing":
-            self.feedback.update_engine(self.run.vehicle.speed, self.run.pedal_down)
+            self.feedback.update_engine(
+                self.run.vehicle.speed, self.run.pedal_down
+            )
 
     def _draw_pickups(self, screen, camera_x, camera_y):
         shift = round(camera_x)
@@ -244,7 +290,9 @@ class Game:
         if self.state in MENU_STATES or self.state == "result":
             self.ui.draw(screen, self)
             return
-        camera_x = self.camera.x + self.feedback.camera_offset(self.progress.effects.shake_strength)
+        camera_x = self.camera.x + self.feedback.camera_offset(
+            self.progress.effects.shake_strength
+        )
         camera_y = round(self.camera.y)
         self.scenery.draw_background(screen, camera_x, camera_y)
         self.scenery.draw_props(screen, camera_x, camera_y)
@@ -252,8 +300,12 @@ class Game:
         self._draw_pickups(screen, camera_x, camera_y)
         if self.run.chase:
             self.chase_view.draw(
-                screen, self.run.chase, self.terrain, camera_x,
-                self.run.elapsed, camera_y,
+                screen,
+                self.run.chase,
+                self.terrain,
+                camera_x,
+                self.run.elapsed,
+                camera_y,
             )
         if self.ghost:
             pose = self.ghost.pose_at(self.run.elapsed)
@@ -270,9 +322,13 @@ class Game:
             slide = cargo.offset if cargo else 0
             sprite = pg.transform.rotate(art, -degrees(car.angle + tilt))
             for gift_index in range(self.run.gifts_left):
-                offset = pg.Vector2(-36 + 17 * gift_index + slide, -34).rotate_rad(car.angle)
-                center = (round(car.x + offset.x - camera_x),
-                          round(car.y + offset.y) - camera_y)
+                offset = pg.Vector2(
+                    -36 + 17 * gift_index + slide, -34
+                ).rotate_rad(car.angle)
+                center = (
+                    round(car.x + offset.x - camera_x),
+                    round(car.y + offset.y) - camera_y,
+                )
                 screen.blit(sprite, sprite.get_rect(center=center))
         self.feedback.draw(screen, camera_x, camera_y)
         self.ui.draw(screen, self)

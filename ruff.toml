@@ -1,0 +1,7 @@
+line-length = 79
+
+[lint]
+select = ["E", "F", "I", "N", "W"]
+
+[lint.pycodestyle]
+max-doc-length = 72

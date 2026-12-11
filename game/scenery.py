@@ -1,3 +1,5 @@
+"""Tegn himmel, fjell og gjenstander langs veien."""
+
 import random
 
 import pygame as pg
@@ -5,15 +7,25 @@ import pygame as pg
 from game.paths import ASSETS
 from game.terrain import START_WORLD, VARIED_ROUTE_VERSION
 
-
 ASSET_DIR = ASSETS / "scenery"
 PROP_GRID = 188
 PROP_DENSITY = {"woods": 0.93, "clearing": 0.16, "stones": 0.65, "ice": 0.22}
 
-# Bakgrunn, fjellkjede, panoramabredde (andel av skjermen) og høyde over horisonten.
+# Bakgrunn, fjellkjede, panoramabredde (andel
+# av skjermen) og høyde over horisonten.
 MOUNTAINS = {
-    "everest": ("seasons-winter-sky.png", "seasons-winter-bg_HD.png", 1.54, 0.19),
-    "kilimanjaro": ("sky-bg-construction.png", "seasons-autumn-bg_HD.png", 1.80, 0.21),
+    "everest": (
+        "seasons-winter-sky.png",
+        "seasons-winter-bg_HD.png",
+        1.54,
+        0.19,
+    ),
+    "kilimanjaro": (
+        "sky-bg-construction.png",
+        "seasons-autumn-bg_HD.png",
+        1.80,
+        0.21,
+    ),
 }
 
 
@@ -27,7 +39,9 @@ def load_sprite(name, height):
 def _fir(height):
     trunk = load_sprite("tree-part1.png", round(height * 0.52))
     crown = load_sprite("tree-part2.png", round(height * 0.63))
-    tree = pg.Surface((max(trunk.get_width(), crown.get_width()), height), pg.SRCALPHA)
+    tree = pg.Surface(
+        (max(trunk.get_width(), crown.get_width()), height), pg.SRCALPHA
+    )
     tree.blit(trunk, trunk.get_rect(midbottom=tree.get_rect().midbottom))
     tree.blit(crown, crown.get_rect(midtop=tree.get_rect().midtop))
     return tree
@@ -39,7 +53,8 @@ def _panorama(name, width, rate, y, shade=None):
     tile = pg.transform.smoothscale(source, (width, height))
     if shade:
         tile.fill((*shade, 255), special_flags=pg.BLEND_RGBA_MULT)
-    # Speil annenhver lengde slik at fjellsilhuetten møtes også i bildekantene.
+    # Speil annenhver lengde slik at
+    # fjellsilhuetten møtes også i bildekantene.
     panorama = pg.Surface((width * 2, height), pg.SRCALPHA)
     panorama.blit(tile, (0, 0))
     panorama.blit(pg.transform.flip(tile, True, False), (width, 0))
@@ -68,18 +83,30 @@ class Scenery:
         sky = pg.image.load(ASSET_DIR / sky_name).convert()
         self.sky = pg.transform.smoothscale(sky, (width, height))
 
-        layer, self.valley = _panorama(ridge_name, round(width * width_ratio), 0.17,
-                                       round(top_ratio * height))
+        layer, self.valley = _panorama(
+            ridge_name,
+            round(width * width_ratio),
+            0.17,
+            round(top_ratio * height),
+        )
         self.layers.append(layer)
 
         if self.world.id == "everest":
-            self.clouds = [(load_sprite("cloud.png", 42), 205, 94, 0.07),
-                           (load_sprite("cloud.png", 27), 925, 68, 0.045)]
-            self.props = [load_sprite("seasons-winter-tree.png", 119), load_sprite("action-rock.png", 28),
-                          load_sprite("seasons-winter-tree.png", 83)]
+            self.clouds = [
+                (load_sprite("cloud.png", 42), 205, 94, 0.07),
+                (load_sprite("cloud.png", 27), 925, 68, 0.045),
+            ]
+            self.props = [
+                load_sprite("seasons-winter-tree.png", 119),
+                load_sprite("action-rock.png", 28),
+                load_sprite("seasons-winter-tree.png", 83),
+            ]
         else:
-            self.props = [load_sprite("seasons-autumn-tree.png", 115), load_sprite("rock-small.png", 24),
-                          load_sprite("seasons-autumn-tree.png", 78)]
+            self.props = [
+                load_sprite("seasons-autumn-tree.png", 115),
+                load_sprite("rock-small.png", 24),
+                load_sprite("seasons-autumn-tree.png", 78),
+            ]
 
     def _use_k2_scenery(self, width, height):
         sky = pg.image.load(ASSET_DIR / "sky-bg-northpole.png").convert()
@@ -93,46 +120,82 @@ class Scenery:
                 y = random_sky.randrange(round(height * 0.34))
                 self.sky.blit(star, star.get_rect(center=(x, y)))
         moon = load_sprite("moon-northpole.png", round(height * 0.13))
-        self.clouds = [(moon, round(width * 0.89), round(height * 0.058), 0.018)]
+        self.clouds = [
+            (moon, round(width * 0.89), round(height * 0.058), 0.018)
+        ]
 
-        ridge, _ = _panorama("seasons-winter-bg_HD.png", round(width * 2.06), 0.082,
-                             round(height * 0.105), (143, 156, 194))
-        foothills, self.valley = _panorama("northpole-bg.png", round(width * 1.02), 0.215,
-                                          round(height * 0.44), (106, 130, 165))
+        ridge, _ = _panorama(
+            "seasons-winter-bg_HD.png",
+            round(width * 2.06),
+            0.082,
+            round(height * 0.105),
+            (143, 156, 194),
+        )
+        foothills, self.valley = _panorama(
+            "northpole-bg.png",
+            round(width * 1.02),
+            0.215,
+            round(height * 0.44),
+            (106, 130, 165),
+        )
         self.layers.extend((ridge, foothills))
         self.prop_spacing = 520
-        self.props = [load_sprite("action-rock.png", 34), load_sprite("action-rock.png", 49),
-                      load_sprite("seasons-winter-tree.png", 70), load_sprite("seasons-winter-tree.png", 94)]
+        self.props = [
+            load_sprite("action-rock.png", 34),
+            load_sprite("action-rock.png", 49),
+            load_sprite("seasons-winter-tree.png", 70),
+            load_sprite("seasons-winter-tree.png", 94),
+        ]
 
     def _use_mountain_road_scenery(self, width, height):
-        sky = pg.image.load(ASSET_DIR / "super-countryside-day-sky.png").convert()
-        sky_height = max(round(height * 1.22), width * sky.get_height() // sky.get_width())
+        sky = pg.image.load(
+            ASSET_DIR / "super-countryside-day-sky.png"
+        ).convert()
+        sky_height = max(
+            round(height * 1.22), width * sky.get_height() // sky.get_width()
+        )
         sky_width = round(sky_height * sky.get_width() / sky.get_height())
         self.sky = pg.transform.smoothscale(sky, (sky_width, sky_height))
         self.sky_left = (width - sky_width) // 2
         cloud = load_sprite("sky-cloud.png", 44)
         cloud.set_alpha(205)
-        self.clouds = [(cloud, x, y, 0.07) for x, y in ((230, 55), (710, 110), (1185, 59), (1490, 142))]
+        self.clouds = [
+            (cloud, x, y, 0.07)
+            for x, y in ((230, 55), (710, 110), (1185, 59), (1490, 142))
+        ]
         for name, rate, y, scale, opacity in (
             ("super-countryside-day-parallax2.png", 0.15, 0.18, 0.86, 229),
             ("super-countryside-day-parallax.png", 0.29, 0.19, 1.0, 203),
         ):
             image = pg.image.load(ASSET_DIR / name).convert_alpha()
             layer_width = round(width * scale)
-            layer_height = round(layer_width * image.get_height() / image.get_width())
-            image = pg.transform.smoothscale(image, (layer_width, layer_height))
+            layer_height = round(
+                layer_width * image.get_height() / image.get_width()
+            )
+            image = pg.transform.smoothscale(
+                image, (layer_width, layer_height)
+            )
             image.set_alpha(opacity)
             self.layers.append((image, rate, round(y * height)))
         self.prop_spacing = 580
-        self.props = [_fir(106), _fir(74), load_sprite("rock-small.png", 23),
-                      load_sprite("action-bush.png", 28)]
+        self.props = [
+            _fir(106),
+            _fir(74),
+            load_sprite("rock-small.png", 23),
+            load_sprite("action-bush.png", 28),
+        ]
 
     def draw_background(self, screen, camera_x, camera_y=0):
         screen.blit(self.sky, (self.sky_left, 0))
         for sprite, x, y, rate in self.clouds:
             offset = (x - camera_x * rate) % self.cloud_span
-            screen.blit(sprite, (round(offset - sprite.get_width()),
-                                 y - round(camera_y * rate)))
+            screen.blit(
+                sprite,
+                (
+                    round(offset - sprite.get_width()),
+                    y - round(camera_y * rate),
+                ),
+            )
         for image, rate, y in self.layers:
             width = image.get_width()
             offset = round(camera_x * rate) % width
@@ -142,7 +205,15 @@ class Scenery:
             floor_y, color = self.valley
             floor_y -= round(camera_y * self.layers[-1][1])
             if floor_y < screen.get_height():
-                screen.fill(color, (0, floor_y, screen.get_width(), screen.get_height() - floor_y))
+                screen.fill(
+                    color,
+                    (
+                        0,
+                        floor_y,
+                        screen.get_width(),
+                        screen.get_height() - floor_y,
+                    ),
+                )
 
     def _route_prop(self, x, rng):
         kind = self.terrain.section_kind_at(x)
@@ -166,7 +237,13 @@ class Scenery:
             else:
                 x = index * spacing + rng.randint(245, 500)
                 image = self.props[rng.randrange(len(self.props))]
-            if image is None or self.terrain.landmark_x(x, margin=image.get_width() // 2) != x:
+            if (
+                image is None
+                or self.terrain.landmark_x(x, margin=image.get_width() // 2)
+                != x
+            ):
                 continue
             y = round(self.terrain.height_at(x)) + 4 - camera_y
-            screen.blit(image, image.get_rect(midbottom=(round(x - camera_x), y)))
+            screen.blit(
+                image, image.get_rect(midbottom=(round(x - camera_x), y))
+            )

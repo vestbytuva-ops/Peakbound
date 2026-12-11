@@ -1,7 +1,6 @@
-"""Felles filstier for spillet, uansett hvilken mappe Python startes fra."""
+"""Finn spillfilene uavhengig av arbeidsmappen."""
 
 from pathlib import Path
-
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
