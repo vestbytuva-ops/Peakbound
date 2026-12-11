@@ -30,7 +30,7 @@ class Button:
 
 
 class UI:
-    def __init__(self, width, height):
+    def __init__(self, width):
         self.center_x = width // 2
         self.fonts = {}
         self.buttons = []
@@ -42,7 +42,7 @@ class UI:
         if self.confirm_sound:
             self.confirm_sound.set_volume(0.25)
         self.instruments = Instruments()
-        self.menu = MainMenu(width, height)
+        self.menu = MainMenu(width)
 
     def reset(self):
         self.buttons.clear()

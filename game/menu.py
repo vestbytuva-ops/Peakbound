@@ -1,6 +1,4 @@
 """Tegn menyer med tekst og rektangler fra Pygame."""
-import pygame as pg
-
 from game import CURRENT_COURSE_VERSION, MODES
 from game.progress import UPGRADE_COSTS, format_currency
 from game.run import post_goal_for
@@ -15,10 +13,8 @@ MUTED = (189, 198, 210)
 
 
 class MainMenu:
-    def __init__(self, width, height):
+    def __init__(self, width):
         self.center_x = width // 2
-        self.shade = pg.Surface((width, height), pg.SRCALPHA)
-        self.shade.fill((*BACKGROUND, 232))
 
     def draw(self, screen, game, ui):
         screen.fill(BACKGROUND)
@@ -127,7 +123,7 @@ class MainMenu:
         self._add(ui, "back", "Tilbake", 602)
 
     def draw_pause(self, screen, ui):
-        screen.blit(self.shade, (0, 0))
+        screen.fill(BACKGROUND)
         ui.text(screen, "Pause", (self.center_x, 152), 52, bold=True, anchor="midtop")
         for index, (action, label) in enumerate((
             ("resume", "Fortsett"), ("restart", "Start på nytt"),

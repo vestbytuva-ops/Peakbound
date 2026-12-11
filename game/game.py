@@ -27,7 +27,7 @@ class Game:
         self.height = height
         self.state = "menu"
         self.progress = ProgressStore(save_path)
-        self.ui = UI(width, height)
+        self.ui = UI(width)
         self.feedback = DriveFeedback()
         self.feedback.sound_enabled = self.progress.effects.sound_enabled
         self.camera = Camera(width, height)
@@ -241,7 +241,7 @@ class Game:
             screen.blit(sprite, sprite.get_rect(center=center))
 
     def draw(self, screen):
-        if self.state in MENU_STATES or self.state == "result":
+        if self.state != "playing":
             self.ui.draw(screen, self)
             return
         camera_x = self.camera.x + self.feedback.camera_offset(self.progress.effects.shake_strength)
