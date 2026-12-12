@@ -28,6 +28,14 @@ Save your PDF in `assets/docs/` with any filename. Select **Documentation** on t
 
 Fuel cans refill your tank. On the current course version, running out of fuel ends the run in every mode.
 
+## Driving the mountains
+
+Start on Mountain Road to practise double jumps. Build up speed before the long climbs on Kilimanjaro. On Mount Everest, slow down before the ice. K2 combines steep passes with both ice and mud.
+
+Each mountain has five stages. When you reach 500, 1,200, 2,500 or 4,000 metres, the next section starts a harder stage. Follow the coin arcs over jumps and look for fuel cans every 95 to 145 metres. To play the latest course after racing an older recording, select **Previous Runs** and **Turn Off Ghost**.
+
+In the garage, point at an upgrade to see its price below the list. You can also use the arrow keys to highlight an affordable upgrade. Click or press Enter to buy it. At 5/5 the upgrade is complete.
+
 ## Goals and rewards
 
 - **Free Drive.** Try to beat your distance record. The run ends if your car stays upside down for 0.75 seconds. The live distance goes down if you roll back. The results show the farthest point you reached.
