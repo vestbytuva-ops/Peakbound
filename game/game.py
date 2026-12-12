@@ -15,8 +15,9 @@ from game.replay import GhostReplay
 from game.run import Run
 from game.scenery import Scenery
 from game.terrain import MOUNTAIN_ROUTE_VERSION, START_WORLD, WORLD_PRICES, Terrain
+from game.test_drive import TestDrive
 from game.ui import UI
-from game.vehicle import VEHICLES, VehicleSprite
+from game.vehicle import VEHICLES, DrivingInput, VehicleSprite
 
 
 FIXED_STEP = 1 / 120
@@ -56,6 +57,7 @@ class Game:
         self.world_to_unlock = None
         self.unlock_error = None
         self.run = None
+        self.test_drive = None
         self.ghost_id = None
         self.ghost = None
         self.ghost_vehicle = None
@@ -116,8 +118,6 @@ class Game:
         self.run = Run(self.terrain, self.world_id, self.mode, self.vehicle_id,
                        self.progress.upgrades_for(self.vehicle_id),
                        on_feedback=self.feedback.emit)
-        if self.run.chase and self.chase_view is None:
-            self.chase_view = ChaseView()
         self.ghost = GhostReplay(record.frames) if record else None
         ghost_id = record.vehicle if record and record.vehicle in VEHICLES else self.vehicle_id
         self.ghost_vehicle = VehicleSprite(ghost_id, course_version) if record else None
@@ -149,6 +149,10 @@ class Game:
     def finish_run(self, reason):
         if self.state not in ("playing", "paused"):
             return False
+        if self.test_drive:
+            self._toggle_test_drive()
+            self.transition("playing")
+            return True
         self.run.reason = reason
         self.pending_save = self.run.elapsed >= 1 or self.run.coins > 0
         saved = self.save_result()
@@ -156,10 +160,23 @@ class Game:
         return saved
 
     def request_quit(self):
+        if self.test_drive:
+            self._toggle_test_drive()
         if (self.state in ("playing", "paused")
                 and not self.finish_run("Run ended")):
             return
         self.running = False
+
+    def _toggle_test_drive(self):
+        self.feedback.reset()
+        self.accumulator = 0.0
+        if self.test_drive:
+            self.run = self.test_drive.original
+            self.camera.x, self.camera.y = self.test_drive.camera_position
+            self.test_drive = None
+        else:
+            self.test_drive = TestDrive(self.run, self.camera)
+            self.run = self.test_drive.copy_run()
 
     def action(self, action):
         if action == "quit":
@@ -174,7 +191,12 @@ class Game:
             self.ghost_id = self.last_record.id
             self.start_run()
         elif action == "restart":
-            if self.finish_run("Run restarted"):
+            if self.test_drive:
+                self.feedback.reset()
+                self.camera.x, self.camera.y = self.test_drive.camera_position
+                self.run = self.test_drive.copy_run()
+                self.transition("playing")
+            elif self.finish_run("Run restarted"):
                 self.start_run()
         elif action == "resume":
             self.transition("playing")
@@ -237,6 +259,12 @@ class Game:
             self.transition("paused")
             return
         if event.type == pg.KEYDOWN:
+            if event.key == pg.K_F1 and self.state == "playing":
+                self._toggle_test_drive()
+                return
+            if self.test_drive and self.state == "playing" and pg.K_F2 <= event.key <= pg.K_F9:
+                self.test_drive.handle(event.key, self.run, self.camera)
+                return
             if event.key == pg.K_ESCAPE:
                 self.action(ESCAPE_ACTIONS.get(self.state, "back"))
                 return
@@ -253,6 +281,15 @@ class Game:
     def update(self, dt, keys):
         if self.state != "playing":
             return
+        if self.test_drive:
+            if self.run.reason:
+                self.feedback.stop_engine()
+                return
+            if self.test_drive.waiting:
+                controls = DrivingInput.from_keys(keys)
+                if not (controls.pedal_down or controls.tilt):
+                    return
+                self.test_drive.waiting = False
         dt = max(0, min(dt, 0.05))
         self.feedback.update(dt)
         # Keep the physics step fixed even when the frame rate varies.
@@ -261,7 +298,8 @@ class Game:
             self.run.step(FIXED_STEP, keys)
             self.accumulator -= FIXED_STEP
             if self.run.reason:
-                self.finish_run(self.run.reason)
+                if not self.test_drive:
+                    self.finish_run(self.run.reason)
                 break
         self.camera.update(dt, self.run.vehicle.x, self.run.vehicle.y,
                            follow_valleys=self.terrain.course_version >= MOUNTAIN_ROUTE_VERSION)
@@ -294,6 +332,8 @@ class Game:
         self.terrain.draw(screen, camera_x, camera_y)
         self._draw_pickups(screen, camera_x, camera_y)
         if self.run.chase:
+            if self.chase_view is None:
+                self.chase_view = ChaseView()
             self.chase_view.draw(
                 screen, self.run.chase, self.terrain, camera_x,
                 self.run.elapsed, camera_y,
@@ -319,3 +359,5 @@ class Game:
                 screen.blit(sprite, sprite.get_rect(center=center))
         self.feedback.draw(screen, camera_x, camera_y)
         self.ui.draw(screen, self)
+        if self.test_drive:
+            self.test_drive.draw(screen, self.run, self.ui.text, camera_x, camera_y)

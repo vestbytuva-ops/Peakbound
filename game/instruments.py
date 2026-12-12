@@ -100,7 +100,7 @@ class Instruments:
             if run.elapsed < run.gift_lost_until:
                 self._readout(screen, text, "Gift lost",
                               (tank_x + 70, coins_y + 39), 19, RED)
-        elif run.chase:
+        elif run.chase and run.chase.size:
             lead = run.chase.gap(run.vehicle.x) / PIXELS_PER_METRE
             color = RED if lead <= 3 else GOLD if lead <= 5 else PAPER
             self._readout(screen, text, f"Lead: {lead:.1f} m",

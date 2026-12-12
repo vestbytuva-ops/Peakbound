@@ -267,8 +267,12 @@ class Run:
             self.flip_reward = FLIP_REWARD * count
             self.coins += self.flip_reward
             self.flip_reward_until = self.elapsed + 1.2
+        self.reset_flips()
+
+    def reset_flips(self):
         self._jump_flips.clear()
         self._landing_deadline = 0.0
+        self._flip_rotation = 0.0
 
     def _update_landing(self, dt):
         car = self.vehicle
@@ -284,14 +288,19 @@ class Run:
             self.on_feedback("landing", wheel_x, self.terrain.height_at(wheel_x), strength)
         return landed and car.landing_impact >= HARD_LANDING
 
-    def _update_post(self, dt, hard_landing):
-        car = self.vehicle
-        lost_gift = self.cargo.update(dt, car) if self.cargo else hard_landing
-        if lost_gift:
+    def lose_gift(self):
+        if self.gifts_left:
             self.gifts_left -= 1
             self.gift_lost_until = self.elapsed + 1.5
             if self.gifts_left == 0:
                 self._stop("All gifts lost")
+
+    def _update_post(self, dt, hard_landing):
+        car = self.vehicle
+        lost_gift = self.cargo.update(dt, car) if self.cargo else hard_landing
+        if lost_gift:
+            self.lose_gift()
+            if self.reason:
                 return
         for x in self.nearby_posts(car.x - 36, car.x + 36):
             # Count each cabin once, even if the car rolls back past it.
