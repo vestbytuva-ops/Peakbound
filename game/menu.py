@@ -2,7 +2,7 @@
 from game import CURRENT_COURSE_VERSION, MODES
 from game.progress import UPGRADE_COSTS, format_currency
 from game.run import FUEL_END_VERSION
-from game.terrain import WORLD_PRICES, WORLDS
+from game.terrain import ROADSIDE_VERSION, WORLD_PRICES, WORLDS
 from game.vehicle import VEHICLES
 
 
@@ -76,15 +76,20 @@ class MainMenu:
         self._add(ui, "garage", f"Garage: {car}", 378, x=right)
         self._add(ui, "history", "Previous Runs", 442, x=right)
         record = game._selected_record()
+        version = record.course_version if record else CURRENT_COURSE_VERSION
         if game.mode == "post":
             objective = "Drive as far as you can. Pass cabins with at least one gift on board."
+        elif game.mode == "escape" and version >= ROADSIDE_VERSION:
+            objective = "Outrun the pack. Pass guards quickly or jump over them."
         elif game.mode == "escape":
             objective = "Outrun the skeletons and keep your car on its wheels."
         else:
             objective = (
                 "Drive as far as you can. Staying upside down ends the run."
             )
-        if record is None or record.course_version >= FUEL_END_VERSION:
+        if version >= ROADSIDE_VERSION:
+            objective += " Coast to a can if you run out of fuel."
+        elif version >= FUEL_END_VERSION:
             objective += " An empty tank ends the run."
         ui.text(screen, objective, (self.center_x, 525), 20, MUTED, anchor="center")
         start = "Race the Ghost" if record else "Start Driving"

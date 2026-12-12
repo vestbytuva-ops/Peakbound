@@ -28,13 +28,13 @@ Save your PDF in `assets/docs/` with any filename. Select **Documentation** on t
 | Restart the run | R |
 | Navigate menus | Click, or use the arrow keys and press Enter |
 
-Fuel cans refill your tank. On the current course version, running out of fuel ends the run in every mode.
+If the tank empties, you can still coast, brake and tilt in the air. Roll into a fuel can to restart the engine. The run ends when you have been almost stationary for two seconds and cannot coast to a can. The start line stops you from reversing below zero metres.
 
 ## Driving the mountains
 
 Start on Mountain Road to practise double jumps. Build up speed before the long climbs on Kilimanjaro. On Mount Everest, slow down before the ice. K2 combines steep passes with both ice and mud.
 
-Each mountain has five stages. When you reach 500, 1,200, 2,500 or 4,000 metres, the next section starts a harder stage. Follow the coin arcs over jumps and look for fuel cans every 95 to 145 metres. To play the latest course after racing an older recording, select **Previous Runs** and **Turn Off Ghost**.
+Each mountain has five stages. When you reach 500, 1,200, 2,500 or 4,000 metres, the next section starts a harder stage. Follow the coin arcs over jumps. Fuel cans normally appear every 95 to 145 metres. Extra cans shorten the gaps to 40 to 80 metres on the steepest stretches.
 
 In the garage, point at an upgrade to see its price below the list. You can also use the arrow keys to highlight an affordable upgrade. Click or press Enter to buy it. At 5/5 the upgrade is complete.
 
@@ -42,10 +42,26 @@ In the garage, point at an upgrade to see its price below the list. You can also
 
 - **Free Drive.** Try to beat your distance record. The run ends if your car stays upside down for 0.75 seconds. The live distance goes down if you roll back. The results show the farthest point you reached.
 - **Mountain Mail.** Drive as far as you can while keeping at least one gift on board. Pass a cabin close to the ground to make a delivery. Each cabin counts once. There is no delivery limit. Distance decides the record, with deliveries breaking ties. Losing both gifts ends the run. If you roll over, the car is put back on its wheels.
-- **Escape.** Watch **Lead** to see how many metres you have left before the skeletons catch you. It turns gold at 5 metres and red at 3. The pack gets faster over the first 45 seconds and sprints when you pull ahead. Hills and mud slow it down. Keep your speed through landings and stay off your roof.
+- **Escape.** Watch **Lead** to see how close the pack is behind you. It turns gold at 5 metres and red at 3. The pack speeds up for 45 seconds and sprints when you pull ahead. Hills and mud slow it down. More skeletons wait or patrol near landings as you climb. A gold exclamation mark means a guard has spotted you. Pass quickly or jump over it before it can grab you. A red mark means it can catch you on contact. Staying upside down also ends the run.
 
 In Mountain Mail, a gift can fall off if it hits the edge of the cargo bed at speed or the car lands hard after a jump. A softer landing can also knock a gift loose if it has already slid toward the edge or the car is spinning quickly. After one gift falls, the other stays on for at least half a second.
 
 A coin pickup gives you **5 peaks**. Land a frontflip or backflip on your wheels to earn **10 peaks** per turn. A double flip earns **20 peaks**. If one wheel touches first, you have just over half a second to steady the car.
 
-In **Previous Runs**, you can race a ghost on its original course. Older Escape recordings keep their original chase speed. You can keep driving after the recording ends.
+In **Previous Runs**, you can race a ghost on its original course. Older recordings keep their original fuel and chase rules. You can keep driving after the recording ends. Select **Turn Off Ghost** to play the latest course.
+
+## Test drive
+
+Press **F1** while driving to try a copy of your run. Press **F1** again to resume the original. **R** resets the copy, even after a catch. Test drives do not change your balance, records or saved replays.
+
+| Key | Action |
+| --- | --- |
+| F2 | Place a guard ready to grab the car just ahead in Free Drive or Escape. |
+| F3 | Clear the pack and guards for this test. You can still use F2. |
+| F4 | Toggle the car and guard hitboxes and the red line where the pack catches you. |
+| F5 / F6 | Almost empty the tank or fill it. |
+| F7 | Start rolling six metres before the nearest uncollected fuel can. |
+| F8 | Return to the start line. |
+| F9 | Lose one gift in Mountain Mail. |
+
+To test coasting in Free Drive, press **F5** and then **F7** without accelerating. To test a stranded car, press **F8** and **F5** and wait. In Escape, use **F3** first to keep the pack from ending the test early.
