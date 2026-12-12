@@ -11,6 +11,9 @@ from game.vehicle import DrivingInput, Vehicle
 
 SECTOR_WIDTH = 2400
 STEEP_GRADE = 1.2
+PICKUP_REACH = 54
+STOP_SPEED = 0.25 * PIXELS_PER_METRE
+STOP_DELAY = 2.0
 COIN_VALUE = 5
 FLIP_REWARD = 10
 FLIP_LANDING_TIME = 0.55
@@ -51,6 +54,7 @@ class Run:
         self.vehicle.snap_to_ground(terrain)
         self.capacity = 60 + 12 * upgrades.get("tank", 0)
         self.fuel = self.capacity
+        self.stopped_time = 0.0
         self.pedal_down = False
         self.throttle = 0
         self.distance = 0.0
@@ -80,7 +84,7 @@ class Run:
 
     @property
     def current_distance(self):
-        return (self.vehicle.x - START_X) / PIXELS_PER_METRE
+        return max(0.0, (self.vehicle.x - START_X) / PIXELS_PER_METRE)
 
     @property
     def engine_running(self):
@@ -171,7 +175,7 @@ class Run:
     def _collect(self):
         car = self.vehicle
         # Allow pickup on both a low landing and a slow drive past.
-        for item in list(self.nearby_pickups(car.x - 54, car.x + 54)):
+        for item in list(self.nearby_pickups(car.x - PICKUP_REACH, car.x + PICKUP_REACH)):
             if abs(item.y - (car.y - 10)) <= 35:
                 self.collected.add((item.kind, item.x))
                 if item.kind == "coin":
@@ -185,6 +189,41 @@ class Run:
                         self.refuel_until = self.elapsed + 1.5
                 if self.on_feedback and amount > 0:
                     self.on_feedback(item.kind, item.x, item.y, amount)
+
+    def _check_fuel(self, dt):
+        """Allow a car with an empty tank to coast all the way to a fuel can."""
+        version = self.terrain.course_version
+        if self.fuel > 0 or version < FUEL_END_VERSION:
+            self.stopped_time = 0.0
+            return
+        if version < ROADSIDE_VERSION:
+            self._stop(OUT_OF_FUEL)
+            return
+
+        car = self.vehicle
+        if not (car.grounded or car.body_contact) or car.velocity.length() >= STOP_SPEED:
+            self.stopped_time = 0.0
+            return
+        self.stopped_time += dt
+        if self.stopped_time >= STOP_DELAY - 1e-9 and not self._can_reach_fuel():
+            self._stop(OUT_OF_FUEL)
+
+    def _can_reach_fuel(self):
+        car = self.vehicle
+        if abs(car.speed) <= 0.1:
+            return False
+        # With exponential rolling drag, speed / drag is the remaining coast
+        # distance on level ground. Check both directions, including rollback.
+        surface = self.terrain.surface_at(car.x)
+        drag = car.SURFACE_DRAG.get(surface, car.ROLLING_DRAG)
+        coast = abs(car.speed) / drag
+        if car.speed * self.terrain.slope_at(car.x) > 0:
+            # Gravity can keep a slow car moving downhill past the flat-road limit.
+            coast = max(coast, 6 * PIXELS_PER_METRE)
+        reach = PICKUP_REACH + coast
+        nearby = self.nearby_pickups(car.x - reach, car.x + reach)
+        return any(item.kind == "fuel" and (item.x - car.x) * car.speed > 0
+                   for item in nearby)
 
     def _track_air_turn(self, previous_angle):
         if not self.airtime:
@@ -305,6 +344,5 @@ class Run:
         if self.chase and self.chase.update(dt, self.elapsed, car.x, self.distance):
             self._stop(CAUGHT)
         # Count fuel pickups and deliveries before checking the tank.
-        if (not self.reason and self.fuel == 0
-                and self.terrain.course_version >= FUEL_END_VERSION):
-            self._stop(OUT_OF_FUEL)
+        if not self.reason:
+            self._check_fuel(dt)

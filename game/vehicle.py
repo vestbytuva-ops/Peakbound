@@ -6,6 +6,7 @@ import pygame as pg
 
 from game import CURRENT_COURSE_VERSION, speeds
 from game.paths import ASSETS
+from game.terrain import ROADSIDE_VERSION, START_X
 
 
 @dataclass(frozen=True)
@@ -163,6 +164,7 @@ class Vehicle(VehicleSprite):
         self.improved_physics = course_version >= 9
         self.landing_physics = course_version >= 11
         self.steep_slopes = course_version >= 14
+        self.start_barrier = course_version >= ROADSIDE_VERSION
         self.tumbling = False
         self.wheel_support = pg.Vector2()
         self.wheel_impulses = [0.0, 0.0]
@@ -356,6 +358,9 @@ class Vehicle(VehicleSprite):
 
         self.x += self.velocity.x * dt
         self.y += self.velocity.y * dt
+        if self.start_barrier and self.x < START_X:
+            self.x = START_X
+            self.velocity.x = max(0.0, self.velocity.x)
         self.angle += self.angular_velocity * dt
         self.grounded = self._resolve_contacts(terrain)
 
