@@ -4,7 +4,6 @@ from game.paths import ASSETS
 from game.progress import format_currency
 from game.run import GIFT_CAPACITY, PIXELS_PER_METRE
 
-
 MAX_SPEED = 120
 PAPER = (246, 241, 222)
 GREEN = (181, 226, 146)

@@ -135,4 +135,5 @@ class TestDrive:
             text(screen, label, (x + 33, y), 17)
         if run.reason or self.waiting:
             message = run.reason or "Press a control to begin"
-            text(screen, message, (30, bottom - 5), 17, (247, 126, 109) if run.reason else gold, True)
+            color = (247, 126, 109) if run.reason else gold
+            text(screen, message, (30, bottom - 5), 17, color, True)

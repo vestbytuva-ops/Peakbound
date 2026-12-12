@@ -5,7 +5,6 @@ import pygame as pg
 
 from game.paths import ASSETS
 
-
 ENGINE_LAYERS = ("engine", "engine-drive", "engine-rev")
 COIN_NOTES = ("coin", "coin-mid", "coin-high")
 EFFECT_VOLUMES = {

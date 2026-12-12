@@ -5,7 +5,6 @@ import pygame as pg
 from game.paths import ASSETS
 from game.terrain import MOUNTAIN_STAGES, PIXELS_PER_METRE, START_WORLD
 
-
 ASSET_DIR = ASSETS / "scenery"
 PROP_GRID = 188
 PROP_DENSITY = {
@@ -84,11 +83,11 @@ class Scenery:
         if self.world.id == "everest":
             self.clouds = [(load_sprite("cloud.png", 42), 205, 94, 0.07),
                            (load_sprite("cloud.png", 27), 925, 68, 0.045)]
-            self.props = [load_sprite("seasons-winter-tree.png", 119), load_sprite("action-rock.png", 28),
-                          load_sprite("seasons-winter-tree.png", 83)]
+            tree, rock = "seasons-winter-tree.png", "action-rock.png"
+            self.props = [load_sprite(tree, 119), load_sprite(rock, 28), load_sprite(tree, 83)]
         else:
-            self.props = [load_sprite("seasons-autumn-tree.png", 115), load_sprite("rock-small.png", 24),
-                          load_sprite("seasons-autumn-tree.png", 78)]
+            tree, rock = "seasons-autumn-tree.png", "rock-small.png"
+            self.props = [load_sprite(tree, 115), load_sprite(rock, 24), load_sprite(tree, 78)]
 
     def _use_k2_scenery(self, width, height):
         sky = pg.image.load(ASSET_DIR / "sky-bg-northpole.png").convert()
@@ -109,8 +108,8 @@ class Scenery:
         foothills, self.valley = _panorama("northpole-bg.png", round(width * 1.02), 0.215,
                                           round(height * 0.44), (106, 130, 165))
         self.layers.extend((ridge, foothills))
-        self.props = [load_sprite("action-rock.png", 34), load_sprite("action-rock.png", 49),
-                      load_sprite("seasons-winter-tree.png", 70), load_sprite("seasons-winter-tree.png", 94)]
+        self.props = [load_sprite("action-rock.png", size) for size in (34, 49)]
+        self.props.extend(load_sprite("seasons-winter-tree.png", size) for size in (70, 94))
 
     def _use_mountain_road_scenery(self, width, height):
         sky = pg.image.load(ASSET_DIR / "super-countryside-day-sky.png").convert()
@@ -120,7 +119,8 @@ class Scenery:
         self.sky_left = (width - sky_width) // 2
         cloud = load_sprite("sky-cloud.png", 44)
         cloud.set_alpha(205)
-        self.clouds = [(cloud, x, y, 0.07) for x, y in ((230, 55), (710, 110), (1185, 59), (1490, 142))]
+        positions = ((230, 55), (710, 110), (1185, 59), (1490, 142))
+        self.clouds = [(cloud, x, y, 0.07) for x, y in positions]
         for name, rate, y, scale, opacity in (
             ("super-countryside-day-parallax2.png", 0.15, 0.18, 0.86, 229),
             ("super-countryside-day-parallax.png", 0.29, 0.19, 1.0, 203),

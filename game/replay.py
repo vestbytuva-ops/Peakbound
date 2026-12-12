@@ -3,7 +3,6 @@
 import math
 from bisect import bisect_right
 
-
 MAX_FRAMES = 5000
 
 

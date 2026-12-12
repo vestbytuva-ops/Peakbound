@@ -10,7 +10,6 @@ from game import speeds
 from game.paths import ASSETS
 from game.terrain import PIXELS_PER_METRE
 
-
 STARTING_GAP = 350
 CATCH_DISTANCE = 42
 SPRINT_GAP = 5 * PIXELS_PER_METRE
@@ -81,7 +80,8 @@ def _skeleton_parts():
             image = pg.transform.rotate(atlas.subsurface((x, y, height, width)), 90)
         else:
             image = atlas.subsurface((x, y, width, height))
-        parts[name.removeprefix("skeleton-").removesuffix(".png")] = pg.transform.smoothscale_by(image, 0.23)
+        key = name.removeprefix("skeleton-").removesuffix(".png")
+        parts[key] = pg.transform.smoothscale_by(image, 0.23)
     return parts
 
 
@@ -110,7 +110,8 @@ def _skeleton_frame(parts, phase):
         if side == 1:
             _draw_bone(canvas, parts["body"], shoulder, 14)
             head = parts["head"]
-            canvas.blit(head, head.get_rect(midbottom=(round(shoulder.x + 5), round(shoulder.y + 3))))
+            neck = round(shoulder.x + 5), round(shoulder.y + 3)
+            canvas.blit(head, head.get_rect(midbottom=neck))
         arm_angle = 8 + 33 * stride * side
         elbow = _draw_bone(canvas, parts["arm"], shoulder + (0, 3), arm_angle)
         _draw_bone(canvas, parts["hand"], elbow, arm_angle - 59)
@@ -121,7 +122,7 @@ def _skeleton_frame(parts, phase):
 class ChaseView:
     def __init__(self):
         parts = _skeleton_parts()
-        self.frames = [_skeleton_frame(parts, frame * tau / FRAME_COUNT) for frame in range(FRAME_COUNT)]
+        self.frames = [_skeleton_frame(parts, i * tau / FRAME_COUNT) for i in range(FRAME_COUNT)]
         self.guard = pg.transform.flip(self.frames[0], True, False)
 
     def draw(self, screen, chase, terrain, camera_x, elapsed, camera_y=0):

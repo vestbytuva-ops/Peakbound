@@ -1,11 +1,11 @@
 """Build mountain courses and sample the road under the car."""
 
+import math
+import random
 from bisect import bisect_right
 from collections import OrderedDict
 from dataclasses import dataclass
 from functools import lru_cache
-import math
-import random
 
 import pygame as pg
 
@@ -93,14 +93,22 @@ MOUNTAIN_PROFILES = {
 
 # Each mountain has its own mix of recovery sections and challenges.
 MOUNTAIN_SECTIONS = {
-    START_WORLD: (("woods", "valley", "speed", "rolls", "mud_valley", "stones", "broken_rhythm"),
-                  ("foothills", "double_jump", "terrace", "long_climb", "jump", "climb", "staircase")),
-    "kilimanjaro": (("valley", "rolls", "mud_valley", "speed", "rock_garden", "mud", "stones"),
-                    ("climb", "staircase", "long_climb", "terrace", "double_jump", "ridge", "peak")),
-    "everest": (("rolls", "ice", "frozen_descent", "valley", "stones", "speed", "broken_rhythm"),
-                ("snow_ridge", "ridge", "double_jump", "peak", "jump", "climb", "drop")),
-    "k2": (("stones", "ice", "mud_valley", "rock_garden", "frozen_descent", "rolls", "broken_rhythm"),
-           ("ridge", "drop", "staircase", "double_jump", "climb", "peak", "jump")),
+    START_WORLD: (
+        ("woods", "valley", "speed", "rolls", "mud_valley", "stones", "broken_rhythm"),
+        ("foothills", "double_jump", "terrace", "long_climb", "jump", "climb", "staircase"),
+    ),
+    "kilimanjaro": (
+        ("valley", "rolls", "mud_valley", "speed", "rock_garden", "mud", "stones"),
+        ("climb", "staircase", "long_climb", "terrace", "double_jump", "ridge", "peak"),
+    ),
+    "everest": (
+        ("rolls", "ice", "frozen_descent", "valley", "stones", "speed", "broken_rhythm"),
+        ("snow_ridge", "ridge", "double_jump", "peak", "jump", "climb", "drop"),
+    ),
+    "k2": (
+        ("stones", "ice", "mud_valley", "rock_garden", "frozen_descent", "rolls", "broken_rhythm"),
+        ("ridge", "drop", "staircase", "double_jump", "climb", "peak", "jump"),
+    ),
 }
 
 
@@ -436,9 +444,9 @@ class Terrain:
         self._chunks = OrderedDict()
         ground, edge, self.edge_y = GROUND_ART[world_id]
         self.ground = pg.image.load(STAGES / ground).convert()
-        self.edges = _edge_variants(pg.image.load(STAGES / edge).convert_alpha(),
-                                    pg.image.load(STAGES / "terrain-cave-surface.png").convert_alpha(),
-                                    self.edge_y)
+        surface = pg.image.load(STAGES / edge).convert_alpha()
+        rock = pg.image.load(STAGES / "terrain-cave-surface.png").convert_alpha()
+        self.edges = _edge_variants(surface, rock, self.edge_y)
         self.plank = pg.image.load(STAGES / "BridgeWoodBlock.png").convert_alpha()
         self.weather_art = {
             surface: (pg.image.load(STAGES / ground).convert(),
@@ -509,8 +517,8 @@ class Terrain:
                 spans.add(span)
                 y = span.ravine_floor(world_x)
                 # Show rock on steep walls to avoid stretching the road.
-                steep_wall = abs(span.ravine_floor(world_x + 1) - span.ravine_floor(world_x - 1)) > 2
-                rim = None if steep_wall else EDGE_STEPS
+                rise = span.ravine_floor(world_x + 1) - span.ravine_floor(world_x - 1)
+                rim = None if abs(rise) > 2 else EDGE_STEPS
             else:
                 y, _, rough = _road_sample(self.world.id, world_x)
                 rim = round(EDGE_STEPS * max(0.0, min(1.0, (rough - 0.15) * 1.5)))

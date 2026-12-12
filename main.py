@@ -1,7 +1,5 @@
 import pygame as pg
-
 from game.game import Game
-
 
 WIDTH = 1280
 HEIGHT = 720
@@ -13,6 +11,7 @@ def fit_viewport(size):
 
 
 def game_event(event, viewport):
+    """Map mouse input back to game coordinates after a window resize."""
     if event.type not in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP):
         return event
     x, y = event.pos
@@ -45,8 +44,8 @@ def main():
             frame = screen
             if viewport.size != screen.get_size():
                 # Keep the driving sprites sharp and the menu text legible at smaller sizes.
-                resize = pg.transform.scale if game.state == "playing" else pg.transform.smoothscale
-                frame = resize(screen, viewport.size)
+                scale = pg.transform.scale if game.state == "playing" else pg.transform.smoothscale
+                frame = scale(screen, viewport.size)
             window.blit(frame, viewport)
             pg.display.flip()
     finally:
