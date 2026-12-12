@@ -18,11 +18,11 @@ MUTED = (189, 198, 210)
 
 
 class MainMenu:
+    """Build the selected page using the same controls as the pause menu."""
+
     def __init__(self, width):
         self.center_x = width // 2
-
-    def draw(self, screen, game, ui):
-        pages = {
+        self.pages = {
             "menu": ("Peakbound", self._home, 80, 72),
             "route": ("Play", self._route, 48, 72),
             WORLD_UNLOCK_STATE: ("Unlock Mountain", self._unlock_world, 48, 72),
@@ -31,7 +31,9 @@ class MainMenu:
             "settings": ("Settings", self._settings, 48, 72),
             "paused": ("Pause", self._pause, 52, 152),
         }
-        title, page, size, y = pages[game.state]
+
+    def draw(self, screen, game, ui):
+        title, page, size, y = self.pages[game.state]
         ui.text(screen, title, (self.center_x, y), size, bold=True, anchor="midtop")
         page(screen, game, ui)
 

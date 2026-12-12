@@ -96,6 +96,8 @@ class Game:
         self.camera.x = self.camera.y = 0.0
 
     def selected_record(self):
+        if not self.ghost_id:
+            return None
         return next((record for record in self.progress.records(self.world_id, self.mode)
                      if record.id == self.ghost_id and record.frames), None)
 
@@ -121,6 +123,7 @@ class Game:
         self.transition("playing")
 
     def save_result(self):
+        """Keep a failed save pending until the player retries or discards the run."""
         if not self.pending_save:
             return True
         run = self.run
@@ -158,6 +161,7 @@ class Game:
             self.running = False
 
     def _toggle_test_drive(self):
+        """Switch between the original run and a temporary, playable copy."""
         self.feedback.reset()
         self.accumulator = 0.0
         if self.test_drive:

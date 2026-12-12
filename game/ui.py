@@ -21,6 +21,12 @@ RESULT_TITLES = {CAUGHT: "Caught by Skeletons", OUT_OF_FUEL: OUT_OF_FUEL}
 NAVIGATION_KEYS = {pg.K_UP: -1, pg.K_LEFT: -1, pg.K_DOWN: 1, pg.K_RIGHT: 1, pg.K_TAB: 1}
 
 
+@lru_cache(maxsize=320)
+def _render(font, value, color):
+    """Reuse labels without keeping the whole menu in the cache."""
+    return font.render(value, True, color)
+
+
 @dataclass
 class Button:
     action: str
@@ -31,8 +37,11 @@ class Button:
 
 
 class UI:
+    """Draw menus and instruments and keep keyboard and mouse focus in sync."""
+
     def __init__(self, width):
         self.center_x = width // 2
+        self.fonts = {}
         self.reset()
         self.confirm_sound = pg.mixer.Sound(MENU_CONFIRM) if pg.mixer.get_init() else None
         if self.confirm_sound:
@@ -107,13 +116,11 @@ class UI:
                     return target
         return None
 
-    @lru_cache(maxsize=32)
-    def _font(self, size, bold):
-        return pg.font.SysFont("segoeui,arial", size, bold=bold)
-
-    @lru_cache(maxsize=320)
     def _label(self, value, size, color, bold):
-        return self._font(size, bold).render(value, True, color)
+        key = size, bold
+        if key not in self.fonts:
+            self.fonts[key] = pg.font.SysFont("segoeui,arial", size, bold=bold)
+        return _render(self.fonts[key], value, color)
 
     def text(self, screen, value, pos, size=22, color=PAPER, bold=False, anchor="topleft"):
         image = self._label(str(value), size, color, bold)
