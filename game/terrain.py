@@ -9,7 +9,6 @@ import random
 
 import pygame as pg
 
-from game import CURRENT_COURSE_VERSION
 from game.paths import ASSETS
 
 STAGES = ASSETS / "stages"
@@ -18,8 +17,6 @@ PLANK_WIDTH = 64
 BRIDGE_APPROACH = 160
 CHALLENGES_PER_BRIDGE = 4
 EDGE_STEPS = 24
-MOUNTAIN_ROUTE_VERSION = 19
-ROADSIDE_VERSION = 21
 START_X = 150
 PIXELS_PER_METRE = 20
 START_WORLD = "mountain_road"
@@ -433,8 +430,6 @@ def _edge_variants(edge, rock, anchor):
 
 class Terrain:
     """Draw cached road chunks and expose the same geometry to the car."""
-
-    course_version = CURRENT_COURSE_VERSION
 
     def __init__(self, world_id=START_WORLD):
         self.world = WORLDS[world_id]

@@ -2,10 +2,10 @@ from dataclasses import dataclass
 from math import atan, copysign, cos, radians, remainder, tau
 import random
 
-from game.cargo import BOUNCING_GIFTS_VERSION, Cargo, LegacyCargo
+from game.cargo import Cargo
 from game.chase import Chase
 from game.replay import ReplayRecorder
-from game.terrain import MOUNTAIN_ROUTE_VERSION, PIXELS_PER_METRE, ROADSIDE_VERSION, START_X
+from game.terrain import PIXELS_PER_METRE, START_X
 from game.vehicle import DrivingInput, Vehicle
 
 
@@ -20,12 +20,10 @@ FLIP_LANDING_TIME = 0.55
 FLIP_LANDING_MARGIN = radians(20)
 POST_SPACING = 2100
 GIFT_CAPACITY = 2
-HARD_LANDING = 195
+FULL_LANDING_EFFECT = 390
 MIN_LANDING_AIRTIME = 0.12
 MIN_LANDING_IMPACT = 70  # Speed toward the ground in pixels per second.
 ROLLOVER_DELAY = 0.75
-FUEL_LIMIT_VERSION = 17
-FUEL_END_VERSION = 18
 OUT_OF_FUEL = "Out of Fuel"
 CAUGHT = "The skeletons caught you"
 
@@ -47,10 +45,7 @@ class Run:
         self.mode = mode
         self.vehicle_id = vehicle_id
         self.on_feedback = on_feedback
-        self.vehicle = Vehicle(
-            START_X, terrain.height_at(START_X), vehicle_id, upgrades,
-            course_version=terrain.course_version,
-        )
+        self.vehicle = Vehicle(START_X, terrain.height_at(START_X), vehicle_id, upgrades)
         self.vehicle.snap_to_ground(terrain)
         self.capacity = 60 + 12 * upgrades.get("tank", 0)
         self.fuel = self.capacity
@@ -89,33 +84,19 @@ class Run:
     @property
     def engine_running(self):
         """Return whether the engine can provide power on this run."""
-        return self.fuel > 0 or (
-            self.terrain.course_version < FUEL_LIMIT_VERSION
-        )
+        return self.fuel > 0
 
     @property
     def deliveries(self):
         return len(self.delivered_posts)
 
-    def _spawn_sector(self, sector):
-        base = sector * SECTOR_WIDTH
-        if self.terrain.course_version >= MOUNTAIN_ROUTE_VERSION:
-            return self._mountain_pickups(base)
-        items = []
-        for start in (490, 1080, 1900):
-            for gap in (0, 68, 136):
-                x = base + start + gap
-                items.append(Pickup("coin", x, self.terrain.height_at(x) - 37))
-        fuel_x = base + 1580
-        items.append(Pickup("fuel", fuel_x, self.terrain.height_at(fuel_x) - 27))
-        return items
-
     def _fuel_stop(self, base, rng):
         candidates = (base + rng.randint(1250, 1750) for _ in range(7))
         return min(candidates, key=lambda x: abs(self.terrain.slope_at(x)))
 
-    def _mountain_pickups(self, base):
-        """Keep the same coins and fuel stops on every visit to a sector."""
+    def _spawn_sector(self, sector):
+        """Use a local seed so a return visit gives the same coins and fuel stops."""
+        base = sector * SECTOR_WIDTH
         road = self.terrain
         rng = random.Random(road.world.seed + base)
         fuel = self._fuel_stop(base, rng)
@@ -138,7 +119,7 @@ class Run:
                 x = center + round((t - 0.5) * (count - 1) * spacing)
                 lift = 88 * t * (1 - t) if crest else 0
                 items.append(Pickup("coin", x, road.height_at(x) - 37 - lift))
-        if base and road.course_version >= ROADSIDE_VERSION:
+        if base:
             # Check the whole gap, including the part in the previous sector.
             previous = base - SECTOR_WIDTH
             start = self._fuel_stop(previous, random.Random(road.world.seed + previous))
@@ -192,14 +173,9 @@ class Run:
 
     def _check_fuel(self, dt):
         """Allow a car with an empty tank to coast all the way to a fuel can."""
-        version = self.terrain.course_version
-        if self.fuel > 0 or version < FUEL_END_VERSION:
+        if self.fuel > 0:
             self.stopped_time = 0.0
             return
-        if version < ROADSIDE_VERSION:
-            self._stop(OUT_OF_FUEL)
-            return
-
         car = self.vehicle
         if not (car.grounded or car.body_contact) or car.velocity.length() >= STOP_SPEED:
             self.stopped_time = 0.0
@@ -278,37 +254,30 @@ class Run:
         car = self.vehicle
         if not car.grounded:
             self.airtime += dt
-            return False
+            return
         landed = self.airtime > MIN_LANDING_AIRTIME
         self.airtime = 0.0
         if landed and self.on_feedback and car.landing_impact >= MIN_LANDING_IMPACT:
             # Use the closest wheel when one wheel touches down first.
             wheel_x, _ = min(car.wheels, key=lambda wheel: self.terrain.height_at(wheel[0]) - wheel[1])
-            strength = min(1.0, car.landing_impact / (2 * HARD_LANDING))
+            strength = min(1.0, car.landing_impact / FULL_LANDING_EFFECT)
             self.on_feedback("landing", wheel_x, self.terrain.height_at(wheel_x), strength)
-        return landed and car.landing_impact >= HARD_LANDING
 
     def reset_cargo(self):
-        """Place the remaining gifts on the bed using this run's rules."""
-        self.cargo = None
-        if self.gifts_left and self.terrain.course_version >= BOUNCING_GIFTS_VERSION:
-            self.cargo = Cargo(self.gifts_left, self.terrain)
-        elif self.gifts_left and self.terrain.course_version >= 4:
-            self.cargo = LegacyCargo()
+        self.cargo = Cargo(self.gifts_left, self.terrain) if self.gifts_left else None
 
     def lose_gift(self):
-        if self.gifts_left:
-            self.gifts_left -= 1
-            self.gift_lost_until = self.elapsed + 1.5
-            if self.gifts_left == 0:
-                self._stop("All gifts lost")
-            elif isinstance(self.cargo, Cargo):
-                self.reset_cargo()
+        if not self.gifts_left:
+            return
+        self.gifts_left -= 1
+        self.gift_lost_until = self.elapsed + 1.5
+        self.reset_cargo()
+        if not self.gifts_left:
+            self._stop("All gifts lost")
 
-    def _update_post(self, dt, hard_landing):
+    def _update_post(self, dt):
         car = self.vehicle
-        lost_gift = self.cargo.update(dt, car) if self.cargo else hard_landing
-        if lost_gift:
+        if self.cargo.update(dt, car):
             self.lose_gift()
             if self.reason:
                 return
@@ -357,9 +326,9 @@ class Run:
         burn = (0.8 + 1.8 * self.pedal_down) * car.spec.fuel_use
         self.fuel = max(0, self.fuel - burn * dt)
         self._collect()
-        hard_landing = self._update_landing(dt)
-        if self.mode == "post":
-            self._update_post(dt, hard_landing)
+        self._update_landing(dt)
+        if self.cargo:
+            self._update_post(dt)
         if self.chase and self.chase.update(dt, self.elapsed, car, self.distance):
             self._stop(CAUGHT)
         # Count fuel pickups and deliveries before checking the tank.

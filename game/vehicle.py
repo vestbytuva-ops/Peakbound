@@ -4,9 +4,9 @@ from functools import lru_cache
 
 import pygame as pg
 
-from game import CURRENT_COURSE_VERSION, speeds
+from game import speeds
 from game.paths import ASSETS
-from game.terrain import ROADSIDE_VERSION, START_X
+from game.terrain import START_X
 
 
 @dataclass(frozen=True)
@@ -78,7 +78,7 @@ def _sprite(filename):
 
 
 @lru_cache(maxsize=None)
-def _vehicle_sprites(spec, wheel_radius):
+def _vehicle_sprites(spec):
     # All car bodies rotate around the midpoint between the wheels.
     assembled = pg.Surface((256, 172), pg.SRCALPHA)
     left, top = 128 - spec.axle[0], 146 - spec.axle[1]
@@ -86,7 +86,7 @@ def _vehicle_sprites(spec, wheel_radius):
     assembled.blit(_sprite("driver.png"), (left + seat_x, top + seat_y))
     assembled.blit(_sprite(spec.image), (left, top))
     body = pg.transform.scale(assembled, (128, 86))
-    diameter = wheel_radius * 2
+    diameter = spec.wheel_radius * 2
     tire = pg.transform.scale(_sprite(spec.tire), (diameter, diameter))
     ghost_body, ghost_tire = body.copy(), tire.copy()
     ghost_body.set_alpha(120)
@@ -97,15 +97,11 @@ def _vehicle_sprites(spec, wheel_radius):
 class VehicleSprite:
     """Draw the car at a live or recorded position and angle."""
 
-    def __init__(self, vehicle_id, course_version):
+    def __init__(self, vehicle_id):
         self.spec = VEHICLES[vehicle_id]
         self.half_wheelbase = self.spec.half_wheelbase
-        # The first two cars shared wheel and roof geometry in version 1.
-        self._legacy_wheels = course_version == 1 and vehicle_id in ("ridge", "summit")
-        self.wheel_radius = 13 if self._legacy_wheels else self.spec.wheel_radius
-        self.body, self.tire, self.ghost_body, self.ghost_tire = _vehicle_sprites(
-            self.spec, self.wheel_radius
-        )
+        self.wheel_radius = self.spec.wheel_radius
+        self.body, self.tire, self.ghost_body, self.ghost_tire = _vehicle_sprites(self.spec)
 
     def road_pose(self, terrain, x, wheel_angle):
         """Keep both wheels of a pace ghost on the current road."""
@@ -157,9 +153,9 @@ class Vehicle(VehicleSprite):
     INVERSE_INERTIA = 1 / 1700
     MAX_STEP = 1 / 240
 
-    def __init__(self, x, y, vehicle_id="ridge", upgrades=None, course_version=CURRENT_COURSE_VERSION):
+    def __init__(self, x, y, vehicle_id="ridge", upgrades=None):
         # The car's center sits at axle height.
-        super().__init__(vehicle_id, course_version)
+        super().__init__(vehicle_id)
         levels = upgrades or {}
         engine_level = levels.get("engine", 0)
         self.drive_acceleration = self.spec.power * (1 + 0.10 * engine_level)
@@ -174,17 +170,11 @@ class Vehicle(VehicleSprite):
         self.grounded = False
         self.landing_impact = 0.0
         self.body_contact = False
-        self.pedal_physics = course_version >= 3
-        self.surface_physics = course_version >= 5
-        self.improved_physics = course_version >= 9
-        self.landing_physics = course_version >= 11
-        self.steep_slopes = course_version >= 14
-        self.start_barrier = course_version >= ROADSIDE_VERSION
         self.tumbling = False
         self.wheel_support = pg.Vector2()
         self.wheel_impulses = [0.0, 0.0]
         head_top = -(self.spec.axle[1] + 18) / 2
-        roof = ((-30, -38, 0), (30, -38, 0)) if self._legacy_wheels else (
+        roof = (
             (-12, head_top + 9, 8), (21, (25 - self.spec.axle[1]) / 2, 1))
         self.body_points = self.spec.outline_contacts or ((-53, -8, 0), (57, -8, 0), *roof)
         self.wheels = [(x - self.half_wheelbase, y), (x + self.half_wheelbase, y)]
@@ -223,7 +213,7 @@ class Vehicle(VehicleSprite):
         gap = terrain.height_at(x) - y
         slope = terrain.slope_at(x)
         # On a slope, the vertical gap can exceed the wheel radius.
-        reach = radius * math.hypot(1, slope) if self.steep_slopes else radius
+        reach = radius * math.hypot(1, slope)
         if gap > reach + 8:
             return None
 
@@ -264,11 +254,10 @@ class Vehicle(VehicleSprite):
                     impulse = -normal_speed / effective_mass
                     if wheel_contact:
                         self.landing_impact = max(self.landing_impact, -normal_speed)
-                        if self.landing_physics and not self.grounded:
+                        if not self.grounded:
                             impulse *= 1 + self.TIRE_REBOUND
                         self.wheel_impulses[index] += impulse
-                        if self.pedal_physics:
-                            self.wheel_support += normal * impulse
+                        self.wheel_support += normal * impulse
                     self.velocity += impulse * normal
                     self.angular_velocity += impulse * lever * self.INVERSE_INERTIA
                     if not wheel_contact:
@@ -292,27 +281,21 @@ class Vehicle(VehicleSprite):
             self.tumbling = False
         return grounded
 
-    def _traction(self, terrain, load, surface):
-        if self.improved_physics:
-            # Each tire gets its grip from the surface beneath it.
-            half_x = self.half_wheelbase * math.cos(self.angle)
-            rear = terrain.surface_at(self.x - half_x)
-            front = terrain.surface_at(self.x + half_x)
-            load = (self.wheel_impulses[0] * self.SURFACE_GRIP.get(rear, 1.0)
-                    + self.wheel_impulses[1] * self.SURFACE_GRIP.get(front, 1.0))
-        elif surface == "ice":
-            load *= self.ICE_GRIP_FACTOR
+    def _traction(self, terrain):
+        # Each tire gets its grip from the surface beneath it.
+        half_x = self.half_wheelbase * math.cos(self.angle)
+        rear = terrain.surface_at(self.x - half_x)
+        front = terrain.surface_at(self.x + half_x)
+        load = (self.wheel_impulses[0] * self.SURFACE_GRIP.get(rear, 1.0)
+                + self.wheel_impulses[1] * self.SURFACE_GRIP.get(front, 1.0))
         return load * 0.94 * self.grip
 
     def _drive(self, dt, throttle, terrain, surface, engine_running):
-        if self.pedal_physics:
-            # Use both wheels' last normal impulses for grip and direction.
-            load = self.wheel_support.length()
-            if load <= 0:
-                return
-            tangent = pg.Vector2(-self.wheel_support.y, self.wheel_support.x) / load
-        else:
-            tangent = pg.Vector2(1, terrain.slope_at(self.x)).normalize()
+        # The previous wheel impulses give the direction of the road under the car.
+        load = self.wheel_support.length()
+        if load <= 0:
+            return
+        tangent = pg.Vector2(-self.wheel_support.y, self.wheel_support.x) / load
         speed_in_direction = self.velocity.dot(tangent) * throttle
         if not engine_running:
             # With an empty tank, the pedals can only slow the car down.
@@ -331,49 +314,40 @@ class Vehicle(VehicleSprite):
                 strength *= self.MUD_POWER_FACTOR
             power = max(0.0, min(1.0, (limit - speed_in_direction) / 70))
             acceleration = strength * power
-            if self.pedal_physics:
-                speed_ratio = min(1.0, max(0.0, speed_in_direction / limit))
-                acceleration *= 1 - 0.20 * speed_ratio ** 2
-        if self.pedal_physics:
-            traction = self._traction(terrain, load, surface)
-            push = throttle * min(acceleration * dt, traction)
-            self.velocity += tangent * push
-            # Drive force below the axle lifts the nose. Braking lowers it.
-            self.angular_velocity -= self.wheel_radius * push * self.INVERSE_INERTIA
-        else:
-            self.velocity += tangent * (acceleration * self.grip * throttle * dt)
+            speed_ratio = min(1.0, max(0.0, speed_in_direction / limit))
+            acceleration *= 1 - 0.20 * speed_ratio ** 2
+        push = throttle * min(acceleration * dt, self._traction(terrain))
+        self.velocity += tangent * push
+        # Drive force below the axle lifts the nose. Braking lowers it.
+        self.angular_velocity -= self.wheel_radius * push * self.INVERSE_INERTIA
 
     def _step(self, dt, throttle, tilt_acceleration, terrain, engine_running):
         self.velocity.y += self.GRAVITY * dt
         if self.grounded:
-            if self.improved_physics and self.spec.downforce and self.wheel_support:
+            if self.spec.downforce and self.wheel_support:
                 normal = self.wheel_support.normalize()
                 road_speed = abs(self.velocity.cross(normal))
                 speed_ratio = min(1.0, road_speed / self.spec.speed)
                 self.velocity -= normal * (self.spec.downforce * speed_ratio ** 2 * dt)
-            surface_at = getattr(terrain, "surface_at", None) if self.surface_physics else None
-            surface = surface_at(self.x) if surface_at else "normal"
+            surface = terrain.surface_at(self.x)
             if throttle:
                 self._drive(dt, throttle, terrain, surface, engine_running)
             rolling_drag = self.SURFACE_DRAG.get(surface, self.ROLLING_DRAG)
             self.velocity *= math.exp(-rolling_drag * dt)
-            angular_drag = 3.6
-            if self.landing_physics and not all(self.wheel_impulses):
-                # The car tips more easily when only one wheel has traction.
-                angular_drag = 1.8
+            # A car balanced on one tire tips more easily.
+            angular_drag = 3.6 if all(self.wheel_impulses) else 1.8
             self.angular_velocity *= math.exp(-angular_drag * dt)
         else:
             self.velocity *= math.exp(-self.AIR_DRAG * dt)
             if not self.tumbling:
                 self.angular_velocity += tilt_acceleration * dt
-            angular_drag = speeds.AIR_TURN_DRAG if self.improved_physics else 0.55
-            self.angular_velocity *= math.exp(-angular_drag * dt)
-        limit = speeds.AIR_TURN_SPEED if self.improved_physics else speeds.EARLY_TURN_SPEED
+            self.angular_velocity *= math.exp(-speeds.AIR_TURN_DRAG * dt)
+        limit = speeds.AIR_TURN_SPEED
         self.angular_velocity = max(-limit, min(limit, self.angular_velocity))
 
         self.x += self.velocity.x * dt
         self.y += self.velocity.y * dt
-        if self.start_barrier and self.x < START_X:
+        if self.x < START_X:
             self.x = START_X
             self.velocity.x = max(0.0, self.velocity.x)
         self.angle += self.angular_velocity * dt
@@ -388,15 +362,9 @@ class Vehicle(VehicleSprite):
 
     def update(self, dt, controls, terrain, *, engine_running=True):
         throttle, tilt = controls.throttle, controls.tilt
-        if self.pedal_physics and tilt == 0:
-            tilt_acceleration = (
-                -throttle * speeds.PEDAL_TILT_ACCELERATION
-                if engine_running else 0.0
-            )
-        elif self.improved_physics:
-            tilt_acceleration = tilt * speeds.AIR_TURN_ACCELERATION
-        else:
-            tilt_acceleration = tilt * speeds.PEDAL_TILT_ACCELERATION
+        tilt_acceleration = tilt * speeds.AIR_TURN_ACCELERATION
+        if tilt == 0 and engine_running:
+            tilt_acceleration = -throttle * speeds.PEDAL_TILT_ACCELERATION
         self.landing_impact = 0.0
         self.body_contact = False
 

@@ -5,7 +5,7 @@ from math import sqrt
 
 import pygame as pg
 
-from game.chase import CATCH_DISTANCE, Chase, RoadGuard, car_hitbox
+from game.chase import CATCH_DISTANCE, GUARD_SIZE, Chase, car_hitbox
 from game.run import SECTOR_WIDTH
 from game.terrain import PIXELS_PER_METRE, START_X
 
@@ -69,7 +69,9 @@ class TestDrive:
             return
         if key == pg.K_F2 and chase:
             x = round(run.vehicle.x) + 6 * PIXELS_PER_METRE
-            chase.guards.append(RoadGuard(x, False, 0))
+            guard = pg.Rect((0, 0), GUARD_SIZE)
+            guard.midbottom = x, round(run.terrain.height_at(x))
+            chase.guards.append(guard)
         elif key == pg.K_F3 and chase:
             chase.guards.clear()
             chase.size = 0
@@ -99,8 +101,7 @@ class TestDrive:
             edge = round(run.chase.front_x + CATCH_DISTANCE - camera_x)
             pg.draw.line(screen, danger, (edge, 0), (edge, screen.get_height()), 2)
         for guard in run.chase.guards:
-            box = guard.hitbox(run.terrain).move(offset)
-            pg.draw.rect(screen, danger if guard.ready else (255, 214, 98), box, 2)
+            pg.draw.rect(screen, danger, guard.move(offset), 2)
 
     def draw(self, screen, run, text, camera_x, camera_y):
         if self.hitboxes and run.chase:
