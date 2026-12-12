@@ -4,11 +4,10 @@ from functools import lru_cache
 import pygame as pg
 
 from game.instruments import Instruments
-from game.menu import BACKGROUND, MENU_STATES, MUTED, MainMenu
+from game.menu import BACKGROUND, MUTED, MainMenu
 from game.paths import ASSETS
 from game.progress import format_currency
 from game.run import CAUGHT, OUT_OF_FUEL
-
 
 PAPER = (255, 251, 241)
 BUTTON = (36, 41, 51)
@@ -34,11 +33,7 @@ class Button:
 class UI:
     def __init__(self, width):
         self.center_x = width // 2
-        self.fonts = {}
-        self.buttons = []
-        self.focused_action = None
-        self.pointer = None
-        self.pressed_action = None
+        self.reset()
         self.confirm_sound = pg.mixer.Sound(MENU_CONFIRM) if pg.mixer.get_init() else None
         if self.confirm_sound:
             self.confirm_sound.set_volume(0.25)
@@ -46,7 +41,7 @@ class UI:
         self.menu = MainMenu(width)
 
     def reset(self):
-        self.buttons.clear()
+        self.buttons = []
         self.focused_action = None
         self.pressed_action = None
         self.pointer = None
@@ -58,28 +53,27 @@ class UI:
         if sound_enabled:
             self.confirm_sound.play()
 
-    def _available(self):
-        return [button for button in self.buttons if button.enabled]
-
     def previewing(self, action: str) -> bool:
         """Allow price previews on disabled buttons without enabling a purchase."""
         if self.pointer is None:
             return action == self.focused_action
         return any(b.action == action and b.rect.collidepoint(self.pointer) for b in self.buttons)
 
-    def focused_button(self):
-        available = self._available()
+    def _available(self):
+        return [button for button in self.buttons if button.enabled]
+
+    def focused_button(self, available=None):
+        if available is None:
+            available = self._available()
         if not available:
             return None
+        if self.focused_action is None:
+            return available[0]
         for button in available:
             if button.action == self.focused_action:
                 return button
-        if self.focused_action is not None:
-            # Return focus to the car if an upgrade becomes unavailable.
-            return next(
-                (button for button in available if button.active), available[0]
-            )
-        return available[0]
+        # Return focus to the car if an upgrade becomes unavailable.
+        return next((button for button in available if button.active), available[0])
 
     def handle(self, event):
         if event.type == pg.WINDOWFOCUSLOST:
@@ -89,7 +83,7 @@ class UI:
         if event.type == pg.KEYDOWN and available:
             self.pressed_action = None
             self.pointer = None
-            focused = self.focused_button()
+            focused = self.focused_button(available)
             if event.key in NAVIGATION_KEYS:
                 direction = NAVIGATION_KEYS[event.key]
                 if event.key == pg.K_TAB and getattr(event, "mod", 0) & pg.KMOD_SHIFT:
@@ -101,12 +95,9 @@ class UI:
         elif (event.type == pg.MOUSEMOTION
               or (event.type in (pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP) and event.button == 1)):
             self.pointer = event.pos
-            target = None
-            for button in available:
-                if button.rect.collidepoint(self.pointer):
-                    target = button.action
-                    self.focused_action = target
-                    break
+            target = next((b.action for b in available if b.rect.collidepoint(event.pos)), None)
+            if target:
+                self.focused_action = target
             if event.type == pg.MOUSEBUTTONDOWN:
                 self.pressed_action = target
             elif event.type == pg.MOUSEBUTTONUP:
@@ -116,20 +107,22 @@ class UI:
                     return target
         return None
 
-    @lru_cache(maxsize=320)
-    def _label(self, value, size, color, bold, heading):
-        key = (size, bold, heading)
-        if key not in self.fonts:
-            family = "agencyfb,bahnschrift,impact" if heading else "segoeui,arial"
-            self.fonts[key] = pg.font.SysFont(family, size, bold=bold or heading)
-        return self.fonts[key].render(value, True, color)
+    @lru_cache(maxsize=32)
+    def _font(self, size, bold):
+        return pg.font.SysFont("segoeui,arial", size, bold=bold)
 
-    def text(self, screen, value, pos, size=22, color=PAPER, bold=False, anchor="topleft", *, heading=False):
-        image = self._label(str(value), size, color, bold, heading)
+    @lru_cache(maxsize=320)
+    def _label(self, value, size, color, bold):
+        return self._font(size, bold).render(value, True, color)
+
+    def text(self, screen, value, pos, size=22, color=PAPER, bold=False, anchor="topleft"):
+        image = self._label(str(value), size, color, bold)
         return screen.blit(image, image.get_rect(**{anchor: pos}))
 
-    def add(self, action, rect, label, active=False, enabled=True):
-        self.buttons.append(Button(action, pg.Rect(rect), label, active, enabled))
+    def add(self, action, label, y, *, x=None, width=420, height=50, active=False, enabled=True):
+        rect = pg.Rect(0, y, width, height)
+        rect.centerx = self.center_x if x is None else x
+        self.buttons.append(Button(action, rect, label, active, enabled))
 
     def draw_buttons(self, screen):
         focused = self.focused_button()
@@ -137,12 +130,10 @@ class UI:
         for button in self.buttons:
             rect = button.rect
             selected = button is focused
-            pressed = (button.action == self.pressed_action
-                       and rect.collidepoint(self.pointer))
-            fill, edge = BUTTON, EDGE
-            if selected:
-                fill = PRESSED if pressed else FOCUSED
-                edge = FOCUS_EDGE
+            fill, edge = (FOCUSED, FOCUS_EDGE) if selected else (BUTTON, EDGE)
+            held = button.action == self.pressed_action
+            if selected and held and rect.collidepoint(self.pointer):
+                fill = PRESSED
             pg.draw.rect(screen, fill, rect)
             pg.draw.rect(screen, edge, rect, width=2 if selected else 1)
             if button.active:
@@ -156,15 +147,14 @@ class UI:
         if game.state == "playing":
             self.instruments.draw(screen, game.run, self.text)
             return
-        if game.state in MENU_STATES:
-            self.menu.draw(screen, game, self)
-        elif game.state == "paused":
-            self.menu.draw_pause(screen, self)
-        elif game.state == "result":
+        screen.fill(BACKGROUND)
+        if game.state == "result":
             self._result(screen, game)
+        else:
+            self.menu.draw(screen, game, self)
+        self.draw_buttons(screen)
 
     def _result(self, screen, game):
-        screen.fill(BACKGROUND)
         run = game.run
         x = self.center_x
         title = RESULT_TITLES.get(run.reason, "Results")
@@ -175,24 +165,18 @@ class UI:
             rows.append(f"{run.deliveries} delivered")
             if run.gifts_left == 0:
                 rows.append("0 gifts left")
-        row_y = 263
-        for row in rows:
-            self.text(screen, row, (x, row_y), 23, MUTED, anchor="center")
-            row_y += 36
-        status_y = row_y + 7
+        for i, row in enumerate(rows):
+            self.text(screen, row, (x, 263 + i * 36), 23, MUTED, anchor="center")
+        status_y = 270 + len(rows) * 36
         if game.pending_save:
-            self.text(screen, "Could not save the run", (x, status_y),
-                      20, anchor="center")
-            actions = [("retry_save", "Retry Save"),
-                       ("discard_run", "Return Without Saving")]
+            self.text(screen, "Could not save the run", (x, status_y), 20, anchor="center")
+            actions = [("retry_save", "Retry Save"), ("discard_run", "Return Without Saving")]
         else:
             if game.new_best:
-                self.text(screen, "New Record", (x, status_y), 20,
-                          bold=True, anchor="center")
+                self.text(screen, "New Record", (x, status_y), 20, bold=True, anchor="center")
             actions = [("retry", "Play Again")]
             if game.last_record and game.last_record.frames:
                 actions.append(("race", "Race This Run"))
             actions.append(("menu", "Main Menu"))
         for i, (action, label) in enumerate(actions):
-            self.add(action, (x - 210, status_y + 39 + 66 * i, 420, 50), label)
-        self.draw_buttons(screen)
+            self.add(action, label, status_y + 39 + 66 * i)
