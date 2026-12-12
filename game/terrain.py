@@ -966,6 +966,9 @@ class Terrain:
     def draw(self, screen, camera_x, camera_y=0):
         left = round(camera_x)
         height = screen.get_height()
+        if self.course_version >= MOUNTAIN_ROUTE_VERSION:
+            # Cache enough ground below the road for the camera to follow valleys.
+            height += height // 4
         first = left // CHUNK_WIDTH
         last = (left + screen.get_width() - 1) // CHUNK_WIDTH
         for index in range(first, last + 1):

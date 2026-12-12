@@ -14,7 +14,7 @@ from game.progress import ProgressStore
 from game.replay import GhostReplay
 from game.run import Run
 from game.scenery import Scenery
-from game.terrain import START_WORLD, WORLD_PRICES, Terrain
+from game.terrain import MOUNTAIN_ROUTE_VERSION, START_WORLD, WORLD_PRICES, Terrain
 from game.ui import UI
 from game.vehicle import VEHICLES, VehicleSprite
 
@@ -263,7 +263,8 @@ class Game:
             if self.run.reason:
                 self.finish_run(self.run.reason)
                 break
-        self.camera.update(dt, self.run.vehicle.x, self.run.vehicle.y)
+        self.camera.update(dt, self.run.vehicle.x, self.run.vehicle.y,
+                           follow_valleys=self.terrain.course_version >= MOUNTAIN_ROUTE_VERSION)
         if self.state == "playing":
             self.feedback.update_engine(
                 dt, self.run.vehicle.speed, self.run.throttle,
