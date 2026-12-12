@@ -79,7 +79,7 @@ class MainMenu:
         version = record.course_version if record else CURRENT_COURSE_VERSION
         if game.mode == "post":
             objective = "Drive as far as you can. Pass cabins with at least one gift on board."
-        elif game.mode == "escape" and version >= ROADSIDE_VERSION:
+        elif game.mode == "escape" and version == ROADSIDE_VERSION:
             objective = "Outrun the pack. Pass guards quickly or jump over them."
         elif game.mode == "escape":
             objective = "Outrun the skeletons and keep your car on its wheels."

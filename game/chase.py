@@ -82,8 +82,8 @@ class Chase:
 
     def __init__(self, start_x, vehicle, terrain):
         self.front_x = start_x - STARTING_GAP
-        self.roadside = terrain.course_version >= ROADSIDE_VERSION
-        self.size = PACK_START if self.roadside else 3
+        self.large_pack = terrain.course_version >= ROADSIDE_VERSION
+        self.size = PACK_START if self.large_pack else 3
         self.guards = []
         self.next_search = FIRST_SEARCH
         self.patrol_next = False
@@ -140,11 +140,13 @@ class Chase:
 
     def _advance_pack(self, dt, elapsed, car, distance):
         growth = int(elapsed / 8) + int(distance / 95)
-        if self.roadside:
+        if self.large_pack:
             self.size = min(PACK_LIMIT, PACK_START + growth)
-            self._place_guards(car)
         else:
             self.size = min(LEGACY_PACK_LIMIT, 3 + growth)
+        # Only version 21 recorded guards on the road ahead of the car.
+        if self.terrain.course_version == ROADSIDE_VERSION:
+            self._place_guards(car)
         if self.terrain.course_version >= PURSUIT_VERSION:
             self.speed = self._pursuit_speed(elapsed, car.x)
             self.front_x += self.speed * dt
@@ -160,6 +162,8 @@ class Chase:
             self._advance_pack(dt, elapsed, car, distance)
             if self.gap(car.x) == 0:
                 return True
+        if not self.guards:
+            return False
         self.guards = [g for g in self.guards if g.x >= car.x - BEHIND_CAMERA]
         return any(guard.update(dt, elapsed, car, self.terrain) for guard in self.guards)
 

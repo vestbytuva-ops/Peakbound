@@ -42,13 +42,13 @@ In the garage, point at an upgrade to see its price below the list. You can also
 
 - **Free Drive.** Try to beat your distance record. The run ends if your car stays upside down for 0.75 seconds. The live distance goes down if you roll back. The results show the farthest point you reached.
 - **Mountain Mail.** Drive as far as you can while keeping at least one gift on board. Pass a cabin close to the ground to make a delivery. Each cabin counts once. There is no delivery limit. Distance decides the record, with deliveries breaking ties. Losing both gifts ends the run. If you roll over, the car is put back on its wheels.
-- **Escape.** Watch **Lead** to see how close the pack is behind you. It turns gold at 5 metres and red at 3. The pack speeds up for 45 seconds and sprints when you pull ahead. Hills and mud slow it down. More skeletons wait or patrol near landings as you climb. A gold exclamation mark means a guard has spotted you. Pass quickly or jump over it before it can grab you. A red mark means it can catch you on contact. Staying upside down also ends the run.
+- **Escape.** The skeletons chase you from behind. Watch **Lead** to see how close they are. It turns gold at 5 metres and red at 3. The pack grows as you drive, speeds up for 45 seconds and sprints when you pull ahead. Hills and mud slow it down. Staying upside down also ends the run.
 
 In Mountain Mail, a gift can fall off if it hits the edge of the cargo bed at speed or the car lands hard after a jump. A softer landing can also knock a gift loose if it has already slid toward the edge or the car is spinning quickly. After one gift falls, the other stays on for at least half a second.
 
 A coin pickup gives you **5 peaks**. Land a frontflip or backflip on your wheels to earn **10 peaks** per turn. A double flip earns **20 peaks**. If one wheel touches first, you have just over half a second to steady the car.
 
-In **Previous Runs**, you can race a ghost on its original course. Older recordings keep their original fuel and chase rules. You can keep driving after the recording ends. Select **Turn Off Ghost** to play the latest course.
+In **Previous Runs**, you can race a ghost on its original course. Older recordings keep their original fuel and chase rules, including roadside guards in version 21. You can keep driving after the recording ends. Select **Turn Off Ghost** to play the latest course.
 
 ## Test drive
 
