@@ -23,6 +23,9 @@ WEATHER_ROUTE_VERSION = 12
 DIFFICULTY_ROUTE_VERSION = 13
 MOUNTAIN_PASS_VERSION = 14
 PROGRESSIVE_ROUTE_VERSION = 16
+MOUNTAIN_ROUTE_VERSION = 19
+START_X = 150
+PIXELS_PER_METRE = 20
 START_WORLD = "mountain_road"
 WORLD_PRICES = {START_WORLD: 0, "kilimanjaro": 100, "everest": 250, "k2": 500}
 ROAD_LEVEL = 505
@@ -67,7 +70,7 @@ class WorldSpec:
 
 WORLDS = {
     "everest": WorldSpec(
-        "everest", "Mount Everest", "High snowy ridges, ice and mud.", "Hard",
+        "everest", "Mount Everest", "Snowy ridges and icy descents.", "Hard",
         (167, 221, 238), 4831, 477, 365, 522, 208,
         ((62, 103, 152), (203, 228, 237)), (128, 166, 190), (88, 124, 150),
         ((78, 97, 120), (95, 117, 139), (66, 83, 105)), (207, 229, 237),
@@ -188,6 +191,59 @@ HIGH_PASS_PROFILES = {
     "drop": ((0.03, 0), (0.53, -875), (0.61, -867), (0.96, 8)),
 }
 PASS_PROFILES = DIFFICULTY_PROFILES | HIGH_PASS_PROFILES
+
+MOUNTAIN_PROFILES = PASS_PROFILES | {
+    "valley": ((0.22, -60), (0.52, 78), (0.80, -55)),
+    "speed": ((0.12, -82), (0.42, 18), (0.80, 18), (0.94, -12)),
+    "mud_valley": ((0.19, -76), (0.42, 43), (0.63, 48), (0.86, -93)),
+    "rock_garden": ((0.16, -34), (0.32, 7), (0.43, -43), (0.56, -2),
+                    (0.67, -70), (0.84, 8)),
+    "broken_rhythm": ((0.10, 12), (0.23, -67), (0.35, 16), (0.63, -88),
+                      (0.72, -35), (0.83, -63), (0.93, 7)),
+    "frozen_descent": ((0.29, -210), (0.41, -208), (0.76, 50), (0.89, 33)),
+    "long_climb": ((0.04, 6), (0.65, -940), (0.73, -920), (0.98, 0)),
+    "staircase": ((0.04, 0), (0.24, -293), (0.32, -302), (0.55, -646),
+                  (0.65, -639), (0.96, 0)),
+    "peak": ((0.04, 6), (0.48, -905, 1 / 240), (0.90, 16), (0.96, -4)),
+    "double_jump": ((0.04, 0), (0.24, -230, 1 / 135), (0.42, 12),
+                    (0.68, -335, 1 / 145), (0.93, 0)),
+}
+
+# Each mountain has its own mix of recovery sections and challenges.
+MOUNTAIN_SECTIONS = {
+    START_WORLD: (("woods", "valley", "speed", "rolls", "mud_valley", "stones", "broken_rhythm"),
+                  ("foothills", "double_jump", "terrace", "long_climb", "jump", "climb", "staircase")),
+    "kilimanjaro": (("valley", "rolls", "mud_valley", "speed", "rock_garden", "mud", "stones"),
+                    ("climb", "staircase", "long_climb", "terrace", "double_jump", "ridge", "peak")),
+    "everest": (("rolls", "ice", "frozen_descent", "valley", "stones", "speed", "broken_rhythm"),
+                ("snow_ridge", "ridge", "double_jump", "peak", "jump", "climb", "drop")),
+    "k2": (("stones", "ice", "mud_valley", "rock_garden", "frozen_descent", "rolls", "broken_rhythm"),
+           ("ridge", "drop", "staircase", "double_jump", "climb", "peak", "jump")),
+}
+
+
+@dataclass(frozen=True)
+class MountainStage:
+    start_metres: int
+    climb_scale: float
+    bump_strength: float
+    coverage: float
+
+
+MOUNTAIN_STAGES = (
+    MountainStage(0, 0.24, 0.08, 0.09),
+    MountainStage(500, 0.58, 0.32, 0.17),
+    MountainStage(1200, 0.77, 0.48, 0.24),
+    MountainStage(2500, 0.86, 0.62, 0.31),
+    MountainStage(4000, 0.91, 0.76, 0.39),
+)
+
+
+def mountain_stage(x: float) -> MountainStage:
+    metres = max(0, x - START_X) / PIXELS_PER_METRE
+    return next(s for s in reversed(MOUNTAIN_STAGES) if metres >= s.start_metres)
+
+
 # Match ice and mud placement to the new hill profiles.
 DIFFICULTY_WEATHER = {
     START_WORLD: ROUTE_WEATHER[START_WORLD] | {"foothills": ("ice", 0.37, 0.48)},
@@ -434,13 +490,23 @@ def _route_phase(index):
                 if index >= phase.first_section)
 
 
-def _section_kind(choices, slot, seed, challenge):
-    group, position = divmod(slot, len(choices))
+def _section_order(choices, group, seed, challenge):
+    order = list(choices)
     if group:
         # Each group has its own seed and can be generated on demand.
-        choices = list(choices)
-        random.Random(seed + 7177 * group + challenge).shuffle(choices)
-    return choices[position]
+        random.Random(seed + 7177 * group + challenge).shuffle(order)
+    return order
+
+
+def _section_kind(choices, slot, seed, challenge, avoid_repeat=False):
+    group, position = divmod(slot, len(choices))
+    order = _section_order(choices, group, seed, challenge)
+    if avoid_repeat and group and position < 2:
+        # Swapping only the first two leaves every group's last choice stable.
+        previous = _section_order(choices, group - 1, seed, challenge)
+        if order[0] == previous[-1]:
+            order[0], order[1] = order[1], order[0]
+    return order[position]
 
 
 @lru_cache(maxsize=128)
@@ -455,11 +521,26 @@ def _varied_section(world_id, index, course_version):
         profiles = PASS_PROFILES
     slot, challenge = divmod(index, 2)
     choices = layout.challenge_sections if challenge else layout.easy_sections
-    kind = _section_kind(choices, slot, world.seed, challenge)
-    phase = None
+    group, position = divmod(slot, len(choices))
+    order = _section_order(choices, group, world.seed, challenge)
+    kind = order[position]
+    start = _route_start(world_id) + layout.width * index
+    pass_scale = 1.0
     bump_strength = 0.70 if kind == "stones" else 0.0
     # Older replays need the original section order and heights.
-    if course_version >= PROGRESSIVE_ROUTE_VERSION:
+    if course_version >= MOUNTAIN_ROUTE_VERSION:
+        profiles = MOUNTAIN_PROFILES
+        if kind != "bridge":
+            # One bridge per challenge group. Skip its slot without skipping a hill.
+            if challenge:
+                slot -= group + int(position > order.index("bridge"))
+            choices = MOUNTAIN_SECTIONS[world_id][challenge]
+            kind = _section_kind(choices, slot, world.seed, challenge, avoid_repeat=True)
+        stage = mountain_stage(start)
+        pass_scale = stage.climb_scale if challenge else 1.0
+        bumpy = kind in ("woods", "rolls", "stones", "rock_garden", "broken_rhythm")
+        bump_strength = stage.bump_strength if bumpy else 0.0
+    elif course_version >= PROGRESSIVE_ROUTE_VERSION:
         phase = _route_phase(index)
         profiles = phase.profiles
         # Keep bridges in their original slots.
@@ -469,7 +550,8 @@ def _varied_section(world_id, index, course_version):
             kind = _section_kind(choices, phase_slot, world.seed, challenge)
         bumpy = kind in ("woods", "rolls", "stones")
         bump_strength = phase.bump_strength if bumpy else 0.0
-    start = _route_start(world_id) + layout.width * index
+        if kind in HIGH_PASS_PROFILES:
+            pass_scale = phase.pass_scale
     # Adjacent sections meet at the same height with zero slope.
     left = _boundary_height(world.seed, index)
     right = _boundary_height(world.seed, index + 1)
@@ -477,8 +559,7 @@ def _varied_section(world_id, index, course_version):
     scale = layout.height_scale * (
         rng.uniform(0.90, 1.03) + 0.15 * _progress(start)
     )
-    if phase and kind in HIGH_PASS_PROFILES:
-        scale *= phase.pass_scale
+    scale *= pass_scale
     points = [(start, left, 0)]
     for fraction, offset, *crest in profiles[kind]:
         fraction += rng.uniform(-0.012, 0.012)
@@ -634,6 +715,27 @@ def _progressive_weather(world_id, index):
     return surface, 0.61 - half_width, 0.61 + half_width
 
 
+def _mountain_weather(world_id, index, section):
+    if index < 2 or section.kind in ("bridge", "speed"):
+        return None
+    rng = random.Random(WORLDS[world_id].seed + 3911 * index)
+    length = mountain_stage(section.start).coverage * rng.uniform(0.74, 1.10)
+    if section.kind == "frozen_descent":
+        return "ice", 0.39, 0.39 + length
+    if section.kind == "mud_valley":
+        return "mud", 0.53 - length / 2, 0.53 + length / 2
+    surface = "ice" if world_id in ("everest", "k2") else "mud"
+    if index % 2:
+        # Keep climbs clear. Short patches on the way down test braking.
+        if section.kind not in ("ridge", "drop", "snow_ridge", "terrace", "climb"):
+            return None
+        return surface, 0.72, 0.72 + length / 2
+    if world_id == "k2" and section.kind in ("stones", "rock_garden"):
+        surface = "mud"
+    start = rng.uniform(0.12, 0.90 - length)
+    return surface, start, start + length
+
+
 @lru_cache(maxsize=256)
 def _weather_section(world_id, index, course_version):
     if course_version >= VARIED_ROUTE_VERSION:
@@ -641,7 +743,9 @@ def _weather_section(world_id, index, course_version):
             return None
         section = _varied_section(world_id, index, course_version)
         if course_version >= WEATHER_ROUTE_VERSION:
-            if course_version >= PROGRESSIVE_ROUTE_VERSION:
+            if course_version >= MOUNTAIN_ROUTE_VERSION:
+                placement = _mountain_weather(world_id, index, section)
+            elif course_version >= PROGRESSIVE_ROUTE_VERSION:
                 placement = _progressive_weather(world_id, index)
             else:
                 patterns = ROUTE_WEATHER
