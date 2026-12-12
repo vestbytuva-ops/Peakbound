@@ -1,13 +1,12 @@
+import random
 from dataclasses import dataclass
 from math import atan, copysign, cos, radians, remainder, tau
-import random
 
 from game.cargo import Cargo
 from game.chase import Chase
 from game.replay import ReplayRecorder
 from game.terrain import PIXELS_PER_METRE, START_X
 from game.vehicle import DrivingInput, Vehicle
-
 
 SECTOR_WIDTH = 2400
 STEEP_GRADE = 1.2
@@ -38,8 +37,7 @@ class Pickup:
 class Run:
     """Track the car, rewards, and outcome of a single run."""
 
-    def __init__(self, terrain, world_id, mode, vehicle_id, upgrades,
-                 on_feedback=None):
+    def __init__(self, terrain, world_id, mode, vehicle_id, upgrades, on_feedback=None):
         self.terrain = terrain
         self.world_id = world_id
         self.mode = mode
@@ -50,17 +48,13 @@ class Run:
         self.capacity = 60 + 12 * upgrades.get("tank", 0)
         self.fuel = self.capacity
         self.stopped_time = 0.0
-        self.pedal_down = False
         self.throttle = 0
         self.distance = 0.0
         self.coins = 0
         self.flip_name = ""
         self.flip_reward = 0
         self.flip_reward_until = 0.0
-        self._takeoff_angle = 0.0
-        self._flip_rotation = 0.0
-        self._jump_flips = []
-        self._landing_deadline = 0.0
+        self.reset_flips()
         self.delivered_posts = set()
         self.elapsed = 0.0
         self.reason = None
@@ -156,7 +150,7 @@ class Run:
     def _collect(self):
         car = self.vehicle
         # Allow pickup on both a low landing and a slow drive past.
-        for item in list(self.nearby_pickups(car.x - PICKUP_REACH, car.x + PICKUP_REACH)):
+        for item in self.nearby_pickups(car.x - PICKUP_REACH, car.x + PICKUP_REACH):
             if abs(item.y - (car.y - 10)) <= 35:
                 self.collected.add((item.kind, item.x))
                 if item.kind == "coin":
@@ -173,11 +167,9 @@ class Run:
 
     def _check_fuel(self, dt):
         """Allow a car with an empty tank to coast all the way to a fuel can."""
-        if self.fuel > 0:
-            self.stopped_time = 0.0
-            return
         car = self.vehicle
-        if not (car.grounded or car.body_contact) or car.velocity.length() >= STOP_SPEED:
+        touching_road = car.grounded or car.body_contact
+        if self.fuel > 0 or not touching_road or car.velocity.length() >= STOP_SPEED:
             self.stopped_time = 0.0
             return
         self.stopped_time += dt
@@ -246,7 +238,8 @@ class Run:
         self.reset_flips()
 
     def reset_flips(self):
-        self._jump_flips.clear()
+        self._jump_flips = []
+        self._takeoff_angle = 0.0
         self._landing_deadline = 0.0
         self._flip_rotation = 0.0
 
@@ -259,9 +252,10 @@ class Run:
         self.airtime = 0.0
         if landed and self.on_feedback and car.landing_impact >= MIN_LANDING_IMPACT:
             # Use the closest wheel when one wheel touches down first.
-            wheel_x, _ = min(car.wheels, key=lambda wheel: self.terrain.height_at(wheel[0]) - wheel[1])
+            ground = self.terrain.height_at
+            wheel_x, _ = min(car.wheels, key=lambda wheel: ground(wheel[0]) - wheel[1])
             strength = min(1.0, car.landing_impact / FULL_LANDING_EFFECT)
-            self.on_feedback("landing", wheel_x, self.terrain.height_at(wheel_x), strength)
+            self.on_feedback("landing", wheel_x, ground(wheel_x), strength)
 
     def reset_cargo(self):
         self.cargo = Cargo(self.gifts_left, self.terrain) if self.gifts_left else None
@@ -288,20 +282,19 @@ class Run:
 
     def _stop(self, reason):
         self.reason = reason
-        self.pedal_down = False
         self.throttle = 0
         self.vehicle.velocity.update(0, 0)
         self.vehicle.angular_velocity = 0.0
         self.vehicle.wheel_speed = 0.0
 
     def step(self, dt, keys):
+        """Advance one fixed step and check the outcome after collecting pickups."""
         if self.reason:
             return
         car = self.vehicle
         controls = DrivingInput.from_keys(keys)
         previous_angle = car.angle
-        car.update(dt, controls, self.terrain,
-                   engine_running=self.engine_running)
+        car.update(dt, controls, self.terrain, engine_running=self.engine_running)
         self.elapsed += dt
         self.distance = max(self.distance, self.current_distance)
         # Measure tilt against the road to allow steep climbs.
@@ -321,9 +314,8 @@ class Run:
         if self.reason:
             return
 
-        self.pedal_down = controls.pedal_down
         self.throttle = controls.throttle
-        burn = (0.8 + 1.8 * self.pedal_down) * car.spec.fuel_use
+        burn = (0.8 + 1.8 * controls.pedal_down) * car.spec.fuel_use
         self.fuel = max(0, self.fuel - burn * dt)
         self._collect()
         self._update_landing(dt)

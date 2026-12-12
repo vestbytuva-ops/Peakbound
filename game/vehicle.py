@@ -174,10 +174,11 @@ class Vehicle(VehicleSprite):
         self.wheel_support = pg.Vector2()
         self.wheel_impulses = [0.0, 0.0]
         head_top = -(self.spec.axle[1] + 18) / 2
-        roof = (
-            (-12, head_top + 9, 8), (21, (25 - self.spec.axle[1]) / 2, 1))
-        self.body_points = self.spec.outline_contacts or ((-53, -8, 0), (57, -8, 0), *roof)
-        self.wheels = [(x - self.half_wheelbase, y), (x + self.half_wheelbase, y)]
+        roof = ((-12, head_top + 9, 8), (21, (25 - self.spec.axle[1]) / 2, 1))
+        body = self.spec.outline_contacts or ((-53, -8, 0), (57, -8, 0), *roof)
+        # The two wheels come first. The remaining points protect the body in a roll.
+        span, radius = self.half_wheelbase, self.wheel_radius
+        self.contact_points = ((-span, 0, radius), (span, 0, radius), *body)
 
     @property
     def speed(self):
@@ -198,13 +199,13 @@ class Vehicle(VehicleSprite):
         self.body_contact = False
         self.tumbling = False
         self.grounded = self._resolve_contacts(terrain)
-        self._update_wheel_positions()
 
-    def _update_wheel_positions(self):
+    @property
+    def wheels(self):
+        """Find the wheel centers only when a landing needs them."""
         half_x = self.half_wheelbase * math.cos(self.angle)
         half_y = self.half_wheelbase * math.sin(self.angle)
-        self.wheels = [(self.x - half_x, self.y - half_y),
-                       (self.x + half_x, self.y + half_y)]
+        return (self.x - half_x, self.y - half_y), (self.x + half_x, self.y + half_y)
 
     def _ground_contact(self, terrain, local_x, local_y, radius):
         # Rotate the contact point with the body and sample the road.
@@ -225,17 +226,26 @@ class Vehicle(VehicleSprite):
             return None
         return offset, normal, penetration
 
+    def _apply_body_friction(self, offset, normal, impulse):
+        """Slow the point that touches the road, including motion from rotation."""
+        tangent = pg.Vector2(-normal.y, normal.x)
+        arm = offset.cross(tangent)
+        slip = self.velocity.dot(tangent) + arm * self.angular_velocity
+        drag = -slip / (1 + arm * arm * self.INVERSE_INERTIA)
+        limit = self.BODY_FRICTION * impulse
+        drag = max(-limit, min(drag, limit))
+        self.velocity += drag * tangent
+        self.angular_velocity += drag * arm * self.INVERSE_INERTIA
+
     def _resolve_contacts(self, terrain):
+        """Settle the car against the road and measure how much each tire supports."""
         self.wheel_support.update(0, 0)
         self.wheel_impulses[:] = (0.0, 0.0)
-        wheelbase = self.half_wheelbase
-        radius = self.wheel_radius
-        # The bumpers, windshield, and driver can hit the road in a roll.
-        points = [(-wheelbase, 0, radius), (wheelbase, 0, radius), *self.body_points]
         grounded = False
+        # Lifting one end can push the other into the road. Recheck after each pass.
         for _ in range(4):
             found_contact = False
-            for index, point in enumerate(points):
+            for index, point in enumerate(self.contact_points):
                 contact = self._ground_contact(terrain, *point)
                 if contact is None:
                     continue
@@ -261,15 +271,7 @@ class Vehicle(VehicleSprite):
                     self.velocity += impulse * normal
                     self.angular_velocity += impulse * lever * self.INVERSE_INERTIA
                     if not wheel_contact:
-                        # Friction slows the body at the point of contact.
-                        tangent = pg.Vector2(-normal.y, normal.x)
-                        arm = offset.cross(tangent)
-                        slip = self.velocity.dot(tangent) + arm * self.angular_velocity
-                        drag = -slip / (1 + arm * arm * self.INVERSE_INERTIA)
-                        limit = self.BODY_FRICTION * impulse
-                        drag = max(-limit, min(drag, limit))
-                        self.velocity += drag * tangent
-                        self.angular_velocity += drag * arm * self.INVERSE_INERTIA
+                        self._apply_body_friction(offset, normal, impulse)
                 correction = max(0, penetration - 0.18) * 0.65 / effective_mass
                 self.x += normal.x * correction
                 self.y += normal.y * correction
@@ -301,9 +303,7 @@ class Vehicle(VehicleSprite):
             # With an empty tank, the pedals can only slow the car down.
             if speed_in_direction >= 0:
                 return
-            acceleration = min(
-                self.BRAKE_ACCELERATION, -speed_in_direction / dt
-            )
+            acceleration = min(self.BRAKE_ACCELERATION, -speed_in_direction / dt)
         elif speed_in_direction < -8:
             acceleration = self.BRAKE_ACCELERATION
         else:
@@ -358,7 +358,8 @@ class Vehicle(VehicleSprite):
             self.wheel_speed = self.velocity.dot(tangent)
         else:
             self.wheel_speed *= math.exp(-0.15 * dt)
-        self.wheel_angle = (self.wheel_angle - math.degrees(self.wheel_speed * dt / self.wheel_radius)) % 360
+        rotation = math.degrees(self.wheel_speed * dt / self.wheel_radius)
+        self.wheel_angle = (self.wheel_angle - rotation) % 360
 
     def update(self, dt, controls, terrain, *, engine_running=True):
         throttle, tilt = controls.throttle, controls.tilt
@@ -372,11 +373,9 @@ class Vehicle(VehicleSprite):
         remaining = max(0.0, min(dt, 0.05))
         while remaining > 1e-9:
             step = min(remaining, self.MAX_STEP)
-            self._step(step, throttle, tilt_acceleration, terrain,
-                       engine_running)
+            self._step(step, throttle, tilt_acceleration, terrain, engine_running)
             remaining -= step
         self.angle = (self.angle + math.pi) % math.tau - math.pi
-        self._update_wheel_positions()
 
     def pose(self):
         return self.x, self.y, self.angle, self.wheel_angle
