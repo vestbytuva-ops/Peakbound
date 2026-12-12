@@ -5,7 +5,6 @@ from math import sqrt
 
 import pygame as pg
 
-from game.cargo import Cargo
 from game.chase import CATCH_DISTANCE, Chase, RoadGuard, car_hitbox
 from game.run import SECTOR_WIDTH
 from game.terrain import PIXELS_PER_METRE, START_X
@@ -54,7 +53,7 @@ class TestDrive:
         run.reset_flips()
         run.airtime = run.stopped_time = run.rollover_time = 0.0
         if run.cargo:
-            run.cargo = Cargo()
+            run.reset_cargo()
         run.distance = run.current_distance
         if run.chase and run.chase.size:
             run.chase = Chase(x, car, run.terrain)

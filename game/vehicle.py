@@ -43,6 +43,7 @@ class VehicleSpec:
     driver_offset: tuple[int, int] = (88, -20)
     outline_contacts: tuple[tuple[float, float, float], ...] = ()
     downforce: float = 0.0
+    cargo_floor: int = -30
 
     def speed_for_engine(self, level):
         return self.speed + speeds.SPEED_PER_ENGINE_LEVEL * level
@@ -54,16 +55,16 @@ VEHICLES = {
                          470, speeds.RIDGE_SPEED, 1.0, 1.0),
     "summit": VehicleSpec("Summit", "car-monster.png", "car-monster-tire.png",
                           (130, 99), 20, "Climbs well and uses more fuel.",
-                          565, speeds.SUMMIT_SPEED, 1.20, 1.16),
+                          565, speeds.SUMMIT_SPEED, 1.20, 1.16, cargo_floor=-26),
     "rally": VehicleSpec("Rally", "car-rallycar.png", "car_gravel_tire.png", (129, 92), 14,
                          "Good grip and quick acceleration.",
-                         525, speeds.RALLY_SPEED, 1.24, 1.04,
+                         525, speeds.RALLY_SPEED, 1.24, 1.04, cargo_floor=-24,
                          half_wheelbase=39, driver_offset=(86, -20),
                          outline_contacts=((-60, -4, 0), (57, -5, 0), (-61, -42, 2),
                                            (-12, -44, 9), (17, -33, 1))),
     "formula": VehicleSpec("Formula", "car-racecar.png", "car_formula_tire.png",
                            (126, 86), 14, "High top speed and downforce.",
-                           495, speeds.FORMULA_SPEED, 0.88, 1.10,
+                           495, speeds.FORMULA_SPEED, 0.88, 1.10, cargo_floor=-20,
                            half_wheelbase=37, driver_offset=(111, -8),
                            outline_contacts=((-58, -26, 0), (50, -1, 0), (-61, -35, 1),
                                              (3, -36, 8), (22, -11, 1)),

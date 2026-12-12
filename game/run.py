@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from math import atan, copysign, cos, radians, remainder, tau
 import random
 
-from game.cargo import Cargo
+from game.cargo import BOUNCING_GIFTS_VERSION, Cargo, LegacyCargo
 from game.chase import Chase
 from game.replay import ReplayRecorder
 from game.terrain import MOUNTAIN_ROUTE_VERSION, PIXELS_PER_METRE, ROADSIDE_VERSION, START_X
@@ -70,8 +70,8 @@ class Run:
         self.elapsed = 0.0
         self.reason = None
         self.chase = Chase(START_X, self.vehicle, terrain) if mode == "escape" else None
-        self.cargo = Cargo() if mode == "post" and terrain.course_version >= 4 else None
         self.gifts_left = GIFT_CAPACITY if mode == "post" else 0
+        self.reset_cargo()
         self.gift_lost_until = 0.0
         self.airtime = 0.0
         self.rollover_time = 0.0
@@ -288,12 +288,22 @@ class Run:
             self.on_feedback("landing", wheel_x, self.terrain.height_at(wheel_x), strength)
         return landed and car.landing_impact >= HARD_LANDING
 
+    def reset_cargo(self):
+        """Place the remaining gifts on the bed using this run's rules."""
+        self.cargo = None
+        if self.gifts_left and self.terrain.course_version >= BOUNCING_GIFTS_VERSION:
+            self.cargo = Cargo(self.gifts_left, self.terrain)
+        elif self.gifts_left and self.terrain.course_version >= 4:
+            self.cargo = LegacyCargo()
+
     def lose_gift(self):
         if self.gifts_left:
             self.gifts_left -= 1
             self.gift_lost_until = self.elapsed + 1.5
             if self.gifts_left == 0:
                 self._stop("All gifts lost")
+            elif isinstance(self.cargo, Cargo):
+                self.reset_cargo()
 
     def _update_post(self, dt, hard_landing):
         car = self.vehicle

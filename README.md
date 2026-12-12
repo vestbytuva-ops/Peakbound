@@ -44,11 +44,11 @@ In the garage, point at an upgrade to see its price below the list. You can also
 - **Mountain Mail.** Drive as far as you can while keeping at least one gift on board. Pass a cabin close to the ground to make a delivery. Each cabin counts once. There is no delivery limit. Distance decides the record, with deliveries breaking ties. Losing both gifts ends the run. If you roll over, the car is put back on its wheels.
 - **Escape.** The skeletons chase you from behind. Watch **Lead** to see how close they are. It turns gold at 5 metres and red at 3. The pack grows as you drive, speeds up for 45 seconds and sprints when you pull ahead. Hills and mud slow it down. Staying upside down also ends the run.
 
-In Mountain Mail, a gift can fall off if it hits the edge of the cargo bed at speed or the car lands hard after a jump. A softer landing can also knock a gift loose if it has already slid toward the edge or the car is spinning quickly. After one gift falls, the other stays on for at least half a second.
+In Mountain Mail, a hard landing can bounce the rear gift into the air. At high speed you can drive out from under it. You keep the gift if it lands back on the bed. You only lose it when it falls completely over the rear rail. The gift by the driver stays secure during the first fall. Ease off the gas before a jump and try to land on both wheels.
 
 A coin pickup gives you **5 peaks**. Land a frontflip or backflip on your wheels to earn **10 peaks** per turn. A double flip earns **20 peaks**. If one wheel touches first, you have just over half a second to steady the car.
 
-In **Previous Runs**, you can race a ghost on its original course. Older recordings keep their original fuel and chase rules, including roadside guards in version 21. You can keep driving after the recording ends. Select **Turn Off Ghost** to play the latest course.
+In **Previous Runs**, you can race a ghost on its original course. Older recordings keep their original fuel, chase and gift rules, including roadside guards in version 21 and gift losses on impact through version 22. You can keep driving after the recording ends. Select **Turn Off Ghost** to play the latest course.
 
 ## Test drive
 

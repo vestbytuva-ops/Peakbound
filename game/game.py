@@ -6,6 +6,7 @@ import pygame as pg
 
 from game import CURRENT_COURSE_VERSION, MODES
 from game.camera import Camera
+from game.cargo import Cargo
 from game.chase import ChaseView
 from game.feedback import DriveFeedback
 from game.menu import MENU_STATES, WORLD_UNLOCK_STATE
@@ -78,6 +79,9 @@ class Game:
         ):
             image = pg.image.load(ASSETS / "pickups" / filename).convert_alpha()
             self.sprites[key] = pg.transform.smoothscale(image, size)
+            if key == "parcel":
+                side = Cargo.HALF_SIZE * 2
+                self.sprites["gift"] = pg.transform.smoothscale(image, (side, side))
 
     def transition(self, state):
         if state != "playing":
@@ -321,6 +325,36 @@ class Game:
             center = (item.x - shift, round(item.y) - camera_y)
             screen.blit(sprite, sprite.get_rect(center=center))
 
+    def _draw_gifts(self, screen, camera_x, camera_y):
+        car = self.run.vehicle
+        cargo = self.run.cargo
+
+        def position(x, y):
+            offset = pg.Vector2(x, y).rotate_rad(car.angle)
+            return round(car.x + offset.x - camera_x), round(car.y + offset.y) - camera_y
+
+        if isinstance(cargo, Cargo):
+            floor = car.spec.cargo_floor
+            front = cargo.FRONT_SLOT + cargo.HALF_SIZE
+            rail = [position(cargo.REAR, floor - cargo.RAIL_HEIGHT),
+                    position(cargo.REAR, floor), position(front, floor)]
+            pg.draw.lines(screen, (42, 38, 41), False, rail, 3)
+            art = self.sprites["gift"]
+            y = floor - cargo.HALF_SIZE
+            if self.run.gifts_left > 1:
+                fixed = pg.transform.rotate(art, -degrees(car.angle))
+                screen.blit(fixed, fixed.get_rect(center=position(cargo.FRONT_SLOT, y)))
+            sprite = pg.transform.rotate(art, -degrees(cargo.angle(car)))
+            center = position(cargo.x, y - cargo.height)
+            screen.blit(sprite, sprite.get_rect(center=center))
+        else:
+            tilt = cargo.tilt if cargo else 0
+            slide = cargo.offset if cargo else 0
+            sprite = pg.transform.rotate(self.sprites["parcel"], -degrees(car.angle + tilt))
+            for index in range(self.run.gifts_left):
+                center = position(-36 + 17 * index + slide, -34)
+                screen.blit(sprite, sprite.get_rect(center=center))
+
     def draw(self, screen):
         if self.state != "playing":
             self.ui.draw(screen, self)
@@ -347,16 +381,7 @@ class Game:
         car = self.run.vehicle
         car.draw(screen, camera_x, camera_y)
         if self.run.gifts_left:
-            art = self.sprites["parcel"]
-            cargo = self.run.cargo
-            tilt = cargo.tilt if cargo else 0
-            slide = cargo.offset if cargo else 0
-            sprite = pg.transform.rotate(art, -degrees(car.angle + tilt))
-            for gift_index in range(self.run.gifts_left):
-                offset = pg.Vector2(-36 + 17 * gift_index + slide, -34).rotate_rad(car.angle)
-                center = (round(car.x + offset.x - camera_x),
-                          round(car.y + offset.y) - camera_y)
-                screen.blit(sprite, sprite.get_rect(center=center))
+            self._draw_gifts(screen, camera_x, camera_y)
         self.feedback.draw(screen, camera_x, camera_y)
         self.ui.draw(screen, self)
         if self.test_drive:
