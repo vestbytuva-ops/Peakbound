@@ -22,6 +22,8 @@ Save your PDF in `assets/docs/` with any filename. Select **Documentation** on t
 | Accelerate | Right arrow or D |
 | Brake and reverse | Left arrow or A |
 | Tilt the car in the air | Up or down arrow |
+| Frontflip | E |
+| Backflip | Q |
 | Pause and resume | Esc |
 | Restart the run | R |
 | Navigate menus | Click, or use the arrow keys and press Enter |
