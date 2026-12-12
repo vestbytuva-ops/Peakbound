@@ -3,8 +3,7 @@ import random
 import pygame as pg
 
 from game.paths import ASSETS
-from game.terrain import (MOUNTAIN_ROUTE_VERSION, MOUNTAIN_STAGES, PIXELS_PER_METRE,
-                          START_WORLD, VARIED_ROUTE_VERSION)
+from game.terrain import MOUNTAIN_STAGES, PIXELS_PER_METRE, START_WORLD
 
 
 ASSET_DIR = ASSETS / "scenery"
@@ -56,6 +55,8 @@ def _panorama(name, width, rate, y, shade=None):
 
 
 class Scenery:
+    """Draw distant layers and place props using the same seed as the road."""
+
     def __init__(self, width, height, terrain):
         self.terrain = terrain
         self.world = terrain.world
@@ -64,7 +65,6 @@ class Scenery:
         self.layers = []
         self.sky_left = 0
         self.valley = None
-        self.prop_spacing = 640
         if self.world.id == START_WORLD:
             self._use_mountain_road_scenery(width, height)
         elif self.world.id == "k2":
@@ -109,7 +109,6 @@ class Scenery:
         foothills, self.valley = _panorama("northpole-bg.png", round(width * 1.02), 0.215,
                                           round(height * 0.44), (106, 130, 165))
         self.layers.extend((ridge, foothills))
-        self.prop_spacing = 520
         self.props = [load_sprite("action-rock.png", 34), load_sprite("action-rock.png", 49),
                       load_sprite("seasons-winter-tree.png", 70), load_sprite("seasons-winter-tree.png", 94)]
 
@@ -132,7 +131,6 @@ class Scenery:
             image = pg.transform.smoothscale(image, (layer_width, layer_height))
             image.set_alpha(opacity)
             self.layers.append((image, rate, round(y * height)))
-        self.prop_spacing = 580
         self.props = [_fir(106), _fir(74), load_sprite("rock-small.png", 23),
                       load_sprite("action-bush.png", 28)]
 
@@ -152,7 +150,7 @@ class Scenery:
             floor_y -= round(camera_y * self.layers[-1][1])
             if floor_y < screen.get_height():
                 screen.fill(color, (0, floor_y, screen.get_width(), screen.get_height() - floor_y))
-        if self.terrain.course_version >= MOUNTAIN_ROUTE_VERSION and camera_x > 0:
+        if camera_x > 0:
             # Fade the distant scenery only, keeping the road and pickups clear.
             progress = min(1, camera_x / (MOUNTAIN_STAGES[-1].start_metres * PIXELS_PER_METRE))
             tint = tuple(round(255 + (c - 255) * progress) for c in RIDGE_LIGHT[self.world.id])
@@ -162,33 +160,26 @@ class Scenery:
         kind = self.terrain.section_kind_at(x)
         if rng.random() >= PROP_DENSITY.get(kind, 0.37):
             return None
-        if self.terrain.course_version >= MOUNTAIN_ROUTE_VERSION:
-            # Thin the tree line on high passes and group rocks on rough ground.
-            rocky = kind in ("rock_garden", "stones", "staircase", "broken_rhythm")
-            if rocky or self.terrain.height_at(x) < 0:
-                if self.world.id == "k2":
-                    return rng.choice(self.props[:2])
-                return self.props[2 if self.world.id == START_WORLD else 1]
-            if kind == "valley" and self.world.id == START_WORLD:
-                return rng.choice((self.props[1], self.props[3]))
+        # Thin the tree line on high passes and group rocks on rough ground.
+        rocky = kind in ("rock_garden", "stones", "staircase", "broken_rhythm")
+        if rocky or self.terrain.height_at(x) < 0:
+            if self.world.id == "k2":
+                return rng.choice(self.props[:2])
+            return self.props[2 if self.world.id == START_WORLD else 1]
+        if kind == "valley" and self.world.id == START_WORLD:
+            return rng.choice((self.props[1], self.props[3]))
         if self.world.id == START_WORLD:
             use_tree = kind == "woods" and rng.random() < 0.82
             return rng.choice(self.props[:2] if use_tree else self.props[2:])
         return rng.choice(self.props)
 
     def draw_props(self, screen, camera_x, camera_y=0):
-        varied = self.terrain.course_version >= VARIED_ROUTE_VERSION
-        spacing = PROP_GRID if varied else self.prop_spacing
-        first = int((camera_x - 190) // spacing)
-        last = int((camera_x + screen.get_width() + 190) // spacing)
+        first = int((camera_x - 190) // PROP_GRID)
+        last = int((camera_x + screen.get_width() + 190) // PROP_GRID)
         for index in range(first, last + 1):
             rng = random.Random(self.world.seed + index * 373)
-            if varied:
-                x = index * spacing + rng.randint(30, spacing - 30)
-                image = self._route_prop(x, rng)
-            else:
-                x = index * spacing + rng.randint(245, 500)
-                image = self.props[rng.randrange(len(self.props))]
+            x = index * PROP_GRID + rng.randint(30, PROP_GRID - 30)
+            image = self._route_prop(x, rng)
             if image is None or self.terrain.landmark_x(x, margin=image.get_width() // 2) != x:
                 continue
             y = round(self.terrain.height_at(x)) + 4 - camera_y
