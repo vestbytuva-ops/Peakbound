@@ -8,9 +8,6 @@ from game import CURRENT_COURSE_VERSION, speeds
 from game.paths import ASSETS
 
 
-HEAD_POSITION = (84, -18)
-
-
 @dataclass(frozen=True)
 class DrivingInput:
     """Capture pedal and air control input for one physics step."""
@@ -42,7 +39,7 @@ class VehicleSpec:
     grip: float
     fuel_use: float
     half_wheelbase: float = 40
-    driver_offset: tuple[int, int] = (0, 0)
+    driver_offset: tuple[int, int] = (88, -20)
     outline_contacts: tuple[tuple[float, float, float], ...] = ()
     downforce: float = 0.0
 
@@ -60,13 +57,13 @@ VEHICLES = {
     "rally": VehicleSpec("Rally", "car-rallycar.png", "car_gravel_tire.png", (129, 92), 14,
                          "Good grip and quick acceleration.",
                          525, speeds.RALLY_SPEED, 1.24, 1.04,
-                         half_wheelbase=39, driver_offset=(-2, 2),
+                         half_wheelbase=39, driver_offset=(86, -20),
                          outline_contacts=((-60, -4, 0), (57, -5, 0), (-61, -42, 2),
                                            (-12, -44, 9), (17, -33, 1))),
     "formula": VehicleSpec("Formula", "car-racecar.png", "car_formula_tire.png",
                            (126, 86), 14, "High top speed and downforce.",
                            495, speeds.FORMULA_SPEED, 0.88, 1.10,
-                           half_wheelbase=37, driver_offset=(23, 14),
+                           half_wheelbase=37, driver_offset=(111, -8),
                            outline_contacts=((-58, -26, 0), (50, -1, 0), (-61, -35, 1),
                                              (3, -36, 8), (22, -11, 1)),
                            downforce=285.0),
@@ -84,9 +81,7 @@ def _vehicle_sprites(spec, wheel_radius):
     assembled = pg.Surface((256, 172), pg.SRCALPHA)
     left, top = 128 - spec.axle[0], 146 - spec.axle[1]
     seat_x, seat_y = spec.driver_offset
-    assembled.blit(_sprite("driver-body.png"), (left + 45 + seat_x, top + 22 + seat_y))
-    head_x, head_y = HEAD_POSITION
-    assembled.blit(_sprite("driver-head.png"), (left + head_x + seat_x, top + head_y + seat_y))
+    assembled.blit(_sprite("driver.png"), (left + seat_x, top + seat_y))
     assembled.blit(_sprite(spec.image), (left, top))
     body = pg.transform.scale(assembled, (128, 86))
     diameter = wheel_radius * 2
