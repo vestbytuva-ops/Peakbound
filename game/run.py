@@ -1,15 +1,15 @@
 from dataclasses import dataclass
 from math import atan, copysign, cos, remainder, tau
+import random
 
 from game.cargo import Cargo
 from game.chase import Chase
 from game.progress import UPGRADE_COSTS
 from game.replay import ReplayRecorder
+from game.terrain import MOUNTAIN_ROUTE_VERSION, PIXELS_PER_METRE, START_X
 from game.vehicle import DrivingInput, Vehicle
 
 
-START_X = 150
-PIXELS_PER_METRE = 20
 SECTOR_WIDTH = 2400
 COIN_VALUE = 5
 FLIP_REWARD = 10
@@ -92,6 +92,8 @@ class Run:
 
     def _spawn_sector(self, sector):
         base = sector * SECTOR_WIDTH
+        if self.terrain.course_version >= MOUNTAIN_ROUTE_VERSION:
+            return self._mountain_pickups(base)
         items = []
         for start in (490, 1080, 1900):
             for gap in (0, 68, 136):
@@ -101,10 +103,39 @@ class Run:
         items.append(Pickup("fuel", fuel_x, self.terrain.height_at(fuel_x) - 27))
         return items
 
+    def _mountain_pickups(self, base):
+        """Keep nine coins and one fuel can per sector, even on a return trip."""
+        road = self.terrain
+        rng = random.Random(road.world.seed + base)
+        # Favor level ground and limit the gap between fuel cans to 145 metres.
+        candidates = (base + rng.randint(1250, 1750) for _ in range(7))
+        fuel = min(candidates, key=lambda x: abs(road.slope_at(x)))
+        items = [Pickup("fuel", fuel, road.height_at(fuel) - 27)]
+        # Look for a crest in each gap and leave room for the widest coin group.
+        middle = (base + fuel) // 2
+        groups = []
+        for low, high in ((base + 360, middle - 150), (middle + 150, fuel - 180),
+                          (fuel + 180, base + SECTOR_WIDTH - 160)):
+            crest = next((x for x in range(low, high, 40)
+                          if road.slope_at(x - 80) < -0.14 and road.slope_at(x + 80) > 0.14), None)
+            groups.append((crest or rng.randint(low, high), crest is not None))
+        # Give the longest line of coins to a jump, or a random stretch of road.
+        rng.shuffle(groups)
+        groups.sort(key=lambda group: group[1])
+        for count, (center, crest) in enumerate(groups, start=2):
+            spacing = rng.randint(60, 80)
+            for i in range(count):
+                t = i / (count - 1)
+                x = center + round((t - 0.5) * (count - 1) * spacing)
+                lift = 88 * t * (1 - t) if crest else 0
+                items.append(Pickup("coin", x, road.height_at(x) - 37 - lift))
+        return items
+
     def nearby_pickups(self, left, right):
         sectors = range(max(0, int(left // SECTOR_WIDTH)), max(0, int(right // SECTOR_WIDTH) + 1))
         for index in tuple(self.pickups):
-            if index not in sectors:
+            # Keep adjacent sectors for the wider view drawn between physics steps.
+            if index < sectors.start - 1 or index > sectors.stop:
                 del self.pickups[index]
         for index in sectors:
             if index not in self.pickups:
