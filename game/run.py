@@ -341,7 +341,7 @@ class Run:
         hard_landing = self._update_landing(dt)
         if self.mode == "post":
             self._update_post(dt, hard_landing)
-        if self.chase and self.chase.update(dt, self.elapsed, car.x, self.distance):
+        if self.chase and self.chase.update(dt, self.elapsed, car, self.distance):
             self._stop(CAUGHT)
         # Count fuel pickups and deliveries before checking the tank.
         if not self.reason:
