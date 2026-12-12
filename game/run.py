@@ -5,11 +5,12 @@ import random
 from game.cargo import Cargo
 from game.chase import Chase
 from game.replay import ReplayRecorder
-from game.terrain import MOUNTAIN_ROUTE_VERSION, PIXELS_PER_METRE, START_X
+from game.terrain import MOUNTAIN_ROUTE_VERSION, PIXELS_PER_METRE, ROADSIDE_VERSION, START_X
 from game.vehicle import DrivingInput, Vehicle
 
 
 SECTOR_WIDTH = 2400
+STEEP_GRADE = 1.2
 COIN_VALUE = 5
 FLIP_REWARD = 10
 FLIP_LANDING_TIME = 0.55
@@ -105,13 +106,15 @@ class Run:
         items.append(Pickup("fuel", fuel_x, self.terrain.height_at(fuel_x) - 27))
         return items
 
+    def _fuel_stop(self, base, rng):
+        candidates = (base + rng.randint(1250, 1750) for _ in range(7))
+        return min(candidates, key=lambda x: abs(self.terrain.slope_at(x)))
+
     def _mountain_pickups(self, base):
-        """Keep nine coins and one fuel can per sector, even on a return trip."""
+        """Keep the same coins and fuel stops on every visit to a sector."""
         road = self.terrain
         rng = random.Random(road.world.seed + base)
-        # Favor level ground and limit the gap between fuel cans to 145 metres.
-        candidates = (base + rng.randint(1250, 1750) for _ in range(7))
-        fuel = min(candidates, key=lambda x: abs(road.slope_at(x)))
+        fuel = self._fuel_stop(base, rng)
         items = [Pickup("fuel", fuel, road.height_at(fuel) - 27)]
         # Look for a crest in each gap and leave room for the widest coin group.
         middle = (base + fuel) // 2
@@ -131,6 +134,15 @@ class Run:
                 x = center + round((t - 0.5) * (count - 1) * spacing)
                 lift = 88 * t * (1 - t) if crest else 0
                 items.append(Pickup("coin", x, road.height_at(x) - 37 - lift))
+        if base and road.course_version >= ROADSIDE_VERSION:
+            # Check the whole gap, including the part in the previous sector.
+            previous = base - SECTOR_WIDTH
+            start = self._fuel_stop(previous, random.Random(road.world.seed + previous))
+            gap = range(start, fuel, PIXELS_PER_METRE)
+            if any(abs(road.slope_at(x)) >= STEEP_GRADE for x in gap):
+                # Keep both new gaps between 40 and 80 metres, clear of coins.
+                stop = min(range(base + 150, base + 181, 10), key=lambda x: abs(road.slope_at(x)))
+                items.append(Pickup("fuel", stop, road.height_at(stop) - 27))
         return items
 
     def nearby_pickups(self, left, right):
