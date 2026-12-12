@@ -107,6 +107,20 @@ class VehicleSprite:
             self.spec, self.wheel_radius
         )
 
+    def road_pose(self, terrain, x, wheel_angle):
+        """Keep both wheels of a pace ghost on the current road."""
+        def axle_height(at):
+            slope = terrain.slope_at(at)
+            return terrain.height_at(at) - self.wheel_radius * math.hypot(1, slope)
+
+        angle = math.atan(terrain.slope_at(x))
+        # The horizontal distance between the wheels shrinks on steep slopes.
+        for _ in range(2):
+            span = self.half_wheelbase * math.cos(angle)
+            rear, front = axle_height(x - span), axle_height(x + span)
+            angle = math.atan2(front - rear, 2 * span)
+        return x, (rear + front) / 2, angle, wheel_angle
+
     def draw_pose(self, screen, camera_x, pose, ghost=False, camera_y=0):
         x, y, angle, wheel_angle = pose
         y -= camera_y

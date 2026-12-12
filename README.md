@@ -48,7 +48,7 @@ In Mountain Mail, a hard landing can bounce the rear gift into the air. At high 
 
 A coin pickup gives you **5 peaks**. Land a frontflip or backflip on your wheels to earn **10 peaks** per turn. A double flip earns **20 peaks**. If one wheel touches first, you have just over half a second to steady the car.
 
-In **Previous Runs**, you can race a ghost on its original course. Older recordings keep their original fuel, chase and gift rules, including roadside guards in version 21 and gift losses on impact through version 22. You can keep driving after the recording ends. Select **Turn Off Ghost** to play the latest course.
+In **Previous Runs**, select a run to race its ghost. Every race uses the current road and driving rules. A ghost marked **Pace only** follows the current road at its recorded pace because the hills have changed since that run. Other ghosts repeat the recorded jumps and landings. You can keep driving after the recording ends. Select **Turn Off Ghost** to drive alone.
 
 ## Test drive
 

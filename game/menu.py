@@ -1,8 +1,7 @@
 """Draw the game menus with Pygame text and rectangles."""
-from game import CURRENT_COURSE_VERSION, MODES
+from game import MODES
 from game.progress import UPGRADE_COSTS, format_currency
-from game.run import FUEL_END_VERSION
-from game.terrain import ROADSIDE_VERSION, WORLD_PRICES, WORLDS
+from game.terrain import WORLD_PRICES, WORLDS
 from game.vehicle import VEHICLES
 
 
@@ -76,21 +75,13 @@ class MainMenu:
         self._add(ui, "garage", f"Garage: {car}", 378, x=right)
         self._add(ui, "history", "Previous Runs", 442, x=right)
         record = game._selected_record()
-        version = record.course_version if record else CURRENT_COURSE_VERSION
         if game.mode == "post":
             objective = "Drive as far as you can. Pass cabins with at least one gift on board."
-        elif game.mode == "escape" and version == ROADSIDE_VERSION:
-            objective = "Outrun the pack. Pass guards quickly or jump over them."
         elif game.mode == "escape":
             objective = "Outrun the skeletons and keep your car on its wheels."
         else:
-            objective = (
-                "Drive as far as you can. Staying upside down ends the run."
-            )
-        if version >= ROADSIDE_VERSION:
-            objective += " Coast to a can if you run out of fuel."
-        elif version >= FUEL_END_VERSION:
-            objective += " An empty tank ends the run."
+            objective = "Drive as far as you can. Staying upside down ends the run."
+        objective += " Coast to a can if you run out of fuel."
         ui.text(screen, objective, (self.center_x, 525), 20, MUTED, anchor="center")
         start = "Race the Ghost" if record else "Start Driving"
         self._add(ui, "back", "Back", 562, x=self.center_x - 168, width=300)
@@ -150,8 +141,8 @@ class MainMenu:
             label = f"{record.distance:.0f} m: {vehicle}: {record.created}"
             if record.mode == "post":
                 label += f": {record.deliveries} delivered"
-            if record.course_version < CURRENT_COURSE_VERSION:
-                label += ": Older course"
+            if record.pace_only:
+                label += ": Pace only"
             self._add(ui, "select:" + record.id, label, 156 + 56 * index,
                       width=760, height=48, enabled=bool(record.frames))
         if game.ghost_id:

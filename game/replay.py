@@ -69,7 +69,10 @@ class ReplayRecorder:
 
 
 class GhostReplay:
-    def __init__(self, frames):
+    """Interpolate a saved run without changing the current driving rules."""
+
+    def __init__(self, frames, *, pace_only=False):
+        self.pace_only = pace_only
         self.frames = validate_frames(frames) or []
         self._times = [frame[0] for frame in self.frames]
 

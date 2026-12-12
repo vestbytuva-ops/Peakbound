@@ -60,6 +60,11 @@ class RunRecord:
     created: str
     course_version: int = 1
 
+    @property
+    def pace_only(self) -> bool:
+        """Runs before version 19 used a different road layout."""
+        return self.course_version < 19
+
 
 @dataclass(frozen=True)
 class RunTotals:

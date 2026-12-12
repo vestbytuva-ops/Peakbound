@@ -114,17 +114,15 @@ class Game:
             self.transition("route")
             return
         record = self._selected_record()
-        course_version = record.course_version if record else CURRENT_COURSE_VERSION
-        if self.terrain.course_version != course_version:
-            self.terrain = Terrain(self.world_id, course_version)
-            self.scenery = Scenery(self.width, self.height, self.terrain)
         self.feedback.reset()
         self.run = Run(self.terrain, self.world_id, self.mode, self.vehicle_id,
                        self.progress.upgrades_for(self.vehicle_id),
                        on_feedback=self.feedback.emit)
-        self.ghost = GhostReplay(record.frames) if record else None
-        ghost_id = record.vehicle if record and record.vehicle in VEHICLES else self.vehicle_id
-        self.ghost_vehicle = VehicleSprite(ghost_id, course_version) if record else None
+        self.ghost = self.ghost_vehicle = None
+        if record:
+            ghost_id = record.vehicle if record.vehicle in VEHICLES else self.vehicle_id
+            self.ghost_vehicle = VehicleSprite(ghost_id, CURRENT_COURSE_VERSION)
+            self.ghost = GhostReplay(record.frames, pace_only=record.pace_only)
         self.camera.x = self.camera.y = 0.0
         self.last_record = None
         self.new_best = False
@@ -139,7 +137,6 @@ class Game:
         record = self.progress.save_run(
             run.world_id, run.mode, run.vehicle_id, run.distance, run.coins,
             run.deliveries, run.elapsed, run.reason, frames,
-            course_version=run.terrain.course_version,
         )
         if record is None:
             return False
@@ -375,6 +372,8 @@ class Game:
         if self.ghost:
             pose = self.ghost.pose_at(self.run.elapsed)
             if pose is not None:
+                if self.ghost.pace_only:
+                    pose = self.ghost_vehicle.road_pose(self.terrain, pose[0], pose[3])
                 self.ghost_vehicle.draw_pose(
                     screen, camera_x, pose, ghost=True, camera_y=camera_y
                 )
