@@ -92,7 +92,7 @@ class Instruments:
             screen.blit(self.parcel, self.parcel.get_rect(midleft=(tank_x, coins_y)))
             color = RED if run.gifts_left < GIFT_CAPACITY else PAPER
             gifts = f"{run.gifts_left}/{GIFT_CAPACITY} gifts left"
-            cabins = f"{run.deliveries}/{run.post_goal} cabins"
+            cabins = f"{run.deliveries} delivered"
             self._readout(screen, text, gifts,
                           (tank_x + 70, coins_y - 9), 23, color)
             self._readout(screen, text, cabins,

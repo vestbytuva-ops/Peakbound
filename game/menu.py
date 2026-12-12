@@ -1,7 +1,7 @@
 """Draw the game menus with Pygame text and rectangles."""
 from game import CURRENT_COURSE_VERSION, MODES
 from game.progress import UPGRADE_COSTS, format_currency
-from game.run import FUEL_END_VERSION, post_goal_for
+from game.run import FUEL_END_VERSION
 from game.terrain import WORLD_PRICES, WORLDS
 from game.vehicle import VEHICLES
 
@@ -77,10 +77,7 @@ class MainMenu:
         self._add(ui, "history", "Previous Runs", 442, x=right)
         record = game._selected_record()
         if game.mode == "post":
-            goal = post_goal_for(record)
-            objective = (
-                f"Deliver to {goal} different cabins. Keep at least one gift."
-            )
+            objective = "Drive as far as you can. Pass cabins with at least one gift on board."
         elif game.mode == "escape":
             objective = "Outrun the skeletons and keep your car on its wheels."
         else:

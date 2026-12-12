@@ -158,9 +158,7 @@ class UI:
         screen.fill(BACKGROUND)
         run = game.run
         x = self.center_x
-        title = "Mail Run Complete!" if run.post_complete else "Results"
-        if run.reason == OUT_OF_FUEL:
-            title = OUT_OF_FUEL
+        title = OUT_OF_FUEL if run.reason == OUT_OF_FUEL else "Results"
         self.text(screen, title, (x, 70), 48, bold=True, anchor="midtop")
         self.text(screen, f"{run.distance:.0f} m", (x, 196), 66, bold=True, anchor="center")
         rows = [f"+{format_currency(run.coins)}"]

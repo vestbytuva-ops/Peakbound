@@ -132,8 +132,9 @@ def _read_record(raw):
 
 
 def _ranking(record):
+    """Rank by distance and use deliveries to break ties in Mountain Mail."""
     deliveries = record.deliveries if record.mode == "post" else 0
-    return deliveries, record.distance
+    return record.distance, deliveries
 
 
 def _best_run(records):

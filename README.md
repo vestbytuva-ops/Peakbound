@@ -31,9 +31,9 @@ Fuel cans refill your tank. On the current course version, running out of fuel e
 ## Goals and rewards
 
 - **Free Drive.** Try to beat your distance record. The run ends if your car stays upside down for 0.75 seconds. The live distance goes down if you roll back. The results show the farthest point you reached.
-- **Mountain Mail.** Reach five different cabins with at least one of your two gifts. Pass close to the ground to deliver. Each cabin counts once. Losing both gifts ends the run. If you roll over, the car is put back on its wheels.
+- **Mountain Mail.** Drive as far as you can while keeping at least one gift on board. Pass a cabin close to the ground to make a delivery. Each cabin counts once. There is no delivery limit. Distance decides the record, with deliveries breaking ties. Losing both gifts ends the run. If you roll over, the car is put back on its wheels.
 - **Escape.** Drive as far as you can before the skeletons catch you. The run also ends if your car stays upside down.
 
 In Mountain Mail, a gift can fall off if it hits the edge of the cargo bed at speed or the car lands hard after a jump. A softer landing can also knock a gift loose if it has already slid toward the edge or the car is spinning quickly. After one gift falls, the other stays on for at least half a second.
 
-A coin pickup gives you **5 peaks**. Each full frontflip or backflip earns **10 peaks** when you land on your wheels. In **Previous Runs**, you can choose a recording and race its ghost on the same course version. In Mountain Mail, the goal is to reach at least five cabins and at least one more than in the recording.
+A coin pickup gives you **5 peaks**. Each full frontflip or backflip earns **10 peaks** when you land on your wheels. In **Previous Runs**, you can choose a recording and race its ghost on the same course version. You can keep driving after the recording ends.

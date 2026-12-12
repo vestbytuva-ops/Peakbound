@@ -12,7 +12,7 @@ from game.menu import MENU_STATES, WORLD_UNLOCK_STATE
 from game.paths import ASSETS, documentation_path
 from game.progress import ProgressStore
 from game.replay import GhostReplay
-from game.run import Run, post_goal_for
+from game.run import Run
 from game.scenery import Scenery
 from game.terrain import START_WORLD, WORLD_PRICES, Terrain
 from game.ui import UI
@@ -115,7 +115,7 @@ class Game:
         self.feedback.reset()
         self.run = Run(self.terrain, self.world_id, self.mode, self.vehicle_id,
                        self.progress.upgrades_for(self.vehicle_id),
-                       on_feedback=self.feedback.emit, post_goal=post_goal_for(record))
+                       on_feedback=self.feedback.emit)
         if self.run.chase and self.chase_view is None:
             self.chase_view = ChaseView()
         self.ghost = GhostReplay(record.frames) if record else None

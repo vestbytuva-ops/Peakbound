@@ -15,7 +15,6 @@ COIN_VALUE = 5
 FLIP_REWARD = 10
 POST_SPACING = 2100
 GIFT_CAPACITY = 2
-POST_GOAL = 5
 HARD_LANDING = 195
 MIN_LANDING_AIRTIME = 0.12
 MIN_LANDING_IMPACT = 70  # Speed toward the ground in pixels per second.
@@ -32,18 +31,11 @@ class Pickup:
     y: float
 
 
-def post_goal_for(record):
-    """Require at least five cabins and one more than the previous run."""
-    if record and record.mode == "post":
-        return max(POST_GOAL, record.deliveries + 1)
-    return POST_GOAL
-
-
 class Run:
     """Track the car, rewards, and outcome of a single run."""
 
     def __init__(self, terrain, world_id, mode, vehicle_id, upgrades,
-                 on_feedback=None, *, post_goal=POST_GOAL):
+                 on_feedback=None):
         self.terrain = terrain
         self.world_id = world_id
         self.mode = mode
@@ -64,8 +56,7 @@ class Run:
         self.flip_reward_until = 0.0
         self._flip_rotation = 0.0
         self._jump_flips = 0
-        self.deliveries = 0
-        self.post_goal = post_goal
+        self.delivered_posts = set()
         self.elapsed = 0.0
         self.reason = None
         self.chase = None
@@ -75,7 +66,6 @@ class Run:
         self.cargo = Cargo() if mode == "post" and terrain.course_version >= 4 else None
         self.gifts_left = GIFT_CAPACITY if mode == "post" else 0
         self.gift_lost_until = 0.0
-        self.last_post = set()
         self.airtime = 0.0
         self.rollover_time = 0.0
         self.refuel_amount = 0.0
@@ -97,8 +87,8 @@ class Run:
         )
 
     @property
-    def post_complete(self):
-        return self.mode == "post" and self.deliveries >= self.post_goal
+    def deliveries(self):
+        return len(self.delivered_posts)
 
     def _spawn_sector(self, sector):
         base = sector * SECTOR_WIDTH
@@ -197,13 +187,9 @@ class Run:
                 self._stop("All gifts lost")
                 return
         for x in self.nearby_posts(car.x - 36, car.x + 36):
-            if x in self.last_post or abs(self.terrain.height_at(x) - car.y) > 86:
-                continue
-            self.last_post.add(x)
-            self.deliveries += 1
-            if self.post_complete:
-                self._stop("Mail run complete")
-                return
+            # Count each cabin once, even if the car rolls back past it.
+            if abs(self.terrain.height_at(x) - car.y) <= 86:
+                self.delivered_posts.add(x)
 
     def _stop(self, reason):
         self.reason = reason
