@@ -55,8 +55,8 @@ class MainMenu:
         prefs = game.progress.effects
         sound = "On" if prefs.sound_enabled else "Off"
         shake = f"{prefs.shake_strength}%" if prefs.shake_strength else "Off"
-        self._add(ui, "toggle_sound", f"Game Sound · {sound}", 230)
-        self._add(ui, "cycle_shake", f"Camera Shake · {shake}", 296)
+        self._add(ui, "toggle_sound", f"Game Sound: {sound}", 230)
+        self._add(ui, "cycle_shake", f"Camera Shake: {shake}", 296)
         self._add(ui, "back", "Back", 410)
 
     def _route(self, screen, game, ui):
@@ -73,7 +73,7 @@ class MainMenu:
             self._add(ui, "mode:" + mode, label, 204 + 53 * index, x=right,
                       height=44, active=game.mode == mode)
         car = VEHICLES[game.vehicle_id].name
-        self._add(ui, "garage", f"Garage · {car}", 378, x=right)
+        self._add(ui, "garage", f"Garage: {car}", 378, x=right)
         self._add(ui, "history", "Previous Runs", 442, x=right)
         record = game._selected_record()
         if game.mode == "post":
@@ -116,7 +116,7 @@ class MainMenu:
         ui.text(screen, VEHICLES[vehicle].description, (left, 175), 22,
                 anchor="center")
         balance = format_currency(progress.balance)
-        ui.text(screen, f"Upgrades · {balance}", (right, 175), 22,
+        ui.text(screen, f"Upgrades: {balance}", (right, 175), 22,
                 anchor="center")
         for index, (key, spec) in enumerate(VEHICLES.items()):
             self._add(ui, "vehicle:" + key, spec.name, 204 + 60 * index, x=left,
@@ -125,10 +125,13 @@ class MainMenu:
         for index, (key, label) in enumerate(UPGRADES.items()):
             cost = progress.upgrade_cost(vehicle, key)
             level = f"{levels[key]}/{len(UPGRADE_COSTS)}"
-            price = "Max level" if cost is None else format_currency(cost)
-            self._add(ui, "upgrade:" + key, f"{label} {level} · {price}",
-                      204 + 60 * index, x=right,
-                      enabled=cost is not None and cost <= progress.balance)
+            action = "upgrade:" + key
+            enabled = cost is not None and cost <= progress.balance
+            self._add(ui, action, f"{label} {level}", 204 + 60 * index,
+                      x=right, enabled=enabled)
+            if enabled and ui.focused_action == action:
+                ui.text(screen, f"Next level: {format_currency(cost)}",
+                        (right, 409), 20, MUTED, anchor="center")
         self._add(ui, "back", "Back", 602)
 
     def _history(self, screen, game, ui):
@@ -139,11 +142,11 @@ class MainMenu:
         for index, record in enumerate(records[:6]):
             spec = VEHICLES.get(record.vehicle)
             vehicle = spec.name if spec else record.vehicle
-            label = f"{record.distance:.0f} m · {vehicle} · {record.created}"
+            label = f"{record.distance:.0f} m: {vehicle}: {record.created}"
             if record.mode == "post":
-                label += f" · {record.deliveries} delivered"
+                label += f": {record.deliveries} delivered"
             if record.course_version < CURRENT_COURSE_VERSION:
-                label += " · Older course"
+                label += ": Older course"
             self._add(ui, "select:" + record.id, label, 156 + 56 * index,
                       width=760, height=48, enabled=bool(record.frames))
         if game.ghost_id:
