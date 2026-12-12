@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from math import atan, copysign, cos, remainder, tau
+from math import atan, copysign, cos, radians, remainder, tau
 import random
 
 from game.cargo import Cargo
@@ -13,6 +13,8 @@ from game.vehicle import DrivingInput, Vehicle
 SECTOR_WIDTH = 2400
 COIN_VALUE = 5
 FLIP_REWARD = 10
+FLIP_LANDING_TIME = 0.55
+FLIP_LANDING_MARGIN = radians(60)
 POST_SPACING = 2100
 GIFT_CAPACITY = 2
 HARD_LANDING = 195
@@ -52,10 +54,12 @@ class Run:
         self.throttle = 0
         self.distance = 0.0
         self.coins = 0
+        self.flip_name = ""
         self.flip_reward = 0
         self.flip_reward_until = 0.0
         self._flip_rotation = 0.0
-        self._jump_flips = 0
+        self._jump_flips = []
+        self._landing_deadline = 0.0
         self.delivered_posts = set()
         self.elapsed = 0.0
         self.reason = None
@@ -172,27 +176,43 @@ class Run:
                 if self.on_feedback and amount > 0:
                     self.on_feedback(item.kind, item.x, item.y, amount)
 
-    def _update_flips(self, previous_angle):
-        car = self.vehicle
-        if car.body_contact or car.tumbling:
-            self._jump_flips = None
-        elif self._jump_flips is not None and (not car.grounded or self.airtime > 0):
-            # The angle wraps from pi to -pi after half a turn.
-            turn = remainder(car.angle - previous_angle, tau)
-            if turn * self._flip_rotation < 0:
-                self._flip_rotation = 0.0
-            self._flip_rotation += turn
-            if abs(self._flip_rotation) >= tau - 1e-9:
-                self._jump_flips += 1
-                self._flip_rotation -= copysign(tau, self._flip_rotation)
+    def _track_air_turn(self, previous_angle):
+        # Unwrap the angle so a correction only subtracts from the turn.
+        self._flip_rotation += remainder(self.vehicle.angle - previous_angle, tau)
+        # The takeoff and landing slopes can differ in either direction.
+        margin = FLIP_LANDING_MARGIN if self.vehicle.grounded else 1e-9
+        if abs(self._flip_rotation) >= tau - margin:
+            name = "Backflip" if self._flip_rotation < 0 else "Frontflip"
+            self._jump_flips.append(name)
+            self._flip_rotation -= copysign(tau, self._flip_rotation)
 
-        if car.grounded:
-            if self._jump_flips and cos(car.angle - atan(self.terrain.slope_at(car.x))) > 0.5:
-                self.flip_reward = FLIP_REWARD * self._jump_flips
-                self.coins += self.flip_reward
-                self.flip_reward_until = self.elapsed + 1.2
+    def _update_flips(self, previous_angle):
+        """Pay for airborne turns once the car lands on its wheels."""
+        car = self.vehicle
+        if not self._landing_deadline:
+            if car.grounded and not self.airtime:
+                return
+            if not car.tumbling:
+                self._track_air_turn(previous_angle)
+            if not car.grounded and not car.body_contact:
+                return
             self._flip_rotation = 0.0
-            self._jump_flips = 0
+            if not self._jump_flips:
+                return
+            self._landing_deadline = self.elapsed + FLIP_LANDING_TIME
+
+        # Freeze the count on first contact and let a one-wheel landing settle.
+        alignment = cos(car.angle - atan(self.terrain.slope_at(car.x)))
+        if self.elapsed <= self._landing_deadline and not self.rollover_time:
+            if not car.grounded or car.tumbling or alignment <= 0.5:
+                return
+            count = len(self._jump_flips)
+            self.flip_name = self._jump_flips[0] if count == 1 else f"{count} flips"
+            self.flip_reward = FLIP_REWARD * count
+            self.coins += self.flip_reward
+            self.flip_reward_until = self.elapsed + 1.2
+        self._jump_flips.clear()
+        self._landing_deadline = 0.0
 
     def _update_landing(self, dt):
         car = self.vehicle
@@ -239,13 +259,13 @@ class Run:
         car.update(dt, controls, self.terrain,
                    engine_running=self.engine_running)
         self.elapsed += dt
-        self._update_flips(previous_angle)
         self.distance = max(self.distance, self.current_distance)
         # Measure tilt against the road to allow steep climbs.
         on_roof = car.body_contact and (
             cos(car.angle - atan(self.terrain.slope_at(car.x))) < -0.5
         )
         self.rollover_time = self.rollover_time + dt if on_roof else 0.0
+        self._update_flips(previous_angle)
         if self.rollover_time >= ROLLOVER_DELAY:
             if self.mode == "post":
                 # Right the car so the remaining gifts can still be delivered.

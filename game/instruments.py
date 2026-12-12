@@ -64,7 +64,7 @@ class Instruments:
         icon = self.coin_icon.get_rect(midright=(amount.left - 8, coins_y))
         screen.blit(self.coin_icon, icon)
         if run.elapsed < run.flip_reward_until:
-            bonus = f"Flip +{format_currency(run.flip_reward)}"
+            bonus = f"{run.flip_name} +{format_currency(run.flip_reward)}"
             self._readout(screen, text, bonus, (center_x, 55), 24, GOLD,
                           anchor="center")
 
