@@ -70,8 +70,7 @@ class MainMenu:
         car = VEHICLES[game.vehicle_id].name
         ui.add("garage", f"Garage: {car}", 378, x=right)
         ui.add("history", "Previous Runs", 442, x=right)
-        objective = OBJECTIVES[game.mode] + " Coast to a can if you run out of fuel."
-        ui.text(screen, objective, (self.center_x, 525), 20, MUTED, anchor="center")
+        ui.text(screen, OBJECTIVES[game.mode], (self.center_x, 525), 20, MUTED, anchor="center")
         start = "Race the Ghost" if game.selected_record() else "Start Driving"
         ui.add("back", "Back", 562, x=self.center_x - 168, width=300)
         ui.add("start", start, 562, x=self.center_x + 168, width=300)
