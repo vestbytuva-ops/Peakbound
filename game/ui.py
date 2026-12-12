@@ -7,7 +7,7 @@ from game.instruments import Instruments
 from game.menu import BACKGROUND, MENU_STATES, MUTED, MainMenu
 from game.paths import ASSETS
 from game.progress import format_currency
-from game.run import OUT_OF_FUEL
+from game.run import CAUGHT, OUT_OF_FUEL
 
 
 PAPER = (255, 251, 241)
@@ -18,6 +18,7 @@ EDGE = (106, 118, 135)
 FOCUS_EDGE = (185, 207, 228)
 ACTIVE_MARK = (130, 158, 184)
 MENU_CONFIRM = ASSETS / "feedback" / "menu-confirm.ogg"
+RESULT_TITLES = {CAUGHT: "Caught by Skeletons", OUT_OF_FUEL: OUT_OF_FUEL}
 NAVIGATION_KEYS = {pg.K_UP: -1, pg.K_LEFT: -1, pg.K_DOWN: 1, pg.K_RIGHT: 1, pg.K_TAB: 1}
 
 
@@ -166,7 +167,7 @@ class UI:
         screen.fill(BACKGROUND)
         run = game.run
         x = self.center_x
-        title = OUT_OF_FUEL if run.reason == OUT_OF_FUEL else "Results"
+        title = RESULT_TITLES.get(run.reason, "Results")
         self.text(screen, title, (x, 70), 48, bold=True, anchor="midtop")
         self.text(screen, f"{run.distance:.0f} m", (x, 196), 66, bold=True, anchor="center")
         rows = [f"+{format_currency(run.coins)}"]

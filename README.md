@@ -42,8 +42,10 @@ In the garage, point at an upgrade to see its price below the list. You can also
 
 - **Free Drive.** Try to beat your distance record. The run ends if your car stays upside down for 0.75 seconds. The live distance goes down if you roll back. The results show the farthest point you reached.
 - **Mountain Mail.** Drive as far as you can while keeping at least one gift on board. Pass a cabin close to the ground to make a delivery. Each cabin counts once. There is no delivery limit. Distance decides the record, with deliveries breaking ties. Losing both gifts ends the run. If you roll over, the car is put back on its wheels.
-- **Escape.** Drive as far as you can before the skeletons catch you. The run also ends if your car stays upside down.
+- **Escape.** Watch **Lead** to see how many metres you have left before the skeletons catch you. It turns gold at 5 metres and red at 3. The pack gets faster over the first 45 seconds and sprints when you pull ahead. Hills and mud slow it down. Keep your speed through landings and stay off your roof.
 
 In Mountain Mail, a gift can fall off if it hits the edge of the cargo bed at speed or the car lands hard after a jump. A softer landing can also knock a gift loose if it has already slid toward the edge or the car is spinning quickly. After one gift falls, the other stays on for at least half a second.
 
-A coin pickup gives you **5 peaks**. Each full frontflip or backflip earns **10 peaks** when you land on your wheels. In **Previous Runs**, you can choose a recording and race its ghost on the same course version. You can keep driving after the recording ends.
+A coin pickup gives you **5 peaks**. Land a frontflip or backflip on your wheels to earn **10 peaks** per turn. A double flip earns **20 peaks**. If one wheel touches first, you have just over half a second to steady the car.
+
+In **Previous Runs**, you can race a ghost on its original course. Older Escape recordings keep their original chase speed. You can keep driving after the recording ends.
