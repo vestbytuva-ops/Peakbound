@@ -13,7 +13,7 @@ SECTOR_WIDTH = 2400
 COIN_VALUE = 5
 FLIP_REWARD = 10
 FLIP_LANDING_TIME = 0.55
-FLIP_LANDING_MARGIN = radians(60)
+FLIP_LANDING_MARGIN = radians(20)
 POST_SPACING = 2100
 GIFT_CAPACITY = 2
 HARD_LANDING = 195
@@ -57,6 +57,7 @@ class Run:
         self.flip_name = ""
         self.flip_reward = 0
         self.flip_reward_until = 0.0
+        self._takeoff_angle = 0.0
         self._flip_rotation = 0.0
         self._jump_flips = []
         self._landing_deadline = 0.0
@@ -174,14 +175,21 @@ class Run:
                     self.on_feedback(item.kind, item.x, item.y, amount)
 
     def _track_air_turn(self, previous_angle):
+        if not self.airtime:
+            self._takeoff_angle = previous_angle
         # Unwrap the angle so a correction only subtracts from the turn.
         self._flip_rotation += remainder(self.vehicle.angle - previous_angle, tau)
-        # The takeoff and landing slopes can differ in either direction.
-        margin = FLIP_LANDING_MARGIN if self.vehicle.grounded else 1e-9
-        if abs(self._flip_rotation) >= tau - margin:
-            name = "Backflip" if self._flip_rotation < 0 else "Frontflip"
-            self._jump_flips.append(name)
-            self._flip_rotation -= copysign(tau, self._flip_rotation)
+        if abs(self._flip_rotation) < tau - 1e-9:
+            if not self.vehicle.grounded or abs(self._flip_rotation) <= tau / 2:
+                return
+            # A car jumping uphill can land facing downhill after a full flip.
+            landing_angle = atan(self.terrain.slope_at(self.vehicle.x))
+            turn = self._flip_rotation + self._takeoff_angle - landing_angle
+            if abs(turn) < tau - FLIP_LANDING_MARGIN:
+                return
+        name = "Backflip" if self._flip_rotation < 0 else "Frontflip"
+        self._jump_flips.append(name)
+        self._flip_rotation -= copysign(tau, self._flip_rotation)
 
     def _update_flips(self, previous_angle):
         """Pay for airborne turns once the car lands on its wheels."""
