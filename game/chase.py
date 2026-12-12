@@ -1,6 +1,6 @@
 """Control and animate the skeletons in Escape mode."""
 
-from math import sin, tau
+from math import hypot, sin, tau
 from plistlib import load
 from re import findall
 
@@ -8,32 +8,66 @@ import pygame as pg
 
 from game import speeds
 from game.paths import ASSETS
+from game.progress import UPGRADE_COSTS
+from game.terrain import PIXELS_PER_METRE
 
 
 STARTING_GAP = 350
 CATCH_DISTANCE = 42
+PURSUIT_VERSION = 20
+SPRINT_GAP = 5 * PIXELS_PER_METRE
 MAX_PACK_SIZE = 14
 FRAME_COUNT = 12
 
 
 class Chase:
-    def __init__(self, start_x, max_engine_speed):
+    """Move the lead skeleton along the road and track the rest of the pack."""
+
+    def __init__(self, start_x, vehicle, terrain):
         self.front_x = start_x - STARTING_GAP
         self.size = 3
-        self.max_speed = speeds.SKELETON_MAX_SPEED_RATIO * max_engine_speed
-        self.speed = min(speeds.SKELETON_START_SPEED, self.max_speed)
+        self.terrain = terrain
+        self.engine_speed = vehicle.drive_speed
+        self.max_speed = self.engine_speed * speeds.SKELETON_SPRINT_RATIO
+        self.speed = 0.0
+        if terrain.course_version < PURSUIT_VERSION:
+            top_speed = vehicle.spec.speed_for_engine(len(UPGRADE_COSTS))
+            self.max_speed = speeds.SKELETON_MAX_SPEED_RATIO * top_speed
+            self.speed = min(speeds.SKELETON_START_SPEED, self.max_speed)
 
     def gap(self, car_x):
-        return max(0.0, car_x - self.front_x)
+        """Return the distance in pixels the pack must close to catch the car."""
+        return max(0.0, car_x - self.front_x - CATCH_DISTANCE)
+
+    def _pursuit_speed(self, elapsed, car_x):
+        progress = min(1.0, elapsed / speeds.SKELETON_RAMP_SECONDS)
+        ratio = speeds.SKELETON_JOG_RATIO + progress * (
+            speeds.SKELETON_RUN_RATIO - speeds.SKELETON_JOG_RATIO
+        )
+        # The pack builds pace over four seconds and sprints to close a big lead.
+        pace = self.engine_speed * ratio * min(1.0, elapsed / 4)
+        sprint = max(0, self.gap(car_x) - SPRINT_GAP) * 1.5 * min(1.0, elapsed)
+        speed = min(pace + sprint, self.max_speed)
+
+        # Follow the road surface and slow down on climbs and in mud.
+        slope = self.terrain.slope_at(self.front_x)
+        if self.terrain.surface_at(self.front_x) == "mud":
+            speed *= 0.8
+        uphill = max(0, -slope)
+        return speed / (hypot(1, slope) * (1 + 0.25 * uphill))
 
     def update(self, dt, elapsed, car_x, distance):
         self.size = min(MAX_PACK_SIZE, 3 + int(elapsed / 8) + int(distance / 95))
-        self.front_x += self.speed * dt
-        # Round the clock to avoid a late speed increase at a time boundary.
-        speed_steps = int(round(elapsed, 8) // speeds.SKELETON_INTERVAL_SECONDS)
-        target_speed = speeds.SKELETON_START_SPEED + speed_steps * speeds.SKELETON_SPEED_INCREASE
-        self.speed = min(target_speed, self.max_speed)
-        return self.gap(car_x) <= CATCH_DISTANCE
+        if self.terrain.course_version >= PURSUIT_VERSION:
+            self.speed = self._pursuit_speed(elapsed, car_x)
+            self.front_x += self.speed * dt
+        else:
+            # Older recordings advance before each speed increase.
+            self.front_x += self.speed * dt
+            steps = int(round(elapsed, 8) // speeds.SKELETON_INTERVAL_SECONDS)
+            target = speeds.SKELETON_START_SPEED + steps * speeds.SKELETON_SPEED_INCREASE
+            self.speed = min(target, self.max_speed)
+        return self.gap(car_x) == 0
 
 
 def _skeleton_parts():

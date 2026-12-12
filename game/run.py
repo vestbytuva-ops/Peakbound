@@ -4,7 +4,6 @@ import random
 
 from game.cargo import Cargo
 from game.chase import Chase
-from game.progress import UPGRADE_COSTS
 from game.replay import ReplayRecorder
 from game.terrain import MOUNTAIN_ROUTE_VERSION, PIXELS_PER_METRE, START_X
 from game.vehicle import DrivingInput, Vehicle
@@ -24,6 +23,7 @@ ROLLOVER_DELAY = 0.75
 FUEL_LIMIT_VERSION = 17
 FUEL_END_VERSION = 18
 OUT_OF_FUEL = "Out of Fuel"
+CAUGHT = "The skeletons caught you"
 
 
 @dataclass(frozen=True)
@@ -63,10 +63,7 @@ class Run:
         self.delivered_posts = set()
         self.elapsed = 0.0
         self.reason = None
-        self.chase = None
-        if mode == "escape":
-            max_engine_speed = self.vehicle.spec.speed_for_engine(len(UPGRADE_COSTS))
-            self.chase = Chase(START_X, max_engine_speed)
+        self.chase = Chase(START_X, self.vehicle, terrain) if mode == "escape" else None
         self.cargo = Cargo() if mode == "post" and terrain.course_version >= 4 else None
         self.gifts_left = GIFT_CAPACITY if mode == "post" else 0
         self.gift_lost_until = 0.0
@@ -286,7 +283,7 @@ class Run:
         if self.mode == "post":
             self._update_post(dt, hard_landing)
         if self.chase and self.chase.update(dt, self.elapsed, car.x, self.distance):
-            self._stop("The skeletons caught you")
+            self._stop(CAUGHT)
         # Count fuel pickups and deliveries before checking the tank.
         if (not self.reason and self.fuel == 0
                 and self.terrain.course_version >= FUEL_END_VERSION):
