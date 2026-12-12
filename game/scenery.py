@@ -3,12 +3,21 @@ import random
 import pygame as pg
 
 from game.paths import ASSETS
-from game.terrain import START_WORLD, VARIED_ROUTE_VERSION
+from game.terrain import (MOUNTAIN_ROUTE_VERSION, MOUNTAIN_STAGES, PIXELS_PER_METRE,
+                          START_WORLD, VARIED_ROUTE_VERSION)
 
 
 ASSET_DIR = ASSETS / "scenery"
 PROP_GRID = 188
-PROP_DENSITY = {"woods": 0.93, "clearing": 0.16, "stones": 0.65, "ice": 0.22}
+PROP_DENSITY = {
+    "woods": 0.93, "clearing": 0.16, "stones": 0.65, "ice": 0.22,
+    "valley": 0.78, "mud_valley": 0.78, "rock_garden": 0.78,
+    "speed": 0.13, "peak": 0.13, "frozen_descent": 0.13,
+}
+RIDGE_LIGHT = {
+    START_WORLD: (255, 224, 191), "kilimanjaro": (255, 194, 147),
+    "everest": (183, 215, 255), "k2": (145, 163, 214),
+}
 
 # Sky image, mountain image, width in screens, and height above the horizon.
 MOUNTAINS = {
@@ -143,11 +152,25 @@ class Scenery:
             floor_y -= round(camera_y * self.layers[-1][1])
             if floor_y < screen.get_height():
                 screen.fill(color, (0, floor_y, screen.get_width(), screen.get_height() - floor_y))
+        if self.terrain.course_version >= MOUNTAIN_ROUTE_VERSION and camera_x > 0:
+            # Fade the distant scenery only, keeping the road and pickups clear.
+            progress = min(1, camera_x / (MOUNTAIN_STAGES[-1].start_metres * PIXELS_PER_METRE))
+            tint = tuple(round(255 + (c - 255) * progress) for c in RIDGE_LIGHT[self.world.id])
+            screen.fill(tint, special_flags=pg.BLEND_RGB_MULT)
 
     def _route_prop(self, x, rng):
         kind = self.terrain.section_kind_at(x)
         if rng.random() >= PROP_DENSITY.get(kind, 0.37):
             return None
+        if self.terrain.course_version >= MOUNTAIN_ROUTE_VERSION:
+            # Thin the tree line on high passes and group rocks on rough ground.
+            rocky = kind in ("rock_garden", "stones", "staircase", "broken_rhythm")
+            if rocky or self.terrain.height_at(x) < 0:
+                if self.world.id == "k2":
+                    return rng.choice(self.props[:2])
+                return self.props[2 if self.world.id == START_WORLD else 1]
+            if kind == "valley" and self.world.id == START_WORLD:
+                return rng.choice((self.props[1], self.props[3]))
         if self.world.id == START_WORLD:
             use_tree = kind == "woods" and rng.random() < 0.82
             return rng.choice(self.props[:2] if use_tree else self.props[2:])
