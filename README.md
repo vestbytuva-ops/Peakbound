@@ -13,7 +13,7 @@ When the game first saves, it creates `saves/saves.json` with your balance, upgr
 
 ## Project documentation
 
-Place the project PDF next to `main.py` and name it `Documentation.pdf`. Select **Documentation** on the main menu to open it.
+Save your PDF in `assets/docs/` with any filename. Select **Documentation** on the main menu to open it. If the folder contains several PDFs, the game opens the first one in alphabetical order.
 
 ## Controls
 
