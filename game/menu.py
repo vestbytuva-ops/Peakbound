@@ -129,8 +129,8 @@ class MainMenu:
             enabled = cost is not None and cost <= progress.balance
             self._add(ui, action, f"{label} {level}", 204 + 60 * index,
                       x=right, enabled=enabled)
-            if enabled and ui.focused_action == action:
-                ui.text(screen, f"Next level: {format_currency(cost)}",
+            if cost is not None and ui.previewing(action):
+                ui.text(screen, f"{label}: {format_currency(cost)}",
                         (right, 409), 20, MUTED, anchor="center")
         self._add(ui, "back", "Back", 602)
 

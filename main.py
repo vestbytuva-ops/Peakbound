@@ -42,7 +42,11 @@ def main():
             game.draw(screen)
             if viewport.size != window.get_size():
                 window.fill((13, 21, 28))
-            frame = screen if viewport.size == screen.get_size() else pg.transform.scale(screen, viewport.size)
+            frame = screen
+            if viewport.size != screen.get_size():
+                # Keep the driving sprites sharp and the menu text legible at smaller sizes.
+                resize = pg.transform.scale if game.state == "playing" else pg.transform.smoothscale
+                frame = resize(screen, viewport.size)
             window.blit(frame, viewport)
             pg.display.flip()
     finally:

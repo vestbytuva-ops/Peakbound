@@ -36,7 +36,7 @@ class UI:
         self.fonts = {}
         self.buttons = []
         self.focused_action = None
-        self.pointer = (-1, -1)
+        self.pointer = None
         self.pressed_action = None
         self.confirm_sound = pg.mixer.Sound(MENU_CONFIRM) if pg.mixer.get_init() else None
         if self.confirm_sound:
@@ -48,6 +48,7 @@ class UI:
         self.buttons.clear()
         self.focused_action = None
         self.pressed_action = None
+        self.pointer = None
 
     def play_confirm(self, sound_enabled):
         if not self.confirm_sound:
@@ -58,6 +59,12 @@ class UI:
 
     def _available(self):
         return [button for button in self.buttons if button.enabled]
+
+    def previewing(self, action: str) -> bool:
+        """Allow price previews on disabled buttons without enabling a purchase."""
+        if self.pointer is None:
+            return action == self.focused_action
+        return any(b.action == action and b.rect.collidepoint(self.pointer) for b in self.buttons)
 
     def focused_button(self):
         available = self._available()
@@ -80,6 +87,7 @@ class UI:
         available = self._available()
         if event.type == pg.KEYDOWN and available:
             self.pressed_action = None
+            self.pointer = None
             focused = self.focused_button()
             if event.key in NAVIGATION_KEYS:
                 direction = NAVIGATION_KEYS[event.key]
