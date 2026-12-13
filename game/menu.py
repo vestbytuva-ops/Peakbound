@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from game.ui import UI
 
 WORLD_UNLOCK_STATE = "unlock_world"
-MENU_ACTIONS = {"route", "controls", "garage", "history", "settings"}
+MENU_ACTIONS = {"route", "controls", "pause_controls", "garage", "history", "settings"}
 OBJECTIVES = {
     "free": "Drive as far as you can.",
     "post": "Drive as far as you can. The game is over when you lose all your gifts.",
@@ -43,6 +43,7 @@ class MainMenu:
             "settings": ("Settings", self._settings, 48, 72),
             "paused": ("Pause", self._pause, 52, 152),
         }
+        self.pages["pause_controls"] = self.pages["controls"]
 
     def draw(self, screen: pg.Surface, game: Game, ui: UI) -> None:
         """Draw the title and controls for the current page."""
@@ -161,6 +162,7 @@ class MainMenu:
 
     def _pause(self, screen, game, ui):
         for index, (action, label) in enumerate((
-            ("resume", "Resume"), ("restart", "Restart"), ("finish", "End Run")
+            ("resume", "Resume"), ("pause_controls", "Controls"),
+            ("restart", "Restart"), ("finish", "End Run"),
         )):
             ui.add(action, label, 252 + 66 * index)

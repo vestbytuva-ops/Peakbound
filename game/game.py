@@ -26,6 +26,7 @@ from game.ui import UI
 from game.vehicle import VEHICLES, VehicleSprite
 
 FIXED_STEP = 1 / 120
+RUN_STATES = {"playing", "paused", "pause_controls"}
 ESCAPE_ACTIONS = {"playing": "pause", "paused": "resume", "menu": "quit"}
 
 
@@ -154,7 +155,7 @@ class Game:
 
     def finish_run(self, reason: str) -> bool:
         """End the run and report whether the results were saved."""
-        if self.run is None or self.state not in ("playing", "paused"):
+        if self.run is None or self.state not in RUN_STATES:
             return False
         self.run.reason = reason
         self.pending_save = self.run.elapsed >= 1 or self.run.coins > 0
@@ -164,7 +165,7 @@ class Game:
 
     def request_quit(self) -> None:
         """Save before quitting and stay open if saving fails."""
-        if self.state in ("playing", "paused") and not self.finish_run("Run ended"):
+        if self.state in RUN_STATES and not self.finish_run("Run ended"):
             return
         if self.save_result():
             self.running = False
@@ -200,6 +201,8 @@ class Game:
                 self.transition("route")
             else:
                 self.unlock_error = self.progress.error
+        elif action == "back" and self.state == "pause_controls":
+            self.transition("paused")
         elif action in ("back", "menu"):
             if self.save_result():
                 from_route = self.state in ("garage", "history", WORLD_UNLOCK_STATE)
