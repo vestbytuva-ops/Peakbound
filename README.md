@@ -31,4 +31,12 @@ When the game first saves, it creates `saves/saves.json` with your balance, upgr
 
 A coin pickup gives you **5 peaks**. Land a frontflip or backflip on your wheels to earn **10 peaks** per turn. A double flip earns **20 peaks**. 
 
+## Information for all users
 
+> [!NOTE]
+> The game development documentation is not ready to ship with the game yet, so the `docs` folder is currently empty.
+
+> [!IMPORTANT]
+> This game is being developed as a project for the IT2 subject.
+
+Thank you for trying out my game! If you find any issues, please open an issue on GitHub or send me an email.
