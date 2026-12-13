@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from game.ui import UI
 
 WORLD_UNLOCK_STATE = "unlock_world"
-MENU_ACTIONS = {"route", "garage", "history", "settings"}
+MENU_ACTIONS = {"route", "controls", "garage", "history", "settings"}
 OBJECTIVES = {
     "free": "Drive as far as you can.",
     "post": "Drive as far as you can. The game is over when you lose all your gifts.",
@@ -36,6 +36,7 @@ class MainMenu:
         self.pages = {
             "menu": ("Peakbound", self._home, 80, 72),
             "route": ("Play", self._route, 48, 72),
+            "controls": ("Controls", self._controls, 48, 72),
             WORLD_UNLOCK_STATE: ("Unlock Mountain", self._unlock_world, 48, 72),
             "garage": ("Garage", self._garage, 48, 72),
             "history": ("Previous Runs", self._history, 48, 72),
@@ -51,12 +52,29 @@ class MainMenu:
 
     def _home(self, screen, game, ui):
         for index, (action, label) in enumerate((
-            ("route", "Play"), ("settings", "Settings"),
+            ("route", "Play"), ("controls", "Controls"), ("settings", "Settings"),
             ("documentation", "Documentation"), ("quit", "Quit"),
         )):
-            ui.add(action, label, 245 + 76 * index, width=300, height=56)
+            ui.add(action, label, 210 + 76 * index, width=300, height=56)
         ui.text(screen, "Created by Tuvarakan Thillainthan",
                 (self.center_x, screen.get_height() - 20), 20, MUTED, anchor="midbottom")
+
+    def _controls(self, screen: pg.Surface, game: Game, ui: UI) -> None:
+        left, right = self.center_x - 240, self.center_x + 240
+        for index, (action, keys) in enumerate((
+            ("Accelerate", "D or Right arrow"),
+            ("Brake or reverse", "A or Left arrow"),
+            ("Tilt back / backflip", "Q or Up arrow"),
+            ("Tilt forward / frontflip", "E or Down arrow"),
+            ("Pause or resume", "Esc"),
+            ("Restart run", "R"),
+            ("Navigate menus", "Arrow keys or Tab"),
+            ("Select", "Enter, Space or click"),
+        )):
+            y = 190 + 48 * index
+            ui.text(screen, action, (left, y), anchor="midleft")
+            ui.text(screen, keys, (right, y), color=MUTED, anchor="midright")
+        ui.add("back", "Back", 594, width=300)
 
     def _settings(self, screen, game, ui):
         prefs = game.progress.effects
