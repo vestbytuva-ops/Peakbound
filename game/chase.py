@@ -16,12 +16,6 @@ SPRINT_GAP = 5 * PIXELS_PER_METRE
 FRAME_COUNT = 12
 PACK_START = 5
 PACK_LIMIT = 18
-GUARD_SIZE = (30, 68)
-
-
-def car_hitbox(car):
-    half = round(car.half_wheelbase)
-    return pg.Rect(round(car.x) - half, round(car.y) - 30, 2 * half, 30 + car.wheel_radius)
 
 
 class Chase:
@@ -34,7 +28,6 @@ class Chase:
         self.engine_speed = vehicle.drive_speed
         self.max_speed = self.engine_speed * speeds.SKELETON_SPRINT_RATIO
         self.speed = 0.0
-        self.guards = []  # Only the F2 test can add a stationary skeleton.
 
     def gap(self, car_x):
         """Return the distance in pixels the pack must close to catch the car."""
@@ -58,14 +51,11 @@ class Chase:
         return speed / (hypot(1, slope) * (1 + 0.25 * uphill))
 
     def update(self, dt, elapsed, car, distance):
-        if self.size:
-            growth = int(elapsed / 8) + int(distance / 95)
-            self.size = min(PACK_LIMIT, PACK_START + growth)
-            self.speed = self._pursuit_speed(elapsed, car.x)
-            self.front_x += self.speed * dt
-            if self.gap(car.x) == 0:
-                return True
-        return bool(self.guards) and car_hitbox(car).collidelist(self.guards) >= 0
+        growth = int(elapsed / 8) + int(distance / 95)
+        self.size = min(PACK_LIMIT, PACK_START + growth)
+        self.speed = self._pursuit_speed(elapsed, car.x)
+        self.front_x += self.speed * dt
+        return self.gap(car.x) == 0
 
 
 def _skeleton_parts():
@@ -123,7 +113,6 @@ class ChaseView:
     def __init__(self):
         parts = _skeleton_parts()
         self.frames = [_skeleton_frame(parts, i * tau / FRAME_COUNT) for i in range(FRAME_COUNT)]
-        self.guard = pg.transform.flip(self.frames[0], True, False)
 
     def draw(self, screen, chase, terrain, camera_x, elapsed, camera_y=0):
         for index in reversed(range(chase.size)):
@@ -135,6 +124,3 @@ class ChaseView:
             sprite = self.frames[frame]
             y = round(terrain.height_at(position)) + 2 - camera_y
             screen.blit(sprite, sprite.get_rect(midbottom=(x, y)))
-        for guard in chase.guards:
-            feet = guard.centerx - round(camera_x), guard.bottom + 2 - camera_y
-            screen.blit(self.guard, self.guard.get_rect(midbottom=feet))
