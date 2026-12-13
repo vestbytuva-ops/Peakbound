@@ -59,4 +59,4 @@ To use **Documentation**, put a PDF in `assets/docs`. If the folder contains sev
 > [!IMPORTANT]
 > This game is being developed as a project for the IT2 subject.
 
-Thank you for trying out my game! If you find any issues, please open an issue on GitHub or send me an email. Have fun driving on the PEAKS!
+Thank you for trying out my game! If you find any issues, please open an issue on GitHub or send me an email. Have fun driving on PEAKS!
