@@ -43,13 +43,11 @@ When the game first saves, it creates `saves/saves.json` with your balance, upgr
 A gift can bounce and land back in the car. You only lose it when it falls all the way out.
 In every mode, an empty tank cuts engine power. You can still brake and roll to a fuel can. The run ends if you are almost still for two seconds and cannot reach a can.
 
-A coin pickup gives you **5 peaks**. Land a frontflip or backflip on your wheels to earn **10 peaks** per turn. A double flip earns **20 peaks**.
+A coin pickup gives you **5 peaks**. Land a frontflip or backflip on your wheels to earn **10 peaks** per turn. And as you guessed a double flip earns **20 peaks**.
 
-## How the game works
-
-- `Terrain` uses the mountain's seed and section number to build the same road on every visit. It only needs to build the sections near the car.
-- `Run` checks the rules for each mode. All four cars share the physics in `Vehicle`. Their speed, grip and fuel use come from `VehicleSpec`.
-- `ReplayRecorder` saves positions and angles. These use more space than key presses, but the ghost can follow the recorded path even if the driving controls change.
+**Peakbound players after a double flip:**
+<br>
+<img width="500" height="282" alt="image" src="https://github.com/user-attachments/assets/bfd56b16-071a-4c26-8c50-690117c64b2f" />
 
 ## Information for all users
 
@@ -61,4 +59,4 @@ To use **Documentation**, put a PDF in `assets/docs`. If the folder contains sev
 > [!IMPORTANT]
 > This game is being developed as a project for the IT2 subject.
 
-Thank you for trying out my game! If you find any issues, please open an issue on GitHub or send me an email.
+Thank you for trying out my game! If you find any issues, please open an issue on GitHub or send me an email. Have fun driving on the PEAKS!
