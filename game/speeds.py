@@ -8,14 +8,14 @@ FORMULA_SPEED = 590
 SPEED_PER_ENGINE_LEVEL = 18
 REVERSE_SPEED = 190
 
-# Air control uses radians per second, angular acceleration, and drag.
+# These values control how fast the car turns in the air.
 AIR_TURN_SPEED = 10.0
 AIR_TURN_ACCELERATION = 40.0
 AIR_TURN_DRAG = 2.1
 PEDAL_TILT_ACCELERATION = 2.8
 
 
-# Escape uses the top speed of the engine fitted for this run.
+# Skeletons keep pace with engine upgrades.
 SKELETON_JOG_RATIO = 0.70
 SKELETON_RUN_RATIO = 0.90
 SKELETON_SPRINT_RATIO = 1.35

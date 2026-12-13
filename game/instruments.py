@@ -1,8 +1,12 @@
+"""Show speed, fuel, distance and progress during a run."""
+
+from collections.abc import Callable
+
 import pygame as pg
 
 from game.paths import ASSETS
 from game.progress import format_currency
-from game.run import GIFT_CAPACITY, PIXELS_PER_METRE
+from game.run import GIFT_CAPACITY, PIXELS_PER_METRE, Run
 
 MAX_SPEED = 120
 PAPER = (246, 241, 222)
@@ -17,7 +21,10 @@ def _sprite(filename, folder="instruments"):
 
 
 class Instruments:
-    def __init__(self):
+    """Draw the dashboard shared by all three modes."""
+
+    def __init__(self) -> None:
+        """Load the dial, needle and icons once."""
         self.face = _sprite("meter-rpm.png")
         self.needle = _sprite("meter-needle.png")
         self.fuel_icon = _sprite("fuel-icon.png")
@@ -34,7 +41,8 @@ class Instruments:
             text(screen, value, (x + dx, y + dy), size, SHADOW, True, anchor)
         return text(screen, value, pos, size, color, True, anchor)
 
-    def draw(self, screen, run, text):
+    def draw(self, screen: pg.Surface, run: Run, text: Callable[..., pg.Rect]) -> None:
+        """Show the gauges, rewards and any gift or chase details."""
         center_x = screen.get_width() // 2
         floor = screen.get_height() - 14
         left = center_x - self.face.get_width() // 2

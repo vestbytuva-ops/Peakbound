@@ -1,9 +1,19 @@
-"""Draw the game menus with Pygame text and rectangles."""
+"""Build each menu from buttons and labels."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import pygame as pg
 
 from game import MODES
 from game.progress import UPGRADE_COSTS, format_currency
 from game.terrain import WORLD_PRICES, WORLDS
 from game.vehicle import VEHICLES
+
+if TYPE_CHECKING:
+    from game.game import Game
+    from game.ui import UI
 
 WORLD_UNLOCK_STATE = "unlock_world"
 MENU_ACTIONS = {"route", "garage", "history", "settings"}
@@ -18,9 +28,10 @@ MUTED = (189, 198, 210)
 
 
 class MainMenu:
-    """Build the selected page using the same controls as the pause menu."""
+    """Use the same controls on every menu, including pause."""
 
-    def __init__(self, width):
+    def __init__(self, width: int) -> None:
+        """Match each menu to its title and drawing method."""
         self.center_x = width // 2
         self.pages = {
             "menu": ("Peakbound", self._home, 80, 72),
@@ -32,7 +43,8 @@ class MainMenu:
             "paused": ("Pause", self._pause, 52, 152),
         }
 
-    def draw(self, screen, game, ui):
+    def draw(self, screen: pg.Surface, game: Game, ui: UI) -> None:
+        """Draw the title and controls for the current page."""
         title, page, size, y = self.pages[game.state]
         ui.text(screen, title, (self.center_x, y), size, bold=True, anchor="midtop")
         page(screen, game, ui)

@@ -1,4 +1,7 @@
+"""Start Peakbound and fit the game to the window."""
+
 import pygame as pg
+
 from game.game import Game
 
 WIDTH = 1280
@@ -6,12 +9,13 @@ HEIGHT = 720
 FPS = 60
 
 
-def fit_viewport(size):
+def fit_viewport(size: tuple[int, int]) -> pg.Rect:
+    """Fit the game on screen without stretching it."""
     return pg.Rect(0, 0, WIDTH, HEIGHT).fit(pg.Rect((0, 0), size))
 
 
-def game_event(event, viewport):
-    """Map mouse input back to game coordinates after a window resize."""
+def game_event(event: pg.event.Event, viewport: pg.Rect) -> pg.event.Event:
+    """Convert a mouse position in the window to a point in the game."""
     if event.type not in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN, pg.MOUSEBUTTONUP):
         return event
     x, y = event.pos
@@ -20,7 +24,8 @@ def game_event(event, viewport):
     return pg.event.Event(event.type, {**event.dict, "pos": position})
 
 
-def main():
+def main() -> None:
+    """Read input, update the game and draw each frame."""
     pg.init()
     try:
         window = pg.display.set_mode((WIDTH, HEIGHT), pg.RESIZABLE)
@@ -43,7 +48,7 @@ def main():
                 window.fill((13, 21, 28))
             frame = screen
             if viewport.size != screen.get_size():
-                # Keep the driving sprites sharp and the menu text legible at smaller sizes.
+                # Keep pixel art sharp and menu text easy to read.
                 scale = pg.transform.scale if game.state == "playing" else pg.transform.smoothscale
                 frame = scale(screen, viewport.size)
             window.blit(frame, viewport)

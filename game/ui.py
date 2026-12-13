@@ -1,5 +1,10 @@
+"""Share buttons, keyboard controls and text across screens."""
+
+from __future__ import annotations
+
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 import pygame as pg
 
@@ -8,6 +13,9 @@ from game.menu import BACKGROUND, MUTED, MainMenu
 from game.paths import ASSETS
 from game.progress import format_currency
 from game.run import CAUGHT, OUT_OF_FUEL
+
+if TYPE_CHECKING:
+    from game.game import Game
 
 PAPER = (255, 251, 241)
 BUTTON = (36, 41, 51)
@@ -23,12 +31,14 @@ NAVIGATION_KEYS = {pg.K_UP: -1, pg.K_LEFT: -1, pg.K_DOWN: 1, pg.K_RIGHT: 1, pg.K
 
 @lru_cache(maxsize=320)
 def _render(font, value, color):
-    """Reuse labels without keeping the whole menu in the cache."""
+    """Reuse text images until the cache fills up."""
     return font.render(value, True, color)
 
 
 @dataclass
 class Button:
+    """Link a menu action to its label, area and current state."""
+
     action: str
     rect: pg.Rect
     label: str
@@ -37,25 +47,29 @@ class Button:
 
 
 class UI:
-    """Draw menus and instruments and keep keyboard and mouse focus in sync."""
+    """Draw the menus and dashboard and handle menu input."""
 
-    def __init__(self, width):
+    def __init__(self, width: int) -> None:
+        """Set up shared menu controls, sounds and instruments."""
         self.center_x = width // 2
         self.fonts = {}
         self.reset()
-        self.confirm_sound = pg.mixer.Sound(MENU_CONFIRM) if pg.mixer.get_init() else None
-        if self.confirm_sound:
+        self.confirm_sound = None
+        if pg.mixer.get_init() is not None:
+            self.confirm_sound = pg.mixer.Sound(MENU_CONFIRM)
             self.confirm_sound.set_volume(0.25)
         self.instruments = Instruments()
         self.menu = MainMenu(width)
 
-    def reset(self):
-        self.buttons = []
+    def reset(self) -> None:
+        """Clear old buttons and selections when changing screens."""
+        self.buttons: list[Button] = []
         self.focused_action = None
         self.pressed_action = None
         self.pointer = None
 
-    def play_confirm(self, sound_enabled):
+    def play_confirm(self, sound_enabled: bool) -> None:
+        """Play the menu sound once if sound is on."""
         if not self.confirm_sound:
             return
         self.confirm_sound.stop()
@@ -63,15 +77,16 @@ class UI:
             self.confirm_sound.play()
 
     def previewing(self, action: str) -> bool:
-        """Allow price previews on disabled buttons without enabling a purchase."""
+        """Show a price even if the player cannot afford the upgrade."""
         if self.pointer is None:
             return action == self.focused_action
         return any(b.action == action and b.rect.collidepoint(self.pointer) for b in self.buttons)
 
-    def _available(self):
+    def _available(self) -> list[Button]:
         return [button for button in self.buttons if button.enabled]
 
-    def focused_button(self, available=None):
+    def focused_button(self, available: list[Button] | None = None) -> Button | None:
+        """Find the selected button or the first available one."""
         if available is None:
             available = self._available()
         if not available:
@@ -84,15 +99,18 @@ class UI:
         # Return focus to the car if an upgrade becomes unavailable.
         return next((button for button in available if button.active), available[0])
 
-    def handle(self, event):
+    def handle(self, event: pg.event.Event) -> str | None:
+        """Return the action chosen with the mouse or keyboard."""
         if event.type == pg.WINDOWFOCUSLOST:
             self.pressed_action = None
             return None
         available = self._available()
-        if event.type == pg.KEYDOWN and available:
+        if event.type == pg.KEYDOWN:
             self.pressed_action = None
             self.pointer = None
             focused = self.focused_button(available)
+            if focused is None:
+                return None
             if event.key in NAVIGATION_KEYS:
                 direction = NAVIGATION_KEYS[event.key]
                 if event.key == pg.K_TAB and getattr(event, "mod", 0) & pg.KMOD_SHIFT:
@@ -122,16 +140,25 @@ class UI:
             self.fonts[key] = pg.font.SysFont("segoeui,arial", size, bold=bold)
         return _render(self.fonts[key], value, color)
 
-    def text(self, screen, value, pos, size=22, color=PAPER, bold=False, anchor="topleft"):
+    def text(
+        self, screen: pg.Surface, value: str, pos: tuple[int, int], size: int = 22,
+        color: tuple[int, int, int] = PAPER, bold: bool = False, anchor: str = "topleft",
+    ) -> pg.Rect:
+        """Draw a label and return the area it covers."""
         image = self._label(str(value), size, color, bold)
         return screen.blit(image, image.get_rect(**{anchor: pos}))
 
-    def add(self, action, label, y, *, x=None, width=420, height=50, active=False, enabled=True):
+    def add(
+        self, action: str, label: str, y: int, *, x: int | None = None, width: int = 420,
+        height: int = 50, active: bool = False, enabled: bool = True,
+    ) -> None:
+        """Add a button for this frame with its position and action."""
         rect = pg.Rect(0, y, width, height)
         rect.centerx = self.center_x if x is None else x
         self.buttons.append(Button(action, rect, label, active, enabled))
 
-    def draw_buttons(self, screen):
+    def draw_buttons(self, screen: pg.Surface) -> None:
+        """Highlight the selected button and dim unavailable choices."""
         focused = self.focused_button()
         self.focused_action = focused.action if focused else None
         for button in self.buttons:
@@ -139,7 +166,7 @@ class UI:
             selected = button is focused
             fill, edge = (FOCUSED, FOCUS_EDGE) if selected else (BUTTON, EDGE)
             held = button.action == self.pressed_action
-            if selected and held and rect.collidepoint(self.pointer):
+            if selected and held and self.pointer is not None and rect.collidepoint(self.pointer):
                 fill = PRESSED
             pg.draw.rect(screen, fill, rect)
             pg.draw.rect(screen, edge, rect, width=2 if selected else 1)
@@ -149,10 +176,12 @@ class UI:
             color = PAPER if button.enabled else MUTED
             self.text(screen, button.label, rect.center, 23, color, anchor="center")
 
-    def draw(self, screen, game):
+    def draw(self, screen: pg.Surface, game: Game) -> None:
+        """Show the dashboard during a run or draw the active menu."""
         self.buttons.clear()
         if game.state == "playing":
-            self.instruments.draw(screen, game.run, self.text)
+            if game.run is not None:
+                self.instruments.draw(screen, game.run, self.text)
             return
         screen.fill(BACKGROUND)
         if game.state == "result":

@@ -1,6 +1,12 @@
+"""Connect the menus, driving controls and saved runs."""
+
+from __future__ import annotations
+
 import os
 import webbrowser
+from collections.abc import Sequence
 from math import degrees
+from pathlib import Path
 
 import pygame as pg
 
@@ -11,7 +17,7 @@ from game.chase import ChaseView
 from game.feedback import DriveFeedback
 from game.menu import MENU_ACTIONS, WORLD_UNLOCK_STATE
 from game.paths import ASSETS, documentation_path
-from game.progress import ProgressStore
+from game.progress import ProgressStore, RunRecord
 from game.replay import GhostReplay
 from game.run import Run
 from game.scenery import Scenery
@@ -23,7 +29,7 @@ FIXED_STEP = 1 / 120
 ESCAPE_ACTIONS = {"playing": "pause", "paused": "resume", "menu": "quit"}
 
 
-def _open_documentation():
+def _open_documentation() -> None:
     try:
         path = documentation_path()
         if not path.is_file():
@@ -38,9 +44,10 @@ def _open_documentation():
 
 
 class Game:
-    """Manage the menus, the active run, and saved results."""
+    """Manage the menus, the current run and the results."""
 
-    def __init__(self, width, height, save_path=None):
+    def __init__(self, width: int, height: int, save_path: Path | None = None) -> None:
+        """Load the player profile and prepare the first menu."""
         self.width = width
         self.height = height
         self.state = "menu"
@@ -50,14 +57,14 @@ class Game:
         self.feedback.sound_enabled = self.progress.effects.sound_enabled
         self.camera = Camera(width, height)
         last = self.progress.last_run
-        self.world_id = None
+        self.world_id = ""
         self.mode = last.mode if last else "free"
         self.vehicle_id = last.vehicle if last else "ridge"
-        self.world_to_unlock = None
+        self.world_to_unlock: str | None = None
         self.unlock_error = None
-        self.run = None
+        self.run: Run | None = None
         self.ghost = self.ghost_vehicle = None
-        self.last_record = None
+        self.last_record: RunRecord | None = None
         self.new_best = False
         self.pending_save = False
         self.running = True
@@ -74,7 +81,8 @@ class Game:
             image = pg.image.load(ASSETS / "pickups" / filename).convert_alpha()
             self.sprites[key] = pg.transform.smoothscale(image, size)
 
-    def transition(self, state):
+    def transition(self, state: str) -> None:
+        """Switch screens and clear input from the previous screen."""
         if state != "playing":
             self.feedback.stop_engine()
         if state != WORLD_UNLOCK_STATE:
@@ -84,7 +92,7 @@ class Game:
         self.accumulator = 0
         self.ui.reset()
 
-    def _choose_world(self, world_id):
+    def _choose_world(self, world_id: str) -> None:
         if self.world_id == world_id or not self.progress.is_world_unlocked(world_id):
             return
         self.world_id = world_id
@@ -93,13 +101,15 @@ class Game:
         self.scenery = Scenery(self.width, self.height, self.terrain)
         self.camera.x = self.camera.y = 0.0
 
-    def selected_record(self):
+    def selected_record(self) -> RunRecord | None:
+        """Find the selected ghost for this mountain and mode."""
         if not self.ghost_id:
             return None
         return next((record for record in self.progress.records(self.world_id, self.mode)
                      if record.id == self.ghost_id and record.frames), None)
 
-    def start_run(self):
+    def start_run(self) -> None:
+        """Start with the selected car, upgrades and optional ghost."""
         if not self.save_result():
             return
         if not self.progress.is_world_unlocked(self.world_id):
@@ -120,11 +130,13 @@ class Game:
         self.new_best = False
         self.transition("playing")
 
-    def save_result(self):
-        """Keep a failed save pending until the player retries or discards the run."""
+    def save_result(self) -> bool:
+        """Keep an unsaved run so the player can try saving again."""
         if not self.pending_save:
             return True
         run = self.run
+        if run is None or run.reason is None:
+            return False
         frames = run.recorder.finish(run.elapsed, run.vehicle.pose())
         record = self.progress.save_run(
             run.world_id, run.mode, run.vehicle_id, run.distance, run.coins,
@@ -137,8 +149,9 @@ class Game:
         self.new_best = self.progress.best(run.world_id, run.mode) == record
         return True
 
-    def finish_run(self, reason):
-        if self.state not in ("playing", "paused"):
+    def finish_run(self, reason: str) -> bool:
+        """End the run and report whether the results were saved."""
+        if self.run is None or self.state not in ("playing", "paused"):
             return False
         self.run.reason = reason
         self.pending_save = self.run.elapsed >= 1 or self.run.coins > 0
@@ -146,14 +159,15 @@ class Game:
         self.transition("result")
         return saved
 
-    def request_quit(self):
+    def request_quit(self) -> None:
+        """Save before quitting and stay open if saving fails."""
         if self.state in ("playing", "paused") and not self.finish_run("Run ended"):
             return
         if self.save_result():
             self.running = False
 
-    def action(self, action):
-        """Handle commands from menu buttons and keyboard shortcuts."""
+    def action(self, action: str) -> None:
+        """Run a command from a menu button or a key."""
         if action == "quit":
             self.request_quit()
         elif action == "documentation":
@@ -162,6 +176,8 @@ class Game:
             self.transition(action)
         elif action in ("start", "retry", "race"):
             if action == "race":
+                if self.last_record is None:
+                    return
                 self.ghost_id = self.last_record.id
             self.start_run()
         elif action == "restart":
@@ -174,6 +190,8 @@ class Game:
         elif action == "retry_save":
             self.save_result()
         elif action == "confirm_unlock" and self.state == WORLD_UNLOCK_STATE:
+            if self.world_to_unlock is None:
+                return
             if self.progress.unlock_world(self.world_to_unlock):
                 self._choose_world(self.world_to_unlock)
                 self.transition("route")
@@ -200,7 +218,7 @@ class Game:
             kind, _, value = action.partition(":")
             self._select_option(kind, value)
 
-    def _select_option(self, kind, value):
+    def _select_option(self, kind: str, value: str) -> None:
         if kind == "world":
             self._choose_world(value)
         elif kind == "unlock" and value in WORLD_PRICES:
@@ -218,7 +236,8 @@ class Game:
         elif kind == "upgrade":
             self.progress.buy_upgrade(self.vehicle_id, value)
 
-    def handle_event(self, event):
+    def handle_event(self, event: pg.event.Event) -> None:
+        """Handle window events and pass clicks and keys to the menu."""
         if event.type == pg.QUIT:
             self.request_quit()
             return
@@ -238,12 +257,13 @@ class Game:
                 self.action(action)
                 self.ui.play_confirm(self.progress.effects.sound_enabled)
 
-    def update(self, dt, keys):
-        if self.state != "playing":
+    def update(self, dt: float, keys: Sequence[bool]) -> None:
+        """Advance the run in fixed steps and move the camera."""
+        if self.state != "playing" or self.run is None:
             return
         dt = max(0, min(dt, 0.05))
         self.feedback.update(dt)
-        # Keep the physics step fixed even when the frame rate varies.
+        # Each step takes the same time, even on slower computers.
         self.accumulator += dt
         while self.accumulator >= FIXED_STEP:
             self.run.step(FIXED_STEP, keys)
@@ -256,9 +276,8 @@ class Game:
             self.feedback.update_engine(dt, self.run.vehicle.speed, self.run.throttle,
                                         engine_running=self.run.engine_running)
 
-    def _draw_pickups(self, screen, camera_x, camera_y):
+    def _draw_pickups(self, screen: pg.Surface, run: Run, camera_x: float, camera_y: int) -> None:
         shift = round(camera_x)
-        run = self.run
         for x in run.nearby_posts(shift - 120, shift + self.width + 120):
             sprite = self.sprites["depot"]
             y = round(self.terrain.height_at(x)) + 5 - camera_y
@@ -268,9 +287,11 @@ class Game:
             center = (item.x - shift, round(item.y) - camera_y)
             screen.blit(sprite, sprite.get_rect(center=center))
 
-    def _draw_gifts(self, screen, camera_x, camera_y):
-        car = self.run.vehicle
-        cargo = self.run.cargo
+    def _draw_gifts(self, screen: pg.Surface, run: Run, camera_x: float, camera_y: int) -> None:
+        cargo = run.cargo
+        if cargo is None:
+            return
+        car = run.vehicle
 
         def position(x, y):
             offset = pg.Vector2(x, y).rotate_rad(car.angle)
@@ -283,15 +304,17 @@ class Game:
         pg.draw.lines(screen, (42, 38, 41), False, rail, 3)
         art = self.sprites["gift"]
         y = floor - cargo.HALF_SIZE
-        if self.run.gifts_left > 1:
+        if run.gifts_left > 1:
             fixed = pg.transform.rotate(art, -degrees(car.angle))
             screen.blit(fixed, fixed.get_rect(center=position(cargo.FRONT_SLOT, y)))
         sprite = pg.transform.rotate(art, -degrees(cargo.angle(car)))
         center = position(cargo.x, y - cargo.height)
         screen.blit(sprite, sprite.get_rect(center=center))
 
-    def draw(self, screen):
-        if self.state != "playing":
+    def draw(self, screen: pg.Surface) -> None:
+        """Draw the current menu or the road, cars and dashboard."""
+        run = self.run
+        if self.state != "playing" or run is None:
             self.ui.draw(screen, self)
             return
         shake = self.feedback.camera_offset(self.progress.effects.shake_strength)
@@ -300,20 +323,19 @@ class Game:
         self.scenery.draw_background(screen, camera_x, camera_y)
         self.scenery.draw_props(screen, camera_x, camera_y)
         self.terrain.draw(screen, camera_x, camera_y)
-        self._draw_pickups(screen, camera_x, camera_y)
-        if self.run.chase:
+        self._draw_pickups(screen, run, camera_x, camera_y)
+        if run.chase:
             if self.chase_view is None:
                 self.chase_view = ChaseView()
-            self.chase_view.draw(screen, self.run.chase, self.terrain, camera_x,
-                                 self.run.elapsed, camera_y)
-        if self.ghost:
-            pose = self.ghost.pose_at(self.run.elapsed)
+            self.chase_view.draw(screen, run.chase, self.terrain, camera_x,
+                                 run.elapsed, camera_y)
+        if self.ghost and self.ghost_vehicle:
+            pose = self.ghost.pose_at(run.elapsed)
             if pose is not None:
                 if self.ghost.pace_only:
                     pose = self.ghost_vehicle.road_pose(self.terrain, pose[0], pose[3])
                 self.ghost_vehicle.draw_pose(screen, camera_x, pose, ghost=True, camera_y=camera_y)
-        self.run.vehicle.draw(screen, camera_x, camera_y)
-        if self.run.cargo:
-            self._draw_gifts(screen, camera_x, camera_y)
+        run.vehicle.draw(screen, camera_x, camera_y)
+        self._draw_gifts(screen, run, camera_x, camera_y)
         self.feedback.draw(screen, camera_x, camera_y)
         self.ui.draw(screen, self)

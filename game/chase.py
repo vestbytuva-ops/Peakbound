@@ -1,4 +1,4 @@
-"""Control and animate the skeletons in Escape mode."""
+"""Move and draw the skeletons in Escape."""
 
 from math import hypot, sin, tau
 from plistlib import load
@@ -8,7 +8,8 @@ import pygame as pg
 
 from game import speeds
 from game.paths import ASSETS
-from game.terrain import PIXELS_PER_METRE
+from game.terrain import PIXELS_PER_METRE, Terrain
+from game.vehicle import Vehicle
 
 STARTING_GAP = 350
 CATCH_DISTANCE = 42
@@ -19,9 +20,10 @@ PACK_LIMIT = 18
 
 
 class Chase:
-    """Move the lead skeleton along the road and track the rest of the pack."""
+    """Track the lead skeleton and the size of the pack."""
 
-    def __init__(self, start_x, vehicle, terrain):
+    def __init__(self, start_x: float, vehicle: Vehicle, terrain: Terrain) -> None:
+        """Start behind the car and match the pace to its engine."""
         self.front_x = start_x - STARTING_GAP
         self.size = PACK_START
         self.terrain = terrain
@@ -29,28 +31,29 @@ class Chase:
         self.max_speed = self.engine_speed * speeds.SKELETON_SPRINT_RATIO
         self.speed = 0.0
 
-    def gap(self, car_x):
-        """Return the distance in pixels the pack must close to catch the car."""
+    def gap(self, car_x: float) -> float:
+        """Return how many pixels the pack needs to catch the car."""
         return max(0.0, car_x - self.front_x - CATCH_DISTANCE)
 
-    def _pursuit_speed(self, elapsed, car_x):
+    def _pursuit_speed(self, elapsed: float, car_x: float) -> float:
         progress = min(1.0, elapsed / speeds.SKELETON_RAMP_SECONDS)
         ratio = speeds.SKELETON_JOG_RATIO + progress * (
             speeds.SKELETON_RUN_RATIO - speeds.SKELETON_JOG_RATIO
         )
-        # The pack builds pace over four seconds and sprints to close a big lead.
+        # The pack speeds up slowly and sprints if it falls behind.
         pace = self.engine_speed * ratio * min(1.0, elapsed / 4)
         sprint = max(0, self.gap(car_x) - SPRINT_GAP) * 1.5 * min(1.0, elapsed)
         speed = min(pace + sprint, self.max_speed)
 
-        # Follow the road surface and slow down on climbs and in mud.
+        # Hills and mud slow the pack down.
         slope = self.terrain.slope_at(self.front_x)
         if self.terrain.surface_at(self.front_x) == "mud":
             speed *= 0.8
         uphill = max(0, -slope)
         return speed / (hypot(1, slope) * (1 + 0.25 * uphill))
 
-    def update(self, dt, elapsed, car, distance):
+    def update(self, dt: float, elapsed: float, car: Vehicle, distance: float) -> bool:
+        """Move the pack and return True if it catches the car."""
         growth = int(elapsed / 8) + int(distance / 95)
         self.size = min(PACK_LIMIT, PACK_START + growth)
         self.speed = self._pursuit_speed(elapsed, car.x)
@@ -110,11 +113,18 @@ def _skeleton_frame(parts, phase):
 
 
 class ChaseView:
-    def __init__(self):
+    """Draw the pack using a shared set of running poses."""
+
+    def __init__(self) -> None:
+        """Build the running poses once for all skeletons."""
         parts = _skeleton_parts()
         self.frames = [_skeleton_frame(parts, i * tau / FRAME_COUNT) for i in range(FRAME_COUNT)]
 
-    def draw(self, screen, chase, terrain, camera_x, elapsed, camera_y=0):
+    def draw(
+        self, screen: pg.Surface, chase: Chase, terrain: Terrain,
+        camera_x: float, elapsed: float, camera_y: int = 0,
+    ) -> None:
+        """Draw the visible skeletons with their feet on the road."""
         for index in reversed(range(chase.size)):
             position = chase.front_x - index * 33
             x = round(position - camera_x)

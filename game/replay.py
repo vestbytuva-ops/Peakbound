@@ -1,13 +1,18 @@
-"""Record and replay car movement independently of the physics engine."""
+"""Save where the car went so a ghost can follow the same path."""
+
+from __future__ import annotations
 
 import math
 from bisect import bisect_right
 
 MAX_FRAMES = 5000
 
+# Position in pixels, body angle in radians and wheel angle in degrees.
+Pose = tuple[float, float, float, float]
 
-def validate_frames(frames):
-    """Return frames suitable for JSON, or None for an invalid replay."""
+
+def validate_frames(frames: object) -> list[list[float]] | None:
+    """Check the time and position of each frame before using it."""
     if not isinstance(frames, (list, tuple)) or len(frames) > MAX_FRAMES:
         return None
 
@@ -16,7 +21,7 @@ def validate_frames(frames):
     for frame in frames:
         if not isinstance(frame, (list, tuple)) or len(frame) != 5:
             return None
-        # Reject booleans, nonfinite numbers, and extreme values.
+        # Only accept numbers within the game's limits.
         if any(type(value) not in (int, float) or not -100_000_000 <= value <= 100_000_000
                for value in frame):
             return None
@@ -29,14 +34,17 @@ def validate_frames(frames):
 
 
 class ReplayRecorder:
-    def __init__(self, interval=0.05):
+    """Save the car's position and angles at regular intervals."""
+
+    def __init__(self, interval: float = 0.05) -> None:
+        """Set the time in seconds between saved frames."""
         if not math.isfinite(interval) or interval < 0.0001:
             raise ValueError("Replay interval must be at least 0.0001 s.")
         self.interval = interval
-        self._frames = []
+        self._frames: list[list[float]] = []
         self._next_sample = 0.0
 
-    def _record(self, elapsed, pose):
+    def _record(self, elapsed: float, pose: Pose) -> None:
         x, y, angle, wheel_angle = pose
         frame = [
             round(elapsed, 4), round(x, 2), round(y, 2),
@@ -50,44 +58,47 @@ class ReplayRecorder:
                 self._frames[-1] = frame
                 return
         if len(self._frames) >= MAX_FRAMES:
-            # Thin out long replays so they still cover the entire run.
+            # Keep every other frame so long runs still fit.
             self._frames = self._frames[::2]
             self.interval *= 2
         self._frames.append(frame)
 
-    def capture(self, elapsed, pose):
+    def capture(self, elapsed: float, pose: Pose) -> None:
+        """Save a frame when the next recording time arrives."""
         if elapsed + 1e-9 < self._next_sample:
             return
         self._record(elapsed, pose)
-        # Keep samples on schedule when a step crosses a sample time.
+        # Count from the start to avoid falling behind over time.
         self._next_sample = (math.floor((elapsed + 1e-9) / self.interval) + 1) * self.interval
 
-    def finish(self, elapsed, pose):
+    def finish(self, elapsed: float, pose: Pose) -> list[list[float]]:
+        """Add the final position and return a copy of the replay."""
         self._record(elapsed, pose)
         return [frame.copy() for frame in self._frames]
 
 
 class GhostReplay:
-    """Interpolate a saved run without changing the current driving rules."""
+    """Show a past run without letting it affect the player's car."""
 
-    def __init__(self, frames, *, pace_only=False):
+    def __init__(self, frames: list[list[float]], *, pace_only: bool = False) -> None:
+        """Keep the frame times together for quick lookup."""
         self.pace_only = pace_only
         self.frames = validate_frames(frames) or []
         self._times = [frame[0] for frame in self.frames]
 
     @staticmethod
-    def _angle_between(start, end, ratio, turn):
+    def _angle_between(start: float, end: float, ratio: float, turn: float) -> float:
+        # From 359 to 1 degree, the short turn is 2 degrees.
         difference = (end - start + turn / 2) % turn - turn / 2
         return start + difference * ratio
 
-    def pose_at(self, elapsed):
-        """Interpolate the car's pose and hide it when the replay ends."""
+    def pose_at(self, elapsed: float) -> Pose | None:
+        """Find the car between frames or hide it after the last one."""
         if not self.frames or elapsed > self._times[-1] + 1e-9:
             return None
-        if elapsed <= self._times[0]:
-            return tuple(self.frames[0][1:])
-        if elapsed >= self._times[-1]:
-            return tuple(self.frames[-1][1:])
+        if elapsed <= self._times[0] or elapsed >= self._times[-1]:
+            _, x, y, angle, wheel = self.frames[0 if elapsed <= self._times[0] else -1]
+            return x, y, angle, wheel
 
         index = bisect_right(self._times, elapsed)
         before = self.frames[index - 1]

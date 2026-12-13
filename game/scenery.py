@@ -1,9 +1,11 @@
+"""Draw the sky, mountains and objects beside the road."""
+
 import random
 
 import pygame as pg
 
 from game.paths import ASSETS
-from game.terrain import MOUNTAIN_STAGES, PIXELS_PER_METRE, START_WORLD
+from game.terrain import MOUNTAIN_STAGES, PIXELS_PER_METRE, START_WORLD, Terrain
 
 ASSET_DIR = ASSETS / "scenery"
 PROP_GRID = 188
@@ -17,14 +19,15 @@ RIDGE_LIGHT = {
     "everest": (183, 215, 255), "k2": (145, 163, 214),
 }
 
-# Sky image, mountain image, width in screens, and height above the horizon.
+# Sky, mountain, width in screens and height above the horizon.
 MOUNTAINS = {
     "everest": ("seasons-winter-sky.png", "seasons-winter-bg_HD.png", 1.54, 0.19),
     "kilimanjaro": ("sky-bg-construction.png", "seasons-autumn-bg_HD.png", 1.80, 0.21),
 }
 
 
-def load_sprite(name, height):
+def load_sprite(name: str, height: int) -> pg.Surface:
+    """Trim empty edges and scale the image without stretching it."""
     image = pg.image.load(ASSET_DIR / name).convert_alpha()
     art = image.subsurface(image.get_bounding_rect())
     width = round(height * art.get_width() / art.get_height())
@@ -46,7 +49,7 @@ def _panorama(name, width, rate, y, shade=None):
     tile = pg.transform.smoothscale(source, (width, height))
     if shade:
         tile.fill((*shade, 255), special_flags=pg.BLEND_RGBA_MULT)
-    # Mirror alternate tiles to join the mountain silhouettes at the edges.
+    # Flip every other image so the mountain edges line up.
     panorama = pg.Surface((width * 2, height), pg.SRCALPHA)
     panorama.blit(tile, (0, 0))
     panorama.blit(pg.transform.flip(tile, True, False), (width, 0))
@@ -54,9 +57,10 @@ def _panorama(name, width, rate, y, shade=None):
 
 
 class Scenery:
-    """Draw distant layers and place props using the same seed as the road."""
+    """Use the map seed to keep trees and rocks in the same places."""
 
-    def __init__(self, width, height, terrain):
+    def __init__(self, width: int, height: int, terrain: Terrain) -> None:
+        """Load the background layers for this mountain."""
         self.terrain = terrain
         self.world = terrain.world
         self.cloud_span = width + 300
@@ -134,7 +138,8 @@ class Scenery:
         self.props = [_fir(106), _fir(74), load_sprite("rock-small.png", 23),
                       load_sprite("action-bush.png", 28)]
 
-    def draw_background(self, screen, camera_x, camera_y=0):
+    def draw_background(self, screen: pg.Surface, camera_x: float, camera_y: int = 0) -> None:
+        """Move distant mountains more slowly than the road."""
         screen.blit(self.sky, (self.sky_left, 0))
         for sprite, x, y, rate in self.clouds:
             offset = (x - camera_x * rate) % self.cloud_span
@@ -151,7 +156,7 @@ class Scenery:
             if floor_y < screen.get_height():
                 screen.fill(color, (0, floor_y, screen.get_width(), screen.get_height() - floor_y))
         if camera_x > 0:
-            # Fade the distant scenery only, keeping the road and pickups clear.
+            # Tint the background before drawing the road and items.
             progress = min(1, camera_x / (MOUNTAIN_STAGES[-1].start_metres * PIXELS_PER_METRE))
             tint = tuple(round(255 + (c - 255) * progress) for c in RIDGE_LIGHT[self.world.id])
             screen.fill(tint, special_flags=pg.BLEND_RGB_MULT)
@@ -160,7 +165,7 @@ class Scenery:
         kind = self.terrain.section_kind_at(x)
         if rng.random() >= PROP_DENSITY.get(kind, 0.37):
             return None
-        # Thin the tree line on high passes and group rocks on rough ground.
+        # Use more rocks high up and on rough roads.
         rocky = kind in ("rock_garden", "stones", "staircase", "broken_rhythm")
         if rocky or self.terrain.height_at(x) < 0:
             if self.world.id == "k2":
@@ -173,7 +178,8 @@ class Scenery:
             return rng.choice(self.props[:2] if use_tree else self.props[2:])
         return rng.choice(self.props)
 
-    def draw_props(self, screen, camera_x, camera_y=0):
+    def draw_props(self, screen: pg.Surface, camera_x: float, camera_y: int = 0) -> None:
+        """Draw the roadside objects within view."""
         first = int((camera_x - 190) // PROP_GRID)
         last = int((camera_x + screen.get_width() + 190) // PROP_GRID)
         for index in range(first, last + 1):

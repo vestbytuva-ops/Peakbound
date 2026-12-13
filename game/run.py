@@ -1,11 +1,16 @@
+"""Apply the rules for one run on a mountain."""
+
+from __future__ import annotations
+
 import random
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from math import atan, copysign, cos, radians, remainder, tau
 
 from game.cargo import Cargo
 from game.chase import Chase
 from game.replay import ReplayRecorder
-from game.terrain import PIXELS_PER_METRE, START_X
+from game.terrain import PIXELS_PER_METRE, START_X, Terrain
 from game.vehicle import DrivingInput, Vehicle
 
 SECTOR_WIDTH = 2400
@@ -21,7 +26,7 @@ POST_SPACING = 2100
 GIFT_CAPACITY = 2
 FULL_LANDING_EFFECT = 390
 MIN_LANDING_AIRTIME = 0.12
-MIN_LANDING_IMPACT = 70  # Speed toward the ground in pixels per second.
+MIN_LANDING_IMPACT = 70  # Landing speed in pixels per second.
 ROLLOVER_DELAY = 0.75
 OUT_OF_FUEL = "Out of Fuel"
 CAUGHT = "The skeletons caught you"
@@ -29,15 +34,22 @@ CAUGHT = "The skeletons caught you"
 
 @dataclass(frozen=True)
 class Pickup:
+    """Place a coin or fuel can at a point on the map."""
+
     kind: str
     x: int
     y: float
 
 
 class Run:
-    """Track the car, rewards, and outcome of a single run."""
+    """Track the car, rewards and outcome of one run."""
 
-    def __init__(self, terrain, world_id, mode, vehicle_id, upgrades, on_feedback=None):
+    def __init__(
+        self, terrain: Terrain, world_id: str, mode: str, vehicle_id: str,
+        upgrades: dict[str, int],
+        on_feedback: Callable[[str, float, float, float], None] | None = None,
+    ) -> None:
+        """Set up the car, fuel and rules for the selected mode."""
         self.terrain = terrain
         self.world_id = world_id
         self.mode = mode
@@ -46,18 +58,18 @@ class Run:
         self.vehicle = Vehicle(START_X, terrain.height_at(START_X), vehicle_id, upgrades)
         self.vehicle.snap_to_ground(terrain)
         self.capacity = 60 + 12 * upgrades.get("tank", 0)
-        self.fuel = self.capacity
+        self.fuel: float = self.capacity
         self.stopped_time = 0.0
         self.throttle = 0
-        self.distance = 0.0
+        self.distance = 0.0  # Keep the farthest point for the score.
         self.coins = 0
         self.flip_name = ""
         self.flip_reward = 0
         self.flip_reward_until = 0.0
         self.reset_flips()
-        self.delivered_posts = set()
+        self.delivered_posts: set[int] = set()
         self.elapsed = 0.0
-        self.reason = None
+        self.reason: str | None = None
         self.chase = Chase(START_X, self.vehicle, terrain) if mode == "escape" else None
         self.gifts_left = GIFT_CAPACITY if mode == "post" else 0
         self.reset_cargo()
@@ -66,36 +78,39 @@ class Run:
         self.rollover_time = 0.0
         self.refuel_amount = 0.0
         self.refuel_until = 0.0
-        self.pickups = {}
-        self.collected = set()
+        self.pickups: dict[int, list[Pickup]] = {}
+        self.collected: set[tuple[str, int]] = set()
         self.recorder = ReplayRecorder()
         self.recorder.capture(0, self.vehicle.pose())
 
     @property
-    def current_distance(self):
+    def current_distance(self) -> float:
+        """Show where the car is now, in metres from the start."""
         return max(0.0, (self.vehicle.x - START_X) / PIXELS_PER_METRE)
 
     @property
-    def engine_running(self):
-        """Return whether the engine can provide power on this run."""
+    def engine_running(self) -> bool:
+        """Check whether the engine has fuel."""
         return self.fuel > 0
 
     @property
-    def deliveries(self):
+    def deliveries(self) -> int:
+        """Count the different cabins reached on this run."""
         return len(self.delivered_posts)
 
-    def _fuel_stop(self, base, rng):
+    def _fuel_stop(self, base: int, rng: random.Random) -> int:
+        # A can is easier to reach on the flattest of these spots.
         candidates = (base + rng.randint(1250, 1750) for _ in range(7))
         return min(candidates, key=lambda x: abs(self.terrain.slope_at(x)))
 
-    def _spawn_sector(self, sector):
-        """Use a local seed so a return visit gives the same coins and fuel stops."""
+    def _spawn_sector(self, sector: int) -> list[Pickup]:
+        """Keep coins and fuel in place when the car returns."""
         base = sector * SECTOR_WIDTH
         road = self.terrain
         rng = random.Random(road.world.seed + base)
         fuel = self._fuel_stop(base, rng)
         items = [Pickup("fuel", fuel, road.height_at(fuel) - 27)]
-        # Look for a crest in each gap and leave room for the widest coin group.
+        # Look for hilltops with room for a row of coins.
         middle = (base + fuel) // 2
         groups = []
         for low, high in ((base + 360, middle - 150), (middle + 150, fuel - 180),
@@ -103,7 +118,7 @@ class Run:
             crest = next((x for x in range(low, high, 40)
                           if road.slope_at(x - 80) < -0.14 and road.slope_at(x + 80) > 0.14), None)
             groups.append((crest or rng.randint(low, high), crest is not None))
-        # Give the longest line of coins to a jump, or a random stretch of road.
+        # Put the longest row over a jump when possible.
         rng.shuffle(groups)
         groups.sort(key=lambda group: group[1])
         for count, (center, crest) in enumerate(groups, start=2):
@@ -114,20 +129,21 @@ class Run:
                 lift = 88 * t * (1 - t) if crest else 0
                 items.append(Pickup("coin", x, road.height_at(x) - 37 - lift))
         if base:
-            # Check the whole gap, including the part in the previous sector.
+            # Check all the way back to the previous fuel can.
             previous = base - SECTOR_WIDTH
             start = self._fuel_stop(previous, random.Random(road.world.seed + previous))
             gap = range(start, fuel, PIXELS_PER_METRE)
             if any(abs(road.slope_at(x)) >= STEEP_GRADE for x in gap):
-                # Keep both new gaps between 40 and 80 metres, clear of coins.
+                # Add a can on steep roads, away from the coins.
                 stop = min(range(base + 150, base + 181, 10), key=lambda x: abs(road.slope_at(x)))
                 items.append(Pickup("fuel", stop, road.height_at(stop) - 27))
         return items
 
-    def nearby_pickups(self, left, right):
+    def nearby_pickups(self, left: float, right: float) -> Iterator[Pickup]:
+        """Yield coins and cans still available in this area."""
         sectors = range(max(0, int(left // SECTOR_WIDTH)), max(0, int(right // SECTOR_WIDTH) + 1))
         for index in tuple(self.pickups):
-            # Keep adjacent sectors for the wider view drawn between physics steps.
+            # Keep nearby sections ready for the next frame.
             if index < sectors.start - 1 or index > sectors.stop:
                 del self.pickups[index]
         for index in sectors:
@@ -137,7 +153,8 @@ class Run:
                 if left <= item.x <= right and (item.kind, item.x) not in self.collected:
                     yield item
 
-    def nearby_posts(self, left, right):
+    def nearby_posts(self, left: float, right: float) -> Iterator[int]:
+        """Yield cabin positions in range during Mountain Mail."""
         if self.mode == "post":
             # A bridge can shift a cabin into range from either side.
             first = max(1, int(left // POST_SPACING) - 1)
@@ -165,8 +182,8 @@ class Run:
                 if self.on_feedback and amount > 0:
                     self.on_feedback(item.kind, item.x, item.y, amount)
 
-    def _check_fuel(self, dt):
-        """Allow a car with an empty tank to coast all the way to a fuel can."""
+    def _check_fuel(self, dt: float) -> None:
+        """Let the car roll to a fuel can before ending the run."""
         car = self.vehicle
         touching_road = car.grounded or car.body_contact
         if self.fuel > 0 or not touching_road or car.velocity.length() >= STOP_SPEED:
@@ -176,32 +193,32 @@ class Run:
         if self.stopped_time >= STOP_DELAY - 1e-9 and not self._can_reach_fuel():
             self._stop(OUT_OF_FUEL)
 
-    def _can_reach_fuel(self):
+    def _can_reach_fuel(self) -> bool:
         car = self.vehicle
         if abs(car.speed) <= 0.1:
             return False
-        # With exponential rolling drag, speed / drag is the remaining coast
-        # distance on level ground. Check both directions, including rollback.
+        # On flat ground, speed divided by drag gives
+        # the distance the car can still roll.
         surface = self.terrain.surface_at(car.x)
         drag = car.SURFACE_DRAG.get(surface, car.ROLLING_DRAG)
         coast = abs(car.speed) / drag
         if car.speed * self.terrain.slope_at(car.x) > 0:
-            # Gravity can keep a slow car moving downhill past the flat-road limit.
+            # A slow car can roll farther downhill.
             coast = max(coast, 6 * PIXELS_PER_METRE)
         reach = PICKUP_REACH + coast
         nearby = self.nearby_pickups(car.x - reach, car.x + reach)
         return any(item.kind == "fuel" and (item.x - car.x) * car.speed > 0
                    for item in nearby)
 
-    def _track_air_turn(self, previous_angle):
+    def _track_air_turn(self, previous_angle: float) -> None:
         if not self.airtime:
             self._takeoff_angle = previous_angle
-        # Unwrap the angle so a correction only subtracts from the turn.
+        # Turning back in the air undoes part of the flip.
         self._flip_rotation += remainder(self.vehicle.angle - previous_angle, tau)
         if abs(self._flip_rotation) < tau - 1e-9:
             if not self.vehicle.grounded or abs(self._flip_rotation) <= tau / 2:
                 return
-            # A car jumping uphill can land facing downhill after a full flip.
+            # The takeoff and landing slopes can differ.
             landing_angle = atan(self.terrain.slope_at(self.vehicle.x))
             turn = self._flip_rotation + self._takeoff_angle - landing_angle
             if abs(turn) < tau - FLIP_LANDING_MARGIN:
@@ -210,8 +227,8 @@ class Run:
         self._jump_flips.append(name)
         self._flip_rotation -= copysign(tau, self._flip_rotation)
 
-    def _update_flips(self, previous_angle):
-        """Pay for airborne turns once the car lands on its wheels."""
+    def _update_flips(self, previous_angle: float) -> None:
+        """Pay for flips only after the car lands on its wheels."""
         car = self.vehicle
         if not self._landing_deadline:
             if car.grounded and not self.airtime:
@@ -225,7 +242,7 @@ class Run:
                 return
             self._landing_deadline = self.elapsed + FLIP_LANDING_TIME
 
-        # Freeze the count on first contact and let a one-wheel landing settle.
+        # Give a one-wheel landing time to settle before paying.
         alignment = cos(car.angle - atan(self.terrain.slope_at(car.x)))
         if self.elapsed <= self._landing_deadline and not self.rollover_time:
             if not car.grounded or car.tumbling or alignment <= 0.5:
@@ -237,7 +254,8 @@ class Run:
             self.flip_reward_until = self.elapsed + 1.2
         self.reset_flips()
 
-    def reset_flips(self):
+    def reset_flips(self) -> None:
+        """Clear the turn count before the next jump."""
         self._jump_flips = []
         self._takeoff_angle = 0.0
         self._landing_deadline = 0.0
@@ -257,10 +275,12 @@ class Run:
             strength = min(1.0, car.landing_impact / FULL_LANDING_EFFECT)
             self.on_feedback("landing", wheel_x, ground(wheel_x), strength)
 
-    def reset_cargo(self):
+    def reset_cargo(self) -> None:
+        """Place the next loose gift if there is one left."""
         self.cargo = Cargo(self.gifts_left, self.terrain) if self.gifts_left else None
 
-    def lose_gift(self):
+    def lose_gift(self) -> None:
+        """Remove one gift and end the run if the car is empty."""
         if not self.gifts_left:
             return
         self.gifts_left -= 1
@@ -269,9 +289,9 @@ class Run:
         if not self.gifts_left:
             self._stop("All gifts lost")
 
-    def _update_post(self, dt):
+    def _update_post(self, dt: float, cargo: Cargo) -> None:
         car = self.vehicle
-        if self.cargo.update(dt, car):
+        if cargo.update(dt, car):
             self.lose_gift()
             if self.reason:
                 return
@@ -280,15 +300,15 @@ class Run:
             if abs(self.terrain.height_at(x) - car.y) <= 86:
                 self.delivered_posts.add(x)
 
-    def _stop(self, reason):
+    def _stop(self, reason: str) -> None:
         self.reason = reason
         self.throttle = 0
         self.vehicle.velocity.update(0, 0)
         self.vehicle.angular_velocity = 0.0
         self.vehicle.wheel_speed = 0.0
 
-    def step(self, dt, keys):
-        """Advance one fixed step and check the outcome after collecting pickups."""
+    def step(self, dt: float, keys: Sequence[bool]) -> None:
+        """Move the car one step and check for rewards and losses."""
         if self.reason:
             return
         car = self.vehicle
@@ -305,7 +325,7 @@ class Run:
         self._update_flips(previous_angle)
         if self.rollover_time >= ROLLOVER_DELAY:
             if self.mode == "post":
-                # Right the car so the remaining gifts can still be delivered.
+                # Put the car back on its wheels in Mountain Mail.
                 car.snap_to_ground(self.terrain)
                 self.rollover_time = 0.0
             else:
@@ -320,7 +340,7 @@ class Run:
         self._collect()
         self._update_landing(dt)
         if self.cargo:
-            self._update_post(dt)
+            self._update_post(dt, self.cargo)
         if self.chase and self.chase.update(dt, self.elapsed, car, self.distance):
             self._stop(CAUGHT)
         # Count fuel pickups and deliveries before checking the tank.

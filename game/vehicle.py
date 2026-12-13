@@ -1,24 +1,31 @@
+"""Read the controls, move the car and draw it on the road."""
+
+from __future__ import annotations
+
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 
 import pygame as pg
 
 from game import speeds
 from game.paths import ASSETS
-from game.terrain import START_X
+from game.replay import Pose
+from game.terrain import START_X, Terrain
 
 
 @dataclass(frozen=True)
 class DrivingInput:
-    """Capture pedal and air control input for one physics step."""
+    """Store the pedals and tilt direction for one step."""
 
     throttle: int
     tilt: int
     pedal_down: bool
 
     @classmethod
-    def from_keys(cls, keys):
+    def from_keys(cls, keys: Sequence[bool]) -> DrivingInput:
+        """Let arrow keys and letter keys control the same car."""
         gas = keys[pg.K_d] or keys[pg.K_RIGHT]
         reverse = keys[pg.K_a] or keys[pg.K_LEFT]
         tilt_forward = keys[pg.K_e] or keys[pg.K_DOWN]
@@ -29,6 +36,8 @@ class DrivingInput:
 
 @dataclass(frozen=True)
 class VehicleSpec:
+    """Keep the size, images and driving settings for one car model."""
+
     name: str
     image: str
     tire: str
@@ -45,7 +54,8 @@ class VehicleSpec:
     downforce: float = 0.0
     cargo_floor: int = -30
 
-    def speed_for_engine(self, level):
+    def speed_for_engine(self, level: int) -> float:
+        """Return the upgraded top speed in pixels per second."""
         return self.speed + speeds.SPEED_PER_ENGINE_LEVEL * level
 
 
@@ -72,14 +82,14 @@ VEHICLES = {
 }
 
 
-@lru_cache(maxsize=None)
-def _sprite(filename):
+@cache
+def _sprite(filename: str) -> pg.Surface:
     return pg.image.load(ASSETS / "vehicles" / filename).convert_alpha()
 
 
-@lru_cache(maxsize=None)
-def _vehicle_sprites(spec):
-    # All car bodies rotate around the midpoint between the wheels.
+@cache
+def _vehicle_sprites(spec: VehicleSpec) -> tuple[pg.Surface, ...]:
+    # All cars turn around the point halfway between the wheels.
     assembled = pg.Surface((256, 172), pg.SRCALPHA)
     left, top = 128 - spec.axle[0], 146 - spec.axle[1]
     seat_x, seat_y = spec.driver_offset
@@ -95,34 +105,39 @@ def _vehicle_sprites(spec):
 
 
 class VehicleSprite:
-    """Draw the car at a live or recorded position and angle."""
+    """Draw both live cars and ghosts from the same set of images."""
 
-    def __init__(self, vehicle_id):
+    def __init__(self, vehicle_id: str) -> None:
+        """Load the car body, tires and wheel spacing for this model."""
         self.spec = VEHICLES[vehicle_id]
         self.half_wheelbase = self.spec.half_wheelbase
         self.wheel_radius = self.spec.wheel_radius
         self.body, self.tire, self.ghost_body, self.ghost_tire = _vehicle_sprites(self.spec)
 
-    def road_pose(self, terrain, x, wheel_angle):
-        """Keep both wheels of a pace ghost on the current road."""
+    def road_pose(self, terrain: Terrain, x: float, wheel_angle: float) -> Pose:
+        """Place an older ghost at the same distance on this road."""
         def axle_height(at):
             slope = terrain.slope_at(at)
             return terrain.height_at(at) - self.wheel_radius * math.hypot(1, slope)
 
         angle = math.atan(terrain.slope_at(x))
-        # The horizontal distance between the wheels shrinks on steep slopes.
+        # The wheels look closer together on a steep hill.
         for _ in range(2):
             span = self.half_wheelbase * math.cos(angle)
             rear, front = axle_height(x - span), axle_height(x + span)
             angle = math.atan2(front - rear, 2 * span)
         return x, (rear + front) / 2, angle, wheel_angle
 
-    def draw_pose(self, screen, camera_x, pose, ghost=False, camera_y=0):
+    def draw_pose(
+        self, screen: pg.Surface, camera_x: float, pose: Pose,
+        ghost: bool = False, camera_y: int = 0,
+    ) -> None:
+        """Draw the body and wheels at their own angles."""
         x, y, angle, wheel_angle = pose
         y -= camera_y
         wheel_art = self.ghost_tire if ghost else self.tire
         body_art = self.ghost_body if ghost else self.body
-        # The axle sits 30 pixels below the center of the body image.
+        # The wheels sit 30 pixels below the image centre.
         body_x = x + 30 * math.sin(angle) - camera_x
         body_y = y - 30 * math.cos(angle)
         body = pg.transform.rotate(body_art, -math.degrees(angle))
@@ -136,7 +151,7 @@ class VehicleSprite:
 
 
 class Vehicle(VehicleSprite):
-    """Add driving physics and ground contact to the car sprite."""
+    """Add movement and road contact to the car shown on screen."""
 
     GRAVITY = 620.0
     BRAKE_ACCELERATION = 670.0
@@ -153,8 +168,11 @@ class Vehicle(VehicleSprite):
     INVERSE_INERTIA = 1 / 1700
     MAX_STEP = 1 / 240
 
-    def __init__(self, x, y, vehicle_id="ridge", upgrades=None):
-        # The car's center sits at axle height.
+    def __init__(
+        self, x: float, y: float, vehicle_id: str = "ridge",
+        upgrades: dict[str, int] | None = None,
+    ) -> None:
+        """Set the starting position and apply the car's upgrades."""
         super().__init__(vehicle_id)
         levels = upgrades or {}
         engine_level = levels.get("engine", 0)
@@ -176,20 +194,21 @@ class Vehicle(VehicleSprite):
         head_top = -(self.spec.axle[1] + 18) / 2
         roof = ((-12, head_top + 9, 8), (21, (25 - self.spec.axle[1]) / 2, 1))
         body = self.spec.outline_contacts or ((-53, -8, 0), (57, -8, 0), *roof)
-        # The two wheels come first. The remaining points protect the body in a roll.
+        # Check the two wheels first, then the body and roof.
         span, radius = self.half_wheelbase, self.wheel_radius
         self.contact_points = ((-span, 0, radius), (span, 0, radius), *body)
 
     @property
-    def speed(self):
+    def speed(self) -> float:
+        """Return horizontal speed, negative when moving backwards."""
         return self.velocity.x
 
     @speed.setter
-    def speed(self, value):
+    def speed(self, value: float) -> None:
         self.velocity.x = value
 
-    def snap_to_ground(self, terrain):
-        """Settle the car on its wheels and clear its motion."""
+    def snap_to_ground(self, terrain: Terrain) -> None:
+        """Put the car on its wheels and stop it from moving."""
         left = terrain.height_at(self.x - self.half_wheelbase)
         right = terrain.height_at(self.x + self.half_wheelbase)
         self.angle = math.atan2(right - left, 2 * self.half_wheelbase)
@@ -201,8 +220,8 @@ class Vehicle(VehicleSprite):
         self.grounded = self._resolve_contacts(terrain)
 
     @property
-    def wheels(self):
-        """Find the wheel centers only when a landing needs them."""
+    def wheels(self) -> tuple[tuple[float, float], tuple[float, float]]:
+        """Return the positions of the rear and front wheels."""
         half_x = self.half_wheelbase * math.cos(self.angle)
         half_y = self.half_wheelbase * math.sin(self.angle)
         return (self.x - half_x, self.y - half_y), (self.x + half_x, self.y + half_y)
@@ -218,6 +237,7 @@ class Vehicle(VehicleSprite):
         if gap > reach + 8:
             return None
 
+        # On hills the tire touches the road off-centre.
         surface_x = x - gap * slope / (1 + slope * slope)
         normal = pg.Vector2(terrain.slope_at(surface_x), -1).normalize()
         separation = pg.Vector2(x - surface_x, y - terrain.height_at(surface_x))
@@ -227,7 +247,7 @@ class Vehicle(VehicleSprite):
         return offset, normal, penetration
 
     def _apply_body_friction(self, offset, normal, impulse):
-        """Slow the point that touches the road, including motion from rotation."""
+        """Slow the car where its body scrapes the road."""
         tangent = pg.Vector2(-normal.y, normal.x)
         arm = offset.cross(tangent)
         slip = self.velocity.dot(tangent) + arm * self.angular_velocity
@@ -237,12 +257,12 @@ class Vehicle(VehicleSprite):
         self.velocity += drag * tangent
         self.angular_velocity += drag * arm * self.INVERSE_INERTIA
 
-    def _resolve_contacts(self, terrain):
-        """Settle the car against the road and measure how much each tire supports."""
+    def _resolve_contacts(self, terrain: Terrain) -> bool:
+        """Keep the car on the road and measure each tire's load."""
         self.wheel_support.update(0, 0)
         self.wheel_impulses[:] = (0.0, 0.0)
         grounded = False
-        # Lifting one end can push the other into the road. Recheck after each pass.
+        # Lifting one end can push the other end into the road.
         for _ in range(4):
             found_contact = False
             for index, point in enumerate(self.contact_points):
@@ -258,7 +278,7 @@ class Vehicle(VehicleSprite):
                 offset, normal, penetration = contact
                 lever = offset.cross(normal)
                 effective_mass = 1 + lever * lever * self.INVERSE_INERTIA
-                # Apply an impulse only when the car moves into the ground.
+                # Only push back if the car moves into the road.
                 normal_speed = self.velocity.dot(normal) + lever * self.angular_velocity
                 if normal_speed < 0:
                     impulse = -normal_speed / effective_mass
@@ -283,7 +303,7 @@ class Vehicle(VehicleSprite):
             self.tumbling = False
         return grounded
 
-    def _traction(self, terrain):
+    def _traction(self, terrain: Terrain) -> float:
         # Each tire gets its grip from the surface beneath it.
         half_x = self.half_wheelbase * math.cos(self.angle)
         rear = terrain.surface_at(self.x - half_x)
@@ -293,7 +313,7 @@ class Vehicle(VehicleSprite):
         return load * 0.94 * self.grip
 
     def _drive(self, dt, throttle, terrain, surface, engine_running):
-        # The previous wheel impulses give the direction of the road under the car.
+        # Use the push from both wheels to follow the slope.
         load = self.wheel_support.length()
         if load <= 0:
             return
@@ -318,7 +338,7 @@ class Vehicle(VehicleSprite):
             acceleration *= 1 - 0.20 * speed_ratio ** 2
         push = throttle * min(acceleration * dt, self._traction(terrain))
         self.velocity += tangent * push
-        # Drive force below the axle lifts the nose. Braking lowers it.
+        # Acceleration lifts the front. Braking lowers it.
         self.angular_velocity -= self.wheel_radius * push * self.INVERSE_INERTIA
 
     def _step(self, dt, throttle, tilt_acceleration, terrain, engine_running):
@@ -347,6 +367,7 @@ class Vehicle(VehicleSprite):
 
         self.x += self.velocity.x * dt
         self.y += self.velocity.y * dt
+        # Stop at the start line, even if the player holds reverse.
         if self.x < START_X:
             self.x = START_X
             self.velocity.x = max(0.0, self.velocity.x)
@@ -361,7 +382,10 @@ class Vehicle(VehicleSprite):
         rotation = math.degrees(self.wheel_speed * dt / self.wheel_radius)
         self.wheel_angle = (self.wheel_angle - rotation) % 360
 
-    def update(self, dt, controls, terrain, *, engine_running=True):
+    def update(
+        self, dt: float, controls: DrivingInput, terrain: Terrain, *, engine_running: bool = True,
+    ) -> None:
+        """Move the car and record the hardest landing in this step."""
         throttle, tilt = controls.throttle, controls.tilt
         tilt_acceleration = tilt * speeds.AIR_TURN_ACCELERATION
         if tilt == 0 and engine_running:
@@ -369,7 +393,7 @@ class Vehicle(VehicleSprite):
         self.landing_impact = 0.0
         self.body_contact = False
 
-        # Small substeps keep landings stable at low frame rates.
+        # Short steps keep a fast car from going through the road.
         remaining = max(0.0, min(dt, 0.05))
         while remaining > 1e-9:
             step = min(remaining, self.MAX_STEP)
@@ -377,8 +401,10 @@ class Vehicle(VehicleSprite):
             remaining -= step
         self.angle = (self.angle + math.pi) % math.tau - math.pi
 
-    def pose(self):
+    def pose(self) -> Pose:
+        """Return the car position, body angle and wheel angle."""
         return self.x, self.y, self.angle, self.wheel_angle
 
-    def draw(self, screen, camera_x=0, camera_y=0):
+    def draw(self, screen: pg.Surface, camera_x: float = 0, camera_y: int = 0) -> None:
+        """Draw the car at its current position."""
         self.draw_pose(screen, camera_x, self.pose(), camera_y=camera_y)
