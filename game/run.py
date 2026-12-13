@@ -85,17 +85,17 @@ class Run:
 
     @property
     def current_distance(self) -> float:
-        """Show where the car is now, in metres from the start."""
+        """Current distance from the start in metres."""
         return max(0.0, (self.vehicle.x - START_X) / PIXELS_PER_METRE)
 
     @property
     def engine_running(self) -> bool:
-        """Check whether the engine has fuel."""
+        """Whether the engine has fuel."""
         return self.fuel > 0
 
     @property
     def deliveries(self) -> int:
-        """Count the different cabins reached on this run."""
+        """Number of different cabins reached on this run."""
         return len(self.delivered_posts)
 
     def _fuel_stop(self, base: int, rng: random.Random) -> int:

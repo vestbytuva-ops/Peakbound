@@ -68,7 +68,7 @@ class RunRecord:
 
     @property
     def pace_only(self) -> bool:
-        """Use the current road for ghosts from before version 19."""
+        """Whether the ghost needs to follow the new road layout."""
         return self.course_version < 19
 
 
@@ -320,7 +320,7 @@ class ProgressStore:
 
     @property
     def last_run(self) -> RunRecord | None:
-        """Find the newest run the player can still start."""
+        """Most recent run with a car and mountain still available."""
         for run in self._runs:
             if run.mode in MODES and run.vehicle in VEHICLES and self.is_world_unlocked(run.world):
                 return run

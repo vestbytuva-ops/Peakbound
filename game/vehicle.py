@@ -200,7 +200,7 @@ class Vehicle(VehicleSprite):
 
     @property
     def speed(self) -> float:
-        """Return horizontal speed, negative when moving backwards."""
+        """Speed along the x-axis, negative in reverse."""
         return self.velocity.x
 
     @speed.setter
@@ -221,7 +221,7 @@ class Vehicle(VehicleSprite):
 
     @property
     def wheels(self) -> tuple[tuple[float, float], tuple[float, float]]:
-        """Return the positions of the rear and front wheels."""
+        """Positions of the rear and front wheels on the map."""
         half_x = self.half_wheelbase * math.cos(self.angle)
         half_y = self.half_wheelbase * math.sin(self.angle)
         return (self.x - half_x, self.y - half_y), (self.x + half_x, self.y + half_y)
