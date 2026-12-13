@@ -10,6 +10,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 if os.name == "nt":
@@ -22,6 +23,9 @@ from game.paths import SAVE_PATH
 from game.replay import validate_frames
 from game.terrain import START_WORLD, WORLD_PRICES
 from game.vehicle import VEHICLES
+
+if TYPE_CHECKING:
+    from game.run import Run
 
 SAVE_VERSION = 3
 RECENT_RUNS = 5
@@ -143,7 +147,7 @@ def _read_record(raw: object) -> RunRecord | None:
     )
 
 
-def _ranking(record: RunRecord) -> tuple[float, int]:
+def run_score(record: RunRecord | Run) -> tuple[float, int]:
     """Use distance first, then deliveries in Mountain Mail."""
     deliveries = record.deliveries if record.mode == "post" else 0
     return record.distance, deliveries
@@ -151,7 +155,7 @@ def _ranking(record: RunRecord) -> tuple[float, int]:
 
 def _best_run(records: list[RunRecord]) -> RunRecord | None:
     # On a tie, keep the earlier record.
-    return max(reversed(records), key=_ranking, default=None)
+    return max(reversed(records), key=run_score, default=None)
 
 
 def _retain_runs(records: list[RunRecord]) -> list[RunRecord]:

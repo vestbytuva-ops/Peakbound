@@ -11,8 +11,8 @@ import pygame as pg
 from game.instruments import Instruments
 from game.menu import BACKGROUND, MUTED, MainMenu
 from game.paths import ASSETS
-from game.progress import format_currency
-from game.run import CAUGHT, OUT_OF_FUEL
+from game.progress import RunRecord, format_currency, run_score
+from game.run import CAUGHT, OUT_OF_FUEL, Run
 
 if TYPE_CHECKING:
     from game.game import Game
@@ -24,9 +24,28 @@ PRESSED = (30, 43, 59)
 EDGE = (106, 118, 135)
 FOCUS_EDGE = (185, 207, 228)
 ACTIVE_MARK = (130, 158, 184)
+WIN = (139, 223, 176)
+DRAW = (245, 203, 127)
+LOSS = (248, 157, 146)
 MENU_CONFIRM = ASSETS / "feedback" / "menu-confirm.ogg"
 RESULT_TITLES = {CAUGHT: "Caught by Skeletons", OUT_OF_FUEL: OUT_OF_FUEL}
 NAVIGATION_KEYS = {pg.K_UP: -1, pg.K_LEFT: -1, pg.K_DOWN: 1, pg.K_RIGHT: 1, pg.K_TAB: 1}
+
+
+def _race_result(run: Run, ghost: RunRecord) -> tuple[str, tuple[int, int, int]]:
+    """Compare the two scores using the same rules as the records."""
+    score, target = run_score(run), run_score(ghost)
+    if score == target:
+        return "You tied the ghost", DRAW
+    won = score > target
+    winner = "You won" if won else "The ghost won"
+    gap = abs(run.distance - ghost.distance)
+    if gap == 0:
+        label = f"{winner} on deliveries"
+    else:
+        margin = f"{gap:.0f} m" if gap >= 1 else "less than 1 m"
+        label = f"{winner} by {margin}"
+    return label, WIN if won else LOSS
 
 
 @lru_cache(maxsize=320)
@@ -204,6 +223,10 @@ class UI:
         for i, row in enumerate(rows):
             self.text(screen, row, (x, 263 + i * 36), 23, MUTED, anchor="center")
         status_y = 270 + len(rows) * 36
+        if game.ghost_target:
+            label, color = _race_result(run, game.ghost_target)
+            self.text(screen, label, (x, status_y), 23, color, True, "center")
+            status_y += 35
         if game.pending_save:
             self.text(screen, "Could not save the run", (x, status_y), 20, anchor="center")
             actions = [("retry_save", "Retry Save"), ("discard_run", "Return Without Saving")]

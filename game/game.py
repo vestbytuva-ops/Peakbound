@@ -64,6 +64,7 @@ class Game:
         self.unlock_error = None
         self.run: Run | None = None
         self.ghost = self.ghost_vehicle = None
+        self.ghost_target: RunRecord | None = None
         self.last_record: RunRecord | None = None
         self.new_best = False
         self.pending_save = False
@@ -115,16 +116,18 @@ class Game:
         if not self.progress.is_world_unlocked(self.world_id):
             self.transition("route")
             return
-        record = self.selected_record()
+        # Saving a new run may remove the old one from the history.
+        self.ghost_target = self.selected_record()
         self.feedback.reset()
         self.run = Run(self.terrain, self.world_id, self.mode, self.vehicle_id,
                        self.progress.upgrades_for(self.vehicle_id),
                        on_feedback=self.feedback.emit)
         self.ghost = self.ghost_vehicle = None
-        if record:
-            ghost_id = record.vehicle if record.vehicle in VEHICLES else self.vehicle_id
+        if self.ghost_target:
+            target = self.ghost_target
+            ghost_id = target.vehicle if target.vehicle in VEHICLES else self.vehicle_id
             self.ghost_vehicle = VehicleSprite(ghost_id)
-            self.ghost = GhostReplay(record.frames, pace_only=record.pace_only)
+            self.ghost = GhostReplay(target.frames, pace_only=target.pace_only)
         self.camera.x = self.camera.y = 0.0
         self.last_record = None
         self.new_best = False
