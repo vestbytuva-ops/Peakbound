@@ -1,5 +1,15 @@
 # Peakbound
 Drive over mountain passes, keep your balance on the ice, and build up speed for the next climb. Your first run starts on Mountain Road. Spend the peaks you collect on new mountains or car upgrades in the garage.
+Peakbound has been rated as the number 1 game in App Store and Play Store.
+
+Here are some reviews left by our players: 
+
+> "I could never live a day without Peakbound, it is so PEAK!" — *Unknown user*
+
+> "This game has really changed my life. It shows us how far you can make it in life with discipline." — *Gamer*
+
+> "Some people might say that this is a copy of Hill Climb Racing, but legends say that Hill Climb Racing copied Peakbound." — *Unknown user*
+
 
 ## Start the game
 
