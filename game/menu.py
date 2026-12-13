@@ -18,9 +18,9 @@ if TYPE_CHECKING:
 WORLD_UNLOCK_STATE = "unlock_world"
 MENU_ACTIONS = {"route", "garage", "history", "settings"}
 OBJECTIVES = {
-    "free": "Drive as far as you can. Staying upside down ends the run.",
-    "post": "Drive as far as you can. Pass cabins with at least one gift on board.",
-    "escape": "Outrun the skeletons and keep your car on its wheels.",
+    "free": "Drive as far as you can.",
+    "post": "Drive as far as you can. The game is over when you lose all your gifts.",
+    "escape": "Outrun the skeletons.",
 }
 UPGRADES = {"engine": "Engine", "tank": "Fuel Tank", "grip": "Tires"}
 BACKGROUND = (24, 27, 35)
